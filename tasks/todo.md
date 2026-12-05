@@ -145,3 +145,58 @@ Source spec: `spec/SPEC-customers.md` · Plan: `tasks/plan.md` § Slice 2 — R1
 
 ### Checkpoint: Complete (R1 Customers)
 - [x] Spec success criteria 1–8 met (reviewer 58/58, axe 0); **Human sign-off 2026-12-05** ("proceed to next task")
+
+---
+
+# Slice 2 — R1 Lifecycle
+
+Source spec: `spec/SPEC-lifecycle.md` · Plan: `tasks/plan.md` § Slice 2 — R1 Lifecycle
+
+- [ ] Task L1: Additive `ready_at`/`archived_at` migration + backfill
+  - Acceptance: fresh + legacy DB up/down; archived/all-finished rows timestamped; no data loss
+  - Verify: temp PB up/down/up
+  - Dependencies: None · Files: `pb_migrations/`, `scripts/`
+
+- [ ] Task L2: `src/lib/lifecycle.js` guards/helpers (TDD)
+  - Acceptance: `canArchive` rejects not-ready; ready timestamp set/clear; restore clears archived_at
+  - Verify: `npm test`
+  - Dependencies: None · Files: `src/lib/lifecycle.js`, test
+
+- [ ] Task L3: Lifecycle API helpers
+  - Acceptance: map readyAt/archivedAt; setReadyAt/archive/restore/listArchived; fixtures safe
+  - Verify: `npm test`
+  - Dependencies: L1, L2 · Files: `src/lib/api.js`, `api.test.js`
+
+### Checkpoint: Data foundation
+- [ ] Migration verified; libs/API green; build passes
+
+- [ ] Task L4: Toast action support (Undo)
+  - Acceptance: optional action button runs callback + dismisses; existing toasts unchanged
+  - Verify: component test
+  - Dependencies: None · Files: `src/components/Toast.jsx`, test
+
+- [ ] Task L5: Ready-row Archive + 8s Undo + `ready_at`
+  - Acceptance: Archive only when ready; leaves board; Undo restores; ready_at set/clear; rollback on failure
+  - Verify: component/App tests + manual
+  - Dependencies: L2–L4 · Files: `ConsignmentRow.jsx`, `Board.jsx`, `App.jsx`, tests
+
+### Checkpoint: Board archive works
+- [ ] Archive + Undo round-trip; active board excludes archived; gates green
+
+- [ ] Task L6: Archive screen + header link
+  - Acceptance: lazy list, text/date/customer filters, Open + Restore; archived excluded from active; keyboard + axe
+  - Verify: component tests + manual; axe both themes
+  - Dependencies: L3, L5 · Files: `ArchiveScreen.jsx`, `App.jsx`, tests
+
+- [ ] Task L7: Drawer Archive action
+  - Acceptance: only for active ready rows; accessible
+  - Verify: component test
+  - Dependencies: L5 · Files: `DetailDrawer.jsx`, tests
+
+- [ ] Task L8: Migration + visual/a11y verification
+  - Acceptance: temp-PB backfill clean; axe 0; gates green
+  - Verify: script + screenshots `review-artifacts/slice2/lifecycle/`
+  - Dependencies: L6, L7 · Files: scripts/docs
+
+### Checkpoint: Complete (R1 Lifecycle)
+- [ ] Spec success criteria 1–7 met; Human review; ready for `editing`

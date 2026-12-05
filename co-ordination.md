@@ -368,3 +368,5 @@ Sources: `spec/SPEC-customers.md` (approved), `spec/capability-map.md`,
 - `2026-12-05 [Human]` R1 Customers approved — "proceed to next task."
 - `2026-12-05 [Coordinator]` R1 Customers closed. Next module: **lifecycle** (manual Archive only when Ready, Restore to active, Undo; no auto-archive) per the approved map.
 - `2026-12-05 [Coordinator]` R1 Customers signed off. Wrote **`spec/SPEC-lifecycle.md`**: persisted `ready_at`/`archived_at`, Archive only when Ready + Undo (8s), Archive screen with text/date/customer filter + Restore to active, no auto-archive. Awaiting Human review; then plan/tasks → implementation.
+- `2026-12-05 [Human]` Approve lifecycle spec.
+- `2026-12-05 [Coordinator]` Lifecycle plan + tasks recorded (`tasks/plan.md`, `tasks/todo.md` L1–L8). **O-11A** assigned: L1 `ready_at`/`archived_at` migration + L2 lifecycle guards + L3 API. Decisions: restore keeps statuses, label Archive, 8s Undo. O-11B (toast undo + board archive) and O-11C (archive screen + drawer) follow.

@@ -348,3 +348,106 @@ migration; no archive/search/mobile work in this module.
 
 - None blocking. Phone optional; free-text sections; profile edits future-only
   with explicit Apply.
+
+---
+
+# Implementation Plan: Slice 2 — R1 Manual Archive Lifecycle
+
+Source spec: `spec/SPEC-lifecycle.md` (V1, approved) · Map: `spec/capability-map.md`
+
+## Overview
+
+Manual lifecycle: persist `ready_at` when all garments finish, allow **Archive**
+only from Ready with an 8s **Undo**, and add an **Archive** screen with
+text/date/customer filters and **Restore to active**. No auto-archive.
+
+## Architecture Decisions
+
+- **Persist readiness timestamps** (`ready_at`) instead of deriving only.
+  Recompute on every status transition; clear when work moves back.
+- **Guard archive in one place** (`canArchive` in `src/lib/lifecycle.js`) and
+  enforce again in the API helper; UI only offers the action when ready.
+- **Optimistic archive/restore** with rollback and a toast action (Undo).
+- **Archive list is a lazy, on-demand view** (header link). Client-side filters
+  for V1; pagination/virtualization in `perf` (R2).
+- **No timer/background job**; archive is always user-initiated.
+- Toast gains an optional action button; no new dependency.
+
+## Task List
+
+### Phase 1: Data foundation
+
+- [ ] Task L1: Additive `ready_at`/`archived_at` migration + backfill
+  - Description: add date fields; backfill archived rows and all-finished rows.
+  - Acceptance: fresh + legacy DB up/down; no data loss; ready/archived rows get timestamps.
+  - Verify: temp PB `--dir` up/down/up with legacy fixtures.
+  - Dependencies: None · Files: `pb_migrations/`, `scripts/` · Scope: M
+
+- [ ] Task L2: `src/lib/lifecycle.js` guards/helpers (TDD)
+  - Description: `canArchive`, `nextReadyAt`, `archivePatch`, `restorePatch`.
+  - Acceptance: not-ready cannot archive; ready timestamp set/clear; restore clears `archived_at`.
+  - Verify: `npm test` focused + full.
+  - Dependencies: None · Files: `src/lib/lifecycle.js`, test · Scope: S
+
+- [ ] Task L3: Lifecycle API helpers
+  - Description: map `readyAt`/`archivedAt`; `setConsignmentReadyAt`, `archiveConsignment`, `restoreConsignment`, `listArchivedConsignments` (with orders).
+  - Acceptance: mapping + optimistic-safe helpers; active list unchanged; fixtures safe.
+  - Verify: `npm test` (api + existing).
+  - Dependencies: L1, L2 · Files: `src/lib/api.js`, `api.test.js` · Scope: S
+
+### Checkpoint: Data foundation
+- [ ] Migration verified on temp data; libs/API green; build passes
+
+### Phase 2: Board archive + Undo
+
+- [ ] Task L4: Toast action support
+  - Description: optional `actionLabel`/`onAction`; render an accessible button; dismiss on action.
+  - Acceptance: action click runs callback and closes toast; existing toasts unchanged.
+  - Verify: component test.
+  - Dependencies: None · Files: `src/components/Toast.jsx`, test · Scope: S
+
+- [ ] Task L5: Ready-row Archive + Undo + `ready_at`
+  - Description: ready CTA gains **Archive**; App archives optimistically, toast Undo (8s) restores; recompute/persist `ready_at` on status changes.
+  - Acceptance: Archive only when ready; row leaves board; Undo/restore returns it; ready_at set/clear; failure rolls back.
+  - Verify: component/App tests + manual.
+  - Dependencies: L2–L4 · Files: `ConsignmentRow.jsx`, `Board.jsx`, `App.jsx`, tests · Scope: M
+
+### Checkpoint: Board archive works
+- [ ] Archive + Undo round-trip green; active board excludes archived; tests/build green
+
+### Phase 3: Archive screen + drawer
+
+- [ ] Task L6: Archive screen + header link
+  - Description: lazy archived list, text/date/customer filters, Open + Restore; header link with count; empty state.
+  - Acceptance: filters work; restore returns to board; archived rows excluded from active KPI/board; keyboard + axe.
+  - Verify: component tests + manual; axe both themes.
+  - Dependencies: L3, L5 · Files: `ArchiveScreen.jsx`, `App.jsx`, tests · Scope: M/L (split if needed)
+
+- [ ] Task L7: Drawer Archive action
+  - Description: show **Archive** in the drawer for an active ready consignment; restore-safe when opened from Archive.
+  - Acceptance: action only when ready/not archived; keyboard accessible.
+  - Verify: component test.
+  - Dependencies: L5 · Files: `DetailDrawer.jsx`, tests · Scope: S
+
+- [ ] Task L8: Migration + visual/a11y verification
+  - Description: temp-PB backfill check; both-theme screenshots (ready row, archive screen, toast Undo); axe.
+  - Acceptance: no data loss; axe 0; gates green.
+  - Verify: script + screenshots `review-artifacts/slice2/lifecycle/`.
+  - Dependencies: L6, L7 · Files: scripts/docs · Scope: S
+
+### Checkpoint: Complete (R1 Lifecycle)
+- [ ] Spec success criteria 1–7 met; Human review; ready for `editing`
+
+## Risks and Mitigations
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| Archiving a non-ready row by mistake | High | `canArchive` guard in lib + API + UI; tests |
+| Ready timestamp drift on rapid drags | Med | Recompute from final stats; clear when not ready |
+| Partial archive failure duplicates/loses rows | High | Optimistic snapshot + rollback; archive is a single PATCH |
+| Undo after reload is impossible | Med | Undo is session-toast only; Archive screen restore always available |
+| Archive screen slow with growth | Med | Lazy load + client filters now; pagination in `perf` |
+
+## Open Questions
+
+- None blocking. Restore keeps statuses; Archive label; 8s Undo.

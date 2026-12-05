@@ -1,6 +1,6 @@
 # Spec: Manual Archive Lifecycle (Slice 2, R1) — V1
 
-Status: **proposed** (awaiting Human review)
+Status: **approved** (Human, 2026-12-05)
 Module id: `lifecycle` · Capability map: `spec/capability-map.md` (approved)
 Builds on: Slice 1 + R1 Customers (`80fd566`)
 
@@ -151,11 +151,14 @@ src/App.jsx                       → view state, archive/restore/undo wiring
 - Hard delete / permanent removal.
 - Auth/roles for archiving.
 
+## Resolved decisions (Human, 2026-12-05)
+
+1. **Restore** returns the consignment to the active board with order statuses
+   unchanged. No separate "Reopen" action; drag statuses back if rework is
+   needed.
+2. The action is labelled **Archive** (no "Mark Delivered" wording).
+3. Undo window is **8 seconds**.
+
 ## Open questions
 
-1. **Restore semantics:** proposal is Restore → active board with order statuses
-   unchanged. Do you also want a separate **Reopen** that sets all FINISHED
-   orders back to IN_PROGRESS? (Recommended: no; drag statuses back manually.)
-2. **Archive label:** proposal is a single **Archive** action on a Ready row with
-   Undo. Keep "Mark Delivered" wording or just Archive?
-3. **Undo window:** 8 seconds (proposal) enough?
+None blocking.
