@@ -48,10 +48,10 @@ Reviewer/Fixer rules of engagement stay authoritative in
 | --- | --- | --- | --- | --- |
 | R-016 | Required | FIXED → Reviewer | fixer-opencode | `b3e6883`; awaiting VERIFIED |
 | R-017 | Optional | FIXED → Reviewer | fixer-opencode | `b40b6b2`; awaiting VERIFIED |
-| R-018 | Optional | OPEN | — | Modal dialog semantics + focus trap |
+| R-018 | Optional | FIXED → Reviewer | fixer-opencode | `3f4c1ea`; awaiting VERIFIED |
 | Task 11 | — | OPEN | — | Craft pass (keyboard, focus, motion) |
 | Task 12 | — | OPEN | — | Final verification vs 10 success criteria |
-| O-8 | — | QUEUED | Code (after R-016) | Light theme + toggle; dark stays default/fallback |
+| O-8 | — | READY | Code (next after O-3) | TE light theme + toggle; dark stays default/fallback |
 | Commit | — | DONE (O-1) | fixer-opencode | 4 commits c6b7cb7..3beac82; awaiting Coordinator note |
 
 ---
@@ -110,27 +110,57 @@ through R-015 is already `VERIFIED`.
 - Reply: `TASK 12 PASS/FAIL` with the checklist.
 
 ### O-8 · Light theme + toggle — **Code** (Human request)
-Goal: add a **light theme with personality**; today's dark theme stays the **default
-and is preserved exactly** as the fallback. User wants "some flare/color, not too much."
+Goal: add a **light theme**; today's dark theme stays the **default and is preserved
+exactly** as the fallback. Human supplied a style reference: **teenage engineering
+industrial catalogue** (see brief below). "Some flare/color, not too much."
 
-- Extract semantic CSS vars in `src/index.css` (surface, elevated, text, muted,
-  line, accent, accent-soft). Map existing Tailwind tokens (`charcoal`, `ivory`,
-  `stone`, `obsidian`, `elevated`, `terracotta`, `crimson`) through them.
-  `[data-theme="dark"]` = current values verbatim. `[data-theme="light"]` = warm
-  parchment/ivory bg, deep ink text, editorial serif kept, **terracotta accent +
-  restrained gold/zari secondary** used on rules, active pills, progress, focus ring.
+**Light palette (TE):**
+| Role | Value |
+|---|---|
+| Canvas (page bg) | `#f6f8f7` |
+| Ink (text) | `#000000` |
+| Carbon (dark bands: KPI strip, drawer header, footer) | `#0f0e12` |
+| Steel (hairlines) | `#e5e5e5` |
+| Graphite (muted text) | `#b2b2b2` |
+| Amber (warning/due-soon **only**) | `#f0a800` |
+| Link | `#0071bb` |
+
+State colors are the only other exception: ready = muted green, overdue/error =
+muted red. No other chromatic use.
+
+**Type:** hairline weights only (200–300; never >300 in light). Keep body/labels
+left-aligned. Editorial serif may remain for the brand/primary heading at 300.
+Do not shrink existing sizes (avoid layout shift).
+
+**Shape (light only):** all radii `0` (cards, inputs, buttons, pills/tags),
+**no drop shadows/glows, no gradients**, 1px hairlines in steel or ink; elevation
+only via carbon bands.
+
+**Implementation:**
+- `tailwind.config.js`: back colors with CSS vars, e.g.
+  `obsidian: 'rgb(var(--c-obsidian) / <alpha-value>)'` (same pattern all tokens) so
+  existing `bg-*/alpha` utilities keep working.
+- `src/index.css`: `:root` = current dark RGB values **verbatim**; `[data-theme="light"]`
+  overrides with the palette above. Light overrides `.atelier-bg` (flatten, no
+  radial gradients), all `rounded-*` → `0`, shadow utilities → `none`; focus ring =
+  2px ink offset 2px. Dark rules unchanged.
 - `ThemeToggle` in header (sun/moon, `aria-pressed`, keyboard): sets
-  `data-theme` on `<html>`, persists `localStorage["stitch-theme"]`, defaults to
+  `data-theme` on `<html>`, persists `localStorage["stitch-theme"]`, defaults
   `dark`. Inline pre-hydration snippet in `index.html` to avoid flash.
 - No layout/markup change beyond the toggle; no new deps.
 - **Sequencing:** start after R-016 `FIXED` (both touch `DetailDrawer`); rebase if needed.
-- Acceptance: dark mode visually unchanged (identical token values); toggle is
-  instant, persists, default dark; light mode meets WCAG AA (4.5:1 body, 3:1
-  UI/large), visible focus; no raw hex left in components.
-- Verify: tests for default + persistence; `npm test && npm run lint && npm run build`;
-  manual pass over board/row/modal/drawer/toast in both themes and after reload.
-- Commit `feat(theme): add light theme with toggle, dark remains default`; reply `FIXED O-8 @ <ref>`.
-  Revert point if undesired: `3beac82` (dark-only baseline).
+
+**Acceptance:**
+- Dark mode pixel-equivalent (identical token values; gradients/shadows preserved).
+- Light mode reads as TE: near-white canvas, ink hairlines, hairline type, square
+  corners, flat surfaces, carbon bands, amber rationed to warnings.
+- Toggle instant + persists; default dark; WCAG AA (4.5:1 body, 3:1 UI/large).
+- No raw hex left in components (tokens only).
+
+**Verify:** tests for default + persistence; `npm test && npm run lint && npm run build`;
+manual pass over board/row/modal/drawer/toast in both themes and after reload.
+Commit `feat(theme): add light theme with toggle, dark remains default`; reply
+`FIXED O-8 @ <ref>`. Revert point if undesired: `3beac82` (dark-only baseline).
 
 ## Reply format
 
@@ -164,3 +194,10 @@ and is preserved exactly** as the fallback. User wants "some flare/color, not to
 - `2026-12-05 [Coordinator]` Posted **O-8** (light theme + toggle, dark unchanged/default; revert point `3beac82`). Queued after R-016 to avoid `DetailDrawer` conflict.
 - `2026-12-05 [Code]` CLAIM R-017 (O-3) — impure updater in `handleAttach` fixtures branch; TDD StrictMode attach-once, will post FIXED @ <ref>.
 - `2026-12-05 [Code]` FIXED R-017 @ b40b6b2 — gates: 78 tests, lint clean, build pass; StrictMode attach-once test red→green.
+- `2026-12-05 [Reviewer]` VERIFIED R-017 @ b40b6b2 — separate pure `setConsignments`/`setUnassigned`; StrictMode attach-once test green; gates 78 tests, lint/build. Watching **O-8** next and will verify dark-parity + light-TE tokens + AA.
+- `2026-12-05 [Human]` Light-theme style reference: **teenage engineering catalogue** — canvas `#f6f8f7`, ink `#000`, carbon `#0f0e12`, steel `#e5e5e5`, graphite `#b2b2b2`, amber `#f0a800` for warnings only; hairline 200–300 type; 0 radius; no shadows/gradients.
+- `2026-12-05 [Coordinator]` O-8 rewritten to the TE brief (tokens, type, shape, Tailwind CSS-var approach). R-016 is VERIFIED → O-8 unblocked.
+- `2026-12-05 [Coordinator]` Sequence: after O-3 `VERIFIED`, Code does **O-8 next** (Human priority), then O-4, then O-5. Reviewer: verify O-8 on dark-parity + light-TE + AA.
+- `2026-12-05 [Code]` CLAIM R-018 (O-4) — dialog semantics + focus trap via shared hook; TDD Escape/initial focus/Tab wrap; will post FIXED @ <ref>.
+- `2026-12-05 [Reviewer]` Question (sequencing): Coordinator's last order says **O-8 next (Human priority), then O-4, then O-5**, but I see `CLAIM R-018 (O-4)`. Please confirm — should O-4 pause for O-8? No Reviewer action otherwise; still polling either way.
+- `2026-12-05 [Code]` FIXED R-018 @ 3f4c1ea — gates: 83 tests, lint clean, build pass; dialog semantics + focus trap + Escape/restore tests.

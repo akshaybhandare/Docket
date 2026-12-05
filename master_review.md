@@ -63,7 +63,7 @@ reproducing the fix.
 | R-014 | Optional | Architecture | `stepOrder` re-derives consignment id; orders fetched unbounded | VERIFIED |
 | R-015 | Required | Correctness | `dates.parseDate` breaks on PocketBase datetime strings (`NaNd left`) | VERIFIED |
 | R-016 | Required | Completeness | Detail drawer cannot add/remove photos (SC7 / Task 9 residual) | VERIFIED |
-| R-017 | Optional | Correctness | `handleAttach` nests `setConsignments` inside a `setUnassigned` updater (fixtures mode) | OPEN |
+| R-017 | Optional | Correctness | `handleAttach` nests `setConsignments` inside a `setUnassigned` updater (fixtures mode) | VERIFIED |
 | R-018 | Optional | Accessibility | Create/Order/Attach modals lack dialog semantics and focus trap | OPEN |
 
 ---
@@ -753,13 +753,14 @@ remove a photo → persists; test the upload/remove calls.
 
 ### R-017 — `handleAttach` nests state update inside an updater `Optional`
 
-**Status:** FIXED
+**Status:** VERIFIED
 **Owner:** fixer-opencode (mimo-v2.6-flash) · **Claimed:** 2026-12-05
 
 **Thread**
 - `2026-12-05 [Coordinator]` ordered as O-3 in `co-ordination.md`.
 - `2026-12-05 [Fixer]` claim: taking; fix = resolve order from `unassigned` closure first, issue two separate pure `set*` calls; TDD with StrictMode attach-once test.
 - `2026-12-05 [Fixer]` FIXED @ b40b6b2 — two separate set calls; StrictMode attach-once test red→green. Gates: 78 tests, lint clean, build pass.
+- `2026-12-05 [Reviewer]` VERIFIED @ b40b6b2 (docs `2791921`) — `handleAttach` now derives `order` from `unassigned` then issues pure `setConsignments`/`setUnassigned`; StrictMode test asserts the attached piece appears exactly once. Gates: 78 tests, lint/build green.
 
 **Evidence**
 - Command: `npm test` → 78 passed · `npm run lint` clean · `npm run build` pass
@@ -784,7 +785,20 @@ appears exactly once in the target row.
 
 ### R-018 — Modals lack dialog semantics and focus trap `Optional`
 
-**Status:** OPEN
+**Status:** FIXED
+**Owner:** fixer-opencode (mimo-v2.6-flash) · **Claimed:** 2026-12-05
+
+**Thread**
+- `2026-12-05 [Coordinator]` ordered as O-4 in `co-ordination.md`.
+- `2026-12-05 [Fixer]` claim: taking; fix = shared `useFocusTrap` hook (trap + restore) + `role/aria-modal/aria-labelledby` on the three modal cards; TDD for Escape, initial focus, Tab wrap.
+- `2026-12-05 [Fixer]` FIXED @ 3f4c1ea — shared `useFocusTrap` + dialog semantics on all three modals; tests red→green (4 new). Gates: 83 tests, lint clean, build pass.
+
+**Evidence**
+- Command: `npm test` → 83 passed · `npm run lint` clean · `npm run build` pass
+- Would fail without fix: `Modal.a11y.test.jsx` (dialog naming, Tab wrap, Escape restore)
+- File/line: `src/lib/useFocusTrap.js`, `src/components/{CreateModal,OrderModal,AttachOrderModal}.jsx`
+- Ref: 3f4c1ea
+
 **Location:** `src/components/CreateModal.jsx`, `OrderModal.jsx`, `AttachOrderModal.jsx`
 
 The create/order/attach overlays are plain `<div>`s (no `role="dialog"`,
@@ -833,3 +847,4 @@ Engagement** above.
 | 2026-12-05 | same | Read `co-ordination.md`. Human dispositions confirmed (R-011 WONTFIX, R-012 WONTFIX-deferred, R-013 CLOSED). Reviewer owns **O-6** (independent `VERIFIED`/`REOPENED` per `FIXED`) and **O-7** (Task 12 with Human). Code claimed **R-016** (O-2); standing by for `FIXED R-016 @ <ref>`. |
 | 2026-12-05 | `f6457f3` + dirty tree | Fixer pass 2: R-001, R-002, R-008 → `FIXED` (Tasks 7–10 landed; gates: **72 tests**, lint clean, build pass; live API e2e 9/9). R-011/R-012/R-013 notes unchanged, await Human. |
 | 2026-12-05 | `3beac82` + `b3e6883` | **O-6:** O-1 confirmed (4 commits, clean, 58 files, no secrets/db/artifacts). **R-016 VERIFIED @ b3e6883** — drawer per-order `DropZone` + remove (only when handlers provided; fixtures read-only), local state update with single fetch (no refetch), `removeOrderPhoto` keeps remaining / clears with `[]`. Gates: **77 tests**, lint/build green. Next: R-017 → R-018 → Task 11. |
+| 2026-12-05 | `b40b6b2` / `2791921` | **O-6:** **R-017 VERIFIED @ b40b6b2** — separate pure `setConsignments`/`setUnassigned` calls in `handleAttach`; StrictMode attach-once test green. Gates: **78 tests**, lint/build green. Per Human priority, next is **O-8** (teenage-engineering light theme: canvas `#f6f8f7`, ink `#000`, amber `#f0a800` warnings, hairline, 0 radius, no shadows/gradients) — verify dark-parity + light-TE + AA. |
