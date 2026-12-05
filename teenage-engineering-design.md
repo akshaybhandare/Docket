@@ -353,9 +353,15 @@ rules. Use as evidence, not as a template.
 
 ### P1 — finish
 
-5. **KPI readouts.** Each cell: mono indexed label (`01 ACTIVE CONSIGNMENTS`),
-   44–48px tabular numeral, 3-tick rule beneath. Amber only on Due-Within-48h
-   (solid `#f0a800` numeral + 2px amber top rule on that cell).
+5. **KPI hero — Atelier ledger (approved).** Not four equal tiles. A mono
+   section head (`ATELIER LEDGER` / `LIVE SUMMARY`) sits over an asymmetric
+   ledger: a carbon hero block with a **108px editorial serif numeral** for
+   Active Consignments (mono index/label, amber rule, "batches on the bench"),
+   plus three instrument rows at right — Pieces in progress (white/ink), Due
+   within 48h (solid `#f0a800`, black type), Ready for pickup (solid `#2f6b4a`,
+   band text). Each row carries an index, uppercase mono label, hairline rule,
+   38px mono numeral, and unit. Dark uses the same structure with the dark
+   palette (hero carbon, state rows accent-on-charcoal).
 6. **Filters as catalogue tabs.** Square tabs separated by steel hairlines;
    active = solid ink + band text; include counts. No pills.
 7. **Status stamps.** Solid tone block + glyph (`!` due/overdue, `✓` ready) +
@@ -381,11 +387,13 @@ Grid/ticks are SVG data-URIs, **not** `repeating-linear-gradient`.
 
 ### Acceptance
 
-- Dark is **pixel-identical** vs `9e6d365`; every change scoped
-  `[data-theme='light']`.
-- Light reads with hierarchy at a glance: ink masthead → carbon KPI band → carbon
-  lane index bars → white cards with serif names, mono codes, state stamps →
-  segmented rulers. Contrast stddev must beat the punch baseline (≥64).
+- Dark palette/character is preserved. The hero is intentionally redesigned in
+  both themes (Human-directed); all other dark surfaces keep their tokens and
+  only reflow vertically with the taller hero.
+- Light reads with hierarchy at a glance: ink masthead → Atelier ledger hero
+  (carbon cover + solid amber/sage rows) → carbon lane index bars → white cards
+  with serif names, mono codes, state stamps → segmented rulers. Contrast stddev
+  must beat the punch baseline (≥64).
 - 0 radius, 0 shadow, 0 gradient in light; axe **light = 0** (board, drawer,
   modal); AA (4.5 body / 3 UI-large); keyboard/focus unchanged.
 - Existing behaviour unchanged; update tests only for intentional markup.

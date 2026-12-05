@@ -34,32 +34,24 @@ Reviewer/Fixer rules of engagement stay authoritative in
 
 ## Current snapshot
 
-- `HEAD`: `d1da330` · working tree **clean** (all fixes + docs committed)
+- `HEAD`: `f3fae1d` · working tree **clean** (all fixes + docs committed)
 - Gates at last check: `npm test` **111 passed** · lint clean · build pass
 - Manual repro: `npm run dev` → http://localhost:5173 (create consignment w/
   photo → click row → preview)
-- Open: **R-025** (Required, light v2 character); O-7/Task 12 sign-off blocked on it
+- Open: **none** — R-025 VERIFIED; **Task 12 / O-7 PASS (Human sign-off)**
 - Closed this round (Human): R-011 WONTFIX, R-012 deferred to perf slice, R-013
-  closed as FYI
+  closed as FYI; Task 12 signed off 2026-12-05
 
 ## NEW CODE AGENT — START HERE
 
-State: `HEAD 924145d`; **R-019 FIXED @ `8bd7ba1`** (axe light = 0, 92 tests);
-**O-5 / Task 11 is claimed but unfinished**. The previous detached run stalled
-(no output, ~0% CPU) and was killed; no code changes since `8bd7ba1`.
+**Slice 1 is complete and Human-approved.** No active orders. All R-001…R-025
+are VERIFIED; Task 12 / O-7 PASS. Gates: 111 tests, lint clean, build pass; axe
+0 in both themes (board/drawer/modal); live-PB smoke 5/5.
 
-1. Read `AGENTS.md`, this file, `teenage-engineering-design.md` (especially
-   **Light-theme punch**), and R-019 in `master_review.md`.
-2. Claim here: `2026-12-05 [Code] CLAIM O-5 (new agent)` before editing.
-3. Apply the light punch: ink `#000` primary; muted `#4a4a4a` on canvas (no
-   alpha-muted text); white cards + `#d8d8d8` hairline (ink hover); carbon
-   `#0f0e12` KPI band; solid black primary buttons; solid amber/red/green state
-   badges; KPI numerals 40px/300; 400 only for ≤13px labels; ink rules under the
-   header and between lanes. Dark unchanged; 0 radius / flat / no shadows.
-4. Gates: `npm test && npm run lint && npm run build` + axe light = 0 (reuse
-   `review-artifacts/theme/`). Capture before/after screenshots for both themes.
-5. Commit, post `TASK 11 DONE @ <ref>` with applied/deferred list, then **STOP**
-   — do not start a polling loop.
+Next work is **Slice 2 planning** (archive/ready-delivery, search, editing,
+measurements, mobile, PWA/auth). Start with `spec-driven-development` /
+`planning-and-task-breakdown`, then open new `R-*`/`O-*` items here. Revert point
+for the approved light v2 + hero: `84fbc15` (dark-only baseline before R-025).
 
 ## Work queue
 
@@ -75,8 +67,8 @@ State: `HEAD 924145d`; **R-019 FIXED @ `8bd7ba1`** (axe light = 0, 92 tests);
 | R-022 | Optional | VERIFIED | reviewer | `bbbcbea`; migrate `up` + toggle docs |
 | R-023 | Optional | VERIFIED | reviewer | `bbbcbea`; live-PB smoke checklist |
 | R-024 | Optional | VERIFIED | reviewer | `b056ef7`; theme-color meta sync |
-| R-025 | Required | ASSIGNED → Code | code (claim first) | light v2 character pass; O-9 |
-| Task 12 / O-7 | — | **BLOCKED BY R-025** | Human | sign-off waits on light v2 |
+| R-025 | Required | VERIFIED | code + Human | `f3fae1d`; light v2 + Atelier ledger hero; axe 0 |
+| Task 12 / O-7 | — | **PASS (Human)** | Human | "I really like it, I approve the task 12." |
 | O-8 | — | VERIFIED | reviewer | `369255b` verified via Task 11 @ `36cf3d4` |
 
 ---
@@ -323,3 +315,7 @@ now the only blocker to O-7 sign-off.
 - `2026-12-05 [Coordinator]` Live-PB smoke evidence landed (5/5 PASS, throwaway `:8091`, repo `pb_data/` untouched; artifacts `review-artifacts/smoke/`). **O-7/Task 12 now needs only the Human's formal sign-off** — reply PASS/FAIL; no code work remains.
 - `2026-12-05 [Human]` Light mode still boring — no personality/focal hierarchy; "read front-end design skill".
 - `2026-12-05 [Coordinator]` Read `frontend-ui-engineering`; audited the light build. Opened **R-025** (Required) + **O-9**: authored **Light-theme character (v2)** contract in `teenage-engineering-design.md` (carbon lane index bars, editorial masthead, card anatomy, paper grid/registration ticks, ruled empty lanes; KPI readouts, catalogue tabs, stamp badges). Dark untouched, 0 radius/flat/AA. O-7 sign-off now blocked by R-025. Code: claim + P0 commit first, then P1.
+- `2026-12-05 [Code]` CLAIM R-025 — light-theme character v2 (O-9); capture dark baseline first, then P0 (catalogue/editorial) + P1 (instrument readouts + stamps) in two commits; will post FIXED @ <ref>.
+- `2026-12-05 [Human]` "I really like it, I approve the task 12." — R-025 visual sign-off; **O-7 / Task 12 PASS**.
+- `2026-12-05 [Coordinator]` **R-025 VERIFIED** @ `f3fae1d` (Human sign-off) — light v2 + Atelier ledger hero; light computed audit radius 0 / shadow 0 / gradient 0; axe **0** both themes (board/drawer/modal); gates **111 tests** / lint / build. Artifacts `review-artifacts/theme/v2/`.
+- `2026-12-05 [Coordinator]` **TASK 12 / O-7 PASS** (Human) — Slice 1 complete: all R-001…R-025 VERIFIED; reviewer pre-check 10/10; live-PB smoke 5/5. Committed R-025 @ `f3fae1d`; docs close-out follows. No active orders; next is Slice 2 planning.

@@ -87,10 +87,10 @@ Source: `tasks/plan.md` · Spec: `spec/SPEC-active-board.md`
 
 - [x] Task 12: Final verification
   - Acceptance: all 10 spec success criteria checked; test/lint/build green; README documents PB startup
-  - Verify: checklist walkthrough with human — **pending Human O-7 sign-off** (reviewer pre-check 1–10 PASS)
+  - Verify: reviewer pre-check 1–10 PASS + live-PB smoke 5/5 + **Human sign-off 2026-12-05** ("I really like it, I approve the task 12")
   - Dependencies: Task 11
   - Files: `README.md`, fixes as needed
-  - Note: gates 111 tests / lint / build green; R-022/R-023/R-024 fixed; R-020/R-021 verified.
+  - Note: gates 111 tests / lint / build green; R-020–R-024 verified; R-025 (light v2 + Atelier ledger hero) verified with Human approval @ `f3fae1d`; axe 0 both themes.
 
 ### Checkpoint: Complete
-- [ ] Spec success criteria met; ready for slice 2 planning
+- [x] Spec success criteria met (Human O-7 PASS); ready for slice 2 planning
