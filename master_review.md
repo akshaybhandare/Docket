@@ -2122,7 +2122,7 @@ O-17 artifacts is required.
 
 ### O-18B — R2 PWA runtime verification (W3) `Required`
 
-**Status:** FIXED @ `981a026` · **Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-06
+**Status:** VERIFIED @ `981a026` · **Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-06
 
 **Verification**
 - Production build (`VITE_POCKETBASE_URL` → throwaway PocketBase) served with
@@ -2148,6 +2148,10 @@ O-17 artifacts is required.
   throwaway PB: SW lifecycle/cache, offline shell + badge, `/api/*` network-only,
   v1→v2 update toast + Reload, synthetic install path, pixel-diff 0, axe 0,
   screenshots. Gates **437 tests / 46 files**, lint clean, build pass.
+- `2026-12-06 [Reviewer]` VERIFIED O-18B @ `981a026` — independent runtime repro
+  (SW lifecycle + cached shell, offline shell + badge, `/api` network-only,
+  reconnect), gates **437 tests / 46 files** / lint 0 / build 0. Spot-check
+  `review-artifacts/slice2/pwa/reviewer-spotcheck.json`.
 
 **Evidence (2026-12-06)**
 - **Harness:** `/tmp/o18b-verify.cjs` (Playwright Chromium `chromium_headless_shell-1234`)
@@ -2217,6 +2221,43 @@ O-17 artifacts is required.
   cannot be fired headless); (4) offline **reload** renders the cached shell and
   badge but no board rows — `/api/*` is intentionally network-only, so data is
   not persisted across reload (matches the approved spec boundary).
+
+**Reviewer independent verification (2026-12-06)**
+- **Scope:** HEAD `646a91f` (docs-only over source `981a026`); `git status
+  --porcelain` empty. `git show --stat 981a026` = `co-ordination.md` /
+  `master_review.md` / `tasks/todo.md`; `646a91f` = board docs only.
+  `public/sw.js` (and `dist/sw.js`) still `docket-shell-v1` — no v2 source leftover;
+  the `docket-shell-v2` seen in `pwa-runtime.json` is the intentional update-test
+  bump, reverted before commit (`restored: true`).
+- **Independent runtime spot-check** (own harness, not `/tmp/o18b-verify.cjs`):
+  rebuilt `VITE_POCKETBASE_URL=http://127.0.0.1:8193`, served with `vite preview`
+  on `:4193`, throwaway PocketBase (`--dir` temp, repo migrations, 1 consignment
+  seeded). Report `review-artifacts/slice2/pwa/reviewer-spotcheck.json` +
+  `reviewer-sw-shell.png` / `reviewer-offline-badge.png`.
+  - (a) SW registers: active `activated`, scope `http://127.0.0.1:4193/`,
+    controller present after reload; `docket-shell-v1` =
+    `[/index.html, /assets/index-CAtrV4H3.js, /assets/index-CWbg7vga.css]`;
+    online board renders the seeded `REVIEW PWA`.
+  - (b) Offline (CDP `Network.emulateNetworkConditions`): navigation + 2 assets
+    `fromServiceWorker`, shell renders (DOCKET + KPI), `OfflineBadge` visible
+    `role="status"` ("OFFLINE — SHOWING LAST LOADED DATA"); **0 `/api` cache
+    keys**; **0** API responses served vs **7** failed
+    (`net::ERR_INTERNET_DISCONNECTED`); same-origin `fetch('/api/health')`
+    rejects (`TypeError: Failed to fetch`).
+  - (c) Reconnect: badge auto-hides.
+  - Manifest `GET /manifest.webmanifest` → **200** `application/manifest+json`.
+  - Cleanup: preview/PB killed, temp PB removed; main `:5173` + `:8090` untouched;
+    tree clean.
+- **Gates (re-run):** `npm test` exit 0 — **437 passed / 46 files**; `npm run lint`
+  exit 0; `npm run build` exit 0 (2245 modules, 380 ms). Dark default preserved
+  (`theme-color #0C0C0F`; light only via `stitch-theme`).
+- **Criteria 1–8:** 1 PASS (manifest fields/icons + Install affordance; native
+  install/A2HS remains a manual device check) · 2 PASS (cache populated + offline
+  shell/badge) · 3 PASS (0 api cache keys / 0 served; network-first) · 4 PASS
+  (evidence: v1→v2 waiting worker → toast → Reload applies, no auto-reload) ·
+  5 PASS (preview registers; dev controller false) · 6 PASS (synthetic
+  `beforeinstallprompt` shows → prompts → hides) · 7 PASS (pixel-diff 4/4 = 0;
+  axe 6/6 = 0 violations) · 8 PASS (gates green; dark default).
 
 ---
 
@@ -2298,3 +2339,4 @@ Engagement** above.
 | 2026-12-05 | `ac2bf39` / `b2f0d23` | **O-12B REOPENED.** Commits clean (E4 `dea0b90`, E5 `b2f0d23`, docs `ac2bf39`; no migration/PB changes). Gates **287/287** (30 files), lint exit 0, build exit 0. Independent fixtures-mode CDP walk (`:5190`) **46/46** checks: deadline/notes save persists, validation names first-missing field (customer → deadline → ≥1 title), dirty-cancel confirm + discard, Add garment, Remove→unassigned strip, Move up/down in draft and after Save, per-garment title/status/deadline/notes, archived edit from Archive screen (restore separate). Axe wcag2a/aa + 21a/aa: dark board/drawer-edit/archive **0/0/0**, light board/archive **0/0**, light drawer-edit **1** `color-contrast` **1.95:1** (header Cancel `text-stone` on dark band). Live-PB smoke **PASS** (Rhea 3 orders reordered→save→reload persisted, then restored; no deletions). Artifacts `review-artifacts/slice2/editing/`. New **R-035** (Optional): drawer does not trap Tab focus. E6 left unticked pending axe=0.
 | 2026-12-05 | `ca43d19` | **O-13B VERIFIED (reopen re-check).** Focused re-verification of the prior REOPENED verdict. Commit scope clean (`09b48fb` App delete wiring + `App.media-delete.test.jsx`; `0130e23` band-aware DetailDrawer + `theme-aa.test.js`; `ca43d19` docs); `git diff df772cf..HEAD -- src/index.css tailwind.config.js` empty. Live-PB UI repro **29/29**: created scratch `REVIEW-SCRATCH` with a photo (1 order, 1 `order_photos` row), uploaded a 2nd in the drawer (2 rows), 2× single-click remove → **`orders.photos = []`** and **`order_photos` rows for the order = 0**; scratch deleted and totals restored to 7 consignments / 16 orders / 0 order_photos / 1 archived / 7 customers. Axe wcag2a/aa + 21a/aa: light board **0**, light drawer whole-doc **0** + subtree **0**, light lightbox **0**, dark drawer whole-doc **0** + subtree **0** (incomplete=1 gradient color-contrast, non-violation). Gates **350 tests** (35 files)/lint/build. P6 ticked; **R1 Media ready for Human eyeball**. Artifacts `review-artifacts/slice2/media/reverify/`. |
 | 2026-12-05 | `f0b0c82` | **O-14B VERIFIED.** Tree clean (`b4c971e`); S3 scope = App/palette/CreateModal/DetailDrawer/api/index.css + 4 test files, S4 docs. Gates **400 tests / 39 files** / lint 0 / build 0. Live-PB smoke `:5173`+`:8090` read-only: trigger+⌘K open, Escape restores `search-trigger`, ⌘K toggles, palette Escape leaves an open drawer up; `rhea`→2 groups/2 marks→Rhea drawer; `blouse`→3 garments→parent drawer row `2lbo77mlp6c0dv9` highlighted then auto-cleared; `ayesha` archived consignment→Archive view + detail. Axe light+dark palette-query **0/0**; PB counts unchanged. Criteria 1–8 PASS. No new R-ids. Artifacts `review-artifacts/slice2/search/` (`live-search.json`, `live-*-palette-rhea.png`, `live-dark-drawer-garment-highlight.png`, `reviewer-live-axe-*-query.json`). |
+| 2026-12-06 | `981a026` (docs `646a91f`) | **O-18B / R2 PWA VERIFIED.** Docs-only commits; `public/sw.js` still `docket-shell-v1` (no v2 source). Independent production-build repro (own harness): SW `activated` + controller, `docket-shell-v1` populated; offline CDP reload → cached shell + `OfflineBadge` (`role=status`), **0 `/api` cache keys**, **0** API served vs **7** failed, same-origin `/api/health` rejects; reconnect auto-hides badge; manifest 200. Gates **437 tests / 46 files** / lint 0 / build 0. Pixel-diff 4/4 = 0, axe 6/6 = 0 (implementer evidence). Criteria 1–8 PASS. Artifacts `review-artifacts/slice2/pwa/reviewer-spotcheck.json`. |
