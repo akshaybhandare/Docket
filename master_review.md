@@ -1,4 +1,4 @@
-# Master Review — StitchTracker / Missfits Boutique Dashboard
+# Master Review — Docket
 
 Living review log: authoritative for findings, evidence, and the Reviewer/Fixer
 rules of engagement. The **live** coordination board is
@@ -81,6 +81,7 @@ reproducing the fix.
 | R-032 | Required | Correctness | Archive-count GET auto-cancels the active consignments list → seeded board renders empty | FIXED `10ec4fc` |
 | R-033 | Optional | Ops | Running PocketBase hadn't loaded the lifecycle migration (`archived_at` 400) | FIXED (PB restarted; migration applied) |
 | R-034 | FYI | Ops | `npm run seed` ignores `.env`; relies on the hardcoded `:8090` default | OPEN (FYI) |
+| O-15 | Required | Branding | Rename product to **Docket** (wordmark default, stages favicon, title, hero label, README, package name) | VERIFIED `b28c197` |
 
 ---
 
@@ -1645,6 +1646,37 @@ script. No action in this slice.
 - **Axe (live, palette open, query `rhea`):** dark **0 violations / 0 nodes**, light **0 / 0** (wcag2a/aa + wcag21a/aa) — `review-artifacts/slice2/search/reviewer-live-axe-{dark,light}-query.json`. `aria-required-children` absent.
 - **Criteria 1–8:** 1 ✅ live+tests; 2 ✅ S1 tests + live name/title (phone/code/free-text/captions covered by S1 unit tests); 3 ✅ live archived deep-link; 4 ✅ live groups/marks + 8-cap/Show-all component test; 5 ✅ live drawer/archive/garment + create-prefill App test; 6 ✅ fake-timer test; 7 ✅ live axe 0/0, dark default preserved; 8 ✅ gates.
 - **No new R-ids.** Create-modal prefill has no live seed case (all 7 seeded customers have consignments) but is covered by `App.search-archive.test.jsx`.
+
+---
+
+### O-15 — Rename product to Docket (branding only) `Required`
+
+**Status:** VERIFIED @ `b28c197`
+**Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-05
+
+**Verification**
+- `DEFAULT_BRAND` is `DOCKET`; persistence key is `docket.brandName` (fresh
+  default intentionally not migrated from `missfits.brandName`).
+- Header wordmark defaults to `DOCKET`; KPI hero label reads `Docket ledger`;
+  `index.html` `<title>` is `Docket`; `public/favicon.svg` is the concept-A
+  stages mark (charcoal tile, ivory hairline baseline + two ticks + solid
+  square) and reads at 16px; README/package name carry Docket.
+- No stitching vocabulary in product-name strings; domain copy
+  (consignment/garment/workshop voice) unchanged.
+- `npm test && npm run lint && npm run build` green.
+
+**Thread**
+- `2026-12-05 [Code]` CLAIM O-15 — apply Docket branding (brand default, favicon mark A, title, hero label, README, package name); TDD brand default/key; will post FIXED @ <sha>.
+- `2026-12-05 [Code]` FIXED O-15 @ `b28c197` — gates: **404 tests** (40 files), lint clean, build pass. TDD: `src/lib/brand.test.js` + `App.test.jsx` red first (7 failed) → green (new default `DOCKET`, key `docket.brandName`, old `missfits.brandName` ignored by design). Masthead tagline `Bespoke Stitching Tracker` → `The Work Board` (trade-agnostic branding, concept A); domain copy untouched.
+- `2026-12-05 [Reviewer]` VERIFIED O-15 @ `b28c197` — independent repro: commit scoped to 10 branding files only (brand.js/test, App.jsx/test, KpiStrip, index.html, favicon, README, package.json/lock); no source rewrite, no migration, no `pb_data`, no `dist`. Grep sweep: no product-facing `Missfits|MISSFITS` in `src/`, `index.html`, `README.md`, `package.json` — only the intentional non-migration comment + test value (`brand.test.js`, documented in `brand.js`) remain, and the README's old `atelier_flow_...html` reference is the visual-reference filename, not product naming. New strings trade-agnostic: tagline `The Work Board`, KPI `Docket ledger`. Gates: **404 tests** (40 files) · lint exit 0 · build exit 0. Browser CDP (fixtures `:5191`, cache Playwright/Chromium): dark `data-theme=null` + light `data-theme=light`; masthead renders `DOCKET` + `THE WORK BOARD`, KPI `DOCKET LEDGER`, `document.title=Docket`, `link[rel=icon]=/favicon.svg`; favicon SVG = charcoal tile + ivory baseline + two ticks + one solid ivory square (concept-A stages, legible at 16px). Artifacts `review-artifacts/brand/verify/`. `brand.test.js` non-migration cases green (21 tests in `brand.test.js`+`App.test.jsx`).
+
+**Evidence**
+- Command: `npm test` → **404 passed** (40 files) · `npm run lint` → clean · `npm run build` → pass (2242 modules, dist emitted)
+- Would fail without fix: `src/lib/brand.test.js` (`defaults to DOCKET`, `persists the wordmark under docket.brandName`, `intentionally ignores the old missfits.brandName key`) + `App.test.jsx` brand assertions
+- Files: `src/lib/brand.js`, `src/lib/brand.test.js`, `src/App.test.jsx`, `src/App.jsx` (masthead tagline), `src/components/KpiStrip.jsx`, `index.html`, `public/favicon.svg`, `README.md`, `package.json`, `package-lock.json`
+- Favicon visual: `review-artifacts/brand/favicon-16.png`, `favicon-32.png`, `docket-board.png` (1440×900; header `DOCKET` / `THE WORK BOARD`, KPI `DOCKET LEDGER`)
+- Reviewer independent verify: `review-artifacts/brand/verify/{dark,light}-masthead.png`, `{dark,light}-kpi.png`, `{dark,light}-header-kpi.png`, `favicon-render.png`; DOM probes confirmed `DOCKET` / `THE WORK BOARD` / `DOCKET LEDGER` / `<title>Docket</title>` / `link[rel=icon]=/favicon.svg` in both themes; gates re-run 404 tests / lint 0 / build 0 at `b28c197`.
+- Ref: `b28c197`
 
 ---
 

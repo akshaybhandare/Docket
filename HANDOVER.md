@@ -233,3 +233,15 @@ npm run seed
 - `teenage-engineering-design.md` — light-theme design source.
 - `HANDOVER.md` (first version) — Slice 1 → R1 Customers/Lifecycle context.
 - `README.md` — setup/startup.
+
+---
+
+## 8. Addendum (2026-12-05, post-handover)
+
+- **Product renamed to "Docket"** (Human-approved; trade-agnostic — no
+  stitching vocabulary). Mark: "stages" favicon (charcoal tile, ivory baseline
+  + ticks + solid square). Applied @ `b28c197`: brand default `DOCKET`
+  (user-renameable), title, tagline "The Work Board", KPI "Docket ledger",
+  README, package name `docket`. Verified: 404 tests, lint, build; axe-safe;
+  old `missfits.brandName` key intentionally not migrated. GitHub repo still
+  named `StitchTracker` (rename to `Docket` pending Human confirmation).
