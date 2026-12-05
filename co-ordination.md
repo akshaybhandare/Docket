@@ -80,7 +80,9 @@ concurrent read (R-032 lesson).
 | O-12B | — | **VERIFIED** | code + reviewer | E4 `dea0b90` + E5 `b2f0d23` + fixes `5e6d2f0`/`55569b0`; gates 293 tests; axe 0 both themes; live smoke PASS |
 | SPEC-measurements | — | **DECLINED (WONTFIX)** | Human | free-form text stays as-is; no code |
 | SPEC-media | — | **APPROVED** | Human | metadata rows only; 1.5 MB/1600px/q0.85; single-click delete; order-scope lightbox |
-| O-13A | — | **ASSIGNED** | code | P1–P3 media data foundation; no UI in this slice |
+| O-13A | — | **VERIFIED** | code + reviewer | `3c5f98c`; P1–P3 media data foundation; 322 tests; migration verified |
+| O-13B | — | **VERIFIED** | code + reviewer | P4 `0470e6b` + P5 `df772cf` + fixes `09b48fb`/`0130e23`; 350 tests; axe 0; live smoke PASS |
+| R-034 | Optional | CLOSED (FYI) | coordinator | seed script ignores `.env` |
 | R-035 | Optional | VERIFIED | code + reviewer | `55569b0`; drawer focus wrap |
 
 ---
@@ -446,3 +448,5 @@ Sources: `spec/SPEC-customers.md` (approved), `spec/capability-map.md`,
 - `2026-12-05 [Code]` O-13B coverage: P4 camera input (`capture="environment"`) + clipboard paste + `prepareFilesForUpload` compression on the shared `uploadOrderPhotos` path (create modal/drawer/order modal); P5 drawer captions (`photoMeta`, optimistic save/rollback/toast, filename fallback) + order-scoped `PhotoLightbox` (prev/next wrap, arrows, Escape/backdrop, focus trap + restore, both-theme band tokens). P6 (axe/screenshots/live smoke) left to reviewer.
 - `2026-12-05 [Code]` CLAIM O-13B (reopen) — wire drawer remove to `deleteOrderPhoto` (file + `order_photos` row); band-aware DropZone/header action for light axe; re-scan board-alone; clean live test data; TDD.
 - `2026-12-05 [Code]` FIXED O-13B @ `0130e23` (delete wiring `09b48fb`, band-aware `0130e23`) — drawer delete wired to order_photos rows (file+row); header Edit band-aware tokens (axe light re-run clean: board 0 / drawer 0); live test data deleted (7 consignments / 16 orders / 0 order_photos); gates: 350 tests, lint clean, build pass.
+- `2026-12-05 [Reviewer]` VERIFIED O-13B @ ca43d19 — re-check: live delete removes file+row (scratch cleaned, totals restored); axe light board/drawer/lightbox 0 + dark 0; gates 350 tests/lint/build; P6 ticked; R1 ready for Human eyeball.
+- `2026-12-05 [Coordinator]` **R1 Media complete — awaiting Human eyeball.** Reopen fixes verified (delete = file+row live repro 29/29; axe 0 light+dark board/drawer/lightbox). Screenshots `review-artifacts/slice2/media/`. On approval, **R1 is complete** (Customers, Lifecycle, Editing, Media; Measurements WONTFIX) and R2 starts with `search`.

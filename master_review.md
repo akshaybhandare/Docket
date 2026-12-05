@@ -1438,7 +1438,7 @@ script. No action in this slice.
 
 ### O-13B — R1 Media UI slice (P4 DropZone sources + compression, P5 captions + lightbox) `Required`
 
-**Status:** FIXED @ `0130e23` (re-fixed; delete wiring `09b48fb`, band-aware `0130e23`)
+**Status:** VERIFIED @ `ca43d19` (delete wiring `09b48fb`, band-aware `0130e23`, docs `ca43d19`)
 **Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-05 (reopen fix)
 
 **Verification**
@@ -1463,6 +1463,7 @@ script. No action in this slice.
 - `2026-12-05 [Code]` FIXED O-13B @ `df772cf` (P4 `0470e6b`, P5 `df772cf`) — gates: **345 tests** (34 files), lint clean, build pass. P4 already committed; P5 adds captions + lightbox.
 - `2026-12-05 [Code]` CLAIM O-13B (reopen) — wire drawer remove to `deleteOrderPhoto` (file + `order_photos` row); band-aware header media action for light axe; verify board-alone artifact theory; clean live test data; TDD.
 - `2026-12-05 [Code]` FIXED O-13B @ `0130e23` (delete wiring `09b48fb`, band-aware `0130e23`) — gates: **350 tests** (35 files), lint clean, build pass; axe light board **0** / drawer **0**; live test data cleaned.
+- `2026-12-05 [Reviewer]` VERIFIED @ `ca43d19` — focused re-check. Delete repro on live PB via UI: created scratch consignment `REVIEW-SCRATCH` (`h9gw7y4yvwp9sqp`) with a photo (1 order `cs6mpk96popkup5`, 1 `order_photos` row), uploaded a 2nd photo in the drawer (2 rows/2 filenames), then 2× single-click drawer remove → REST `orders.photos = []` and `order_photos?filter=(order='cs6mpk96popkup5')` = **0** rows. Cleanup deleted order → consignment → scratch customer; totals restored to **7 consignments / 16 orders / 0 order_photos / 1 archived (Ayesha) / 7 customers**, no `REVIEW-SCRATCH` rows. Independent axe wcag2a/aa + 21a/aa: light board-alone **0**, light drawer whole-doc **0** + subtree **0**, light lightbox **0**, dark drawer whole-doc **0** + subtree **0** (each incomplete=1 gradient color-contrast, not violations). Gates **350 tests** (35 files) / lint exit 0 / build exit 0. `git diff df772cf..HEAD -- src/index.css tailwind.config.js` empty. Artifacts `review-artifacts/slice2/media/reverify/`.
 
 **Evidence**
 - P4 `0470e6b`: `src/components/DropZone.jsx` adds a Camera button + hidden
@@ -1534,6 +1535,22 @@ script. No action in this slice.
   exit 0, `npm run build` exit 0. No migrations, no `pb_data/` writes, tokens
   only.
 
+**Reviewer verification (focus re-check @ `ca43d19`)**
+- `git show --stat 09b48fb 0130e23 ca43d19` → scoped to `src/App.jsx` +
+  `App.media-delete.test.jsx`, `DetailDrawer.jsx` + `theme-aa.test.js`, docs.
+  `git diff df772cf..HEAD -- src/index.css tailwind.config.js` → empty.
+- Live-PB delete repro (`review-artifacts/slice2/media/reverify/reverify-run.json`,
+  **29/29 checks, 0 errors**): scratch consignment created via the UI with a
+  photo, 2nd photo uploaded in the drawer, 2 single-click removes → REST
+  `orders.photos = []` and `order_photos` rows = **0**; scratch fully deleted and
+  live totals restored to baseline.
+- axe wcag2a/aa + 21a/aa (`axe-*.json`): light board-alone **0**, light drawer
+  whole-doc **0** / subtree **0**, light lightbox **0**, dark drawer whole-doc
+  **0** / subtree **0** (each `incomplete: 1` is the non-violation gradient
+  color-contrast check).
+- Gates: `npm test` **350 passed** (35 files) · `npm run lint` exit 0 ·
+  `npm run build` exit 0.
+
 ---
 
 ## Round checklist
@@ -1589,3 +1606,4 @@ Engagement** above.
 | 2026-12-05 | R1 Lifecycle | **Human sign-off:** "approve." R1 Lifecycle (manual Archive only when Ready, 8s Undo, Archive screen with filters/restore, no auto-archive) accepted; `editing` is next. |
 | 2026-12-05 | `10ec4fc` | **R-032 FIXED.** Seeded board was empty because `countArchivedConsignments()` auto-cancelled `listActiveConsignments()` (same PB path; SDK 0.29 cancels by method+path). All concurrent reads now carry distinct `requestKey`s. Live app shows **7 rows**, Archive tab loads, no console errors; **215 tests**/lint/build. **R-033:** restarted PB to apply the lifecycle migration (`archived_at` sort now 200). **R-034 (FYI):** seed script ignores `.env`. |
 | 2026-12-05 | `ac2bf39` / `b2f0d23` | **O-12B REOPENED.** Commits clean (E4 `dea0b90`, E5 `b2f0d23`, docs `ac2bf39`; no migration/PB changes). Gates **287/287** (30 files), lint exit 0, build exit 0. Independent fixtures-mode CDP walk (`:5190`) **46/46** checks: deadline/notes save persists, validation names first-missing field (customer → deadline → ≥1 title), dirty-cancel confirm + discard, Add garment, Remove→unassigned strip, Move up/down in draft and after Save, per-garment title/status/deadline/notes, archived edit from Archive screen (restore separate). Axe wcag2a/aa + 21a/aa: dark board/drawer-edit/archive **0/0/0**, light board/archive **0/0**, light drawer-edit **1** `color-contrast` **1.95:1** (header Cancel `text-stone` on dark band). Live-PB smoke **PASS** (Rhea 3 orders reordered→save→reload persisted, then restored; no deletions). Artifacts `review-artifacts/slice2/editing/`. New **R-035** (Optional): drawer does not trap Tab focus. E6 left unticked pending axe=0.
+| 2026-12-05 | `ca43d19` | **O-13B VERIFIED (reopen re-check).** Focused re-verification of the prior REOPENED verdict. Commit scope clean (`09b48fb` App delete wiring + `App.media-delete.test.jsx`; `0130e23` band-aware DetailDrawer + `theme-aa.test.js`; `ca43d19` docs); `git diff df772cf..HEAD -- src/index.css tailwind.config.js` empty. Live-PB UI repro **29/29**: created scratch `REVIEW-SCRATCH` with a photo (1 order, 1 `order_photos` row), uploaded a 2nd in the drawer (2 rows), 2× single-click remove → **`orders.photos = []`** and **`order_photos` rows for the order = 0**; scratch deleted and totals restored to 7 consignments / 16 orders / 0 order_photos / 1 archived / 7 customers. Axe wcag2a/aa + 21a/aa: light board **0**, light drawer whole-doc **0** + subtree **0**, light lightbox **0**, dark drawer whole-doc **0** + subtree **0** (incomplete=1 gradient color-contrast, non-violation). Gates **350 tests** (35 files)/lint/build. P6 ticked; **R1 Media ready for Human eyeball**. Artifacts `review-artifacts/slice2/media/reverify/`. |

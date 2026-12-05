@@ -288,10 +288,11 @@ lightbox = that order's photos.
   - Verify: component tests + manual
   - Dependencies: P3 · Files: `DetailDrawer.jsx`, `PhotoLightbox.jsx`, tests
 
-- [ ] Task P6: Migration + visual/a11y verification
+- [x] Task P6: Migration + visual/a11y verification
   - Acceptance: no data loss; backfill complete; axe 0 both themes (incl. lightbox); live smoke; gates green
   - Verify: script + screenshots `review-artifacts/slice2/media/`
   - Dependencies: P5 · Files: scripts/docs
 
 ### Checkpoint: Complete (R1 Media)
 - [ ] Spec success criteria 1–8 met; Human review; **R1 checkpoint** — then R2 (`search`)
+  - Reviewer 2026-12-05 @ `ca43d19`: criteria **1–8 verified** — live delete removes file+row (no orphans), axe **0** light board/drawer/lightbox + dark drawer, gates **350 tests**/lint/build. **R1 Media ready for Human eyeball**; only Human sign-off remains.
