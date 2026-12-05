@@ -6,10 +6,12 @@ import {
   createConsignment,
   createCustomer,
   createOrderForConsignment,
+  deleteOrderPhoto,
   findCustomer,
   getConsignmentDetail,
   listActiveConsignments,
   listArchivedConsignments,
+  listOrderPhotos,
   mapConsignment,
   mapOrder,
   removeOrderFromConsignment,
@@ -21,6 +23,8 @@ import {
   updateCustomer,
   updateCustomerProfile,
   updateOrder,
+  uploadOrderPhotos,
+  upsertOrderPhotoMeta,
 } from './api'
 
 const state = vi.hoisted(() => ({
@@ -35,8 +39,13 @@ const state = vi.hoisted(() => ({
   customersUpdate: vi.fn(),
   customersGetOne: vi.fn(),
   ordersQuery: vi.fn(),
+  ordersGetOne: vi.fn(),
   ordersUpdate: vi.fn(),
   ordersCreate: vi.fn(),
+  photosQuery: vi.fn(),
+  photosCreate: vi.fn(),
+  photosUpdate: vi.fn(),
+  photosDelete: vi.fn(),
 }))
 
 const {
@@ -50,8 +59,13 @@ const {
   customersUpdate,
   customersGetOne,
   ordersQuery,
+  ordersGetOne,
   ordersUpdate,
   ordersCreate,
+  photosQuery,
+  photosCreate,
+  photosUpdate,
+  photosDelete,
 } = state
 
 vi.mock('../pocketbase', () => ({
@@ -75,8 +89,17 @@ vi.mock('../pocketbase', () => ({
           getOne: customersGetOne,
         }
       }
+      if (name === 'order_photos') {
+        return {
+          getFullList: photosQuery,
+          create: photosCreate,
+          update: photosUpdate,
+          delete: photosDelete,
+        }
+      }
       return {
         getFullList: ordersQuery,
+        getOne: ordersGetOne,
         update: ordersUpdate,
         create: ordersCreate,
       }
@@ -87,6 +110,7 @@ vi.mock('../pocketbase', () => ({
 beforeEach(() => {
   vi.clearAllMocks()
   state.enabled = true
+  photosQuery.mockResolvedValue([])
 })
 
 describe('mapOrder (PocketBase wire format → app state)', () => {
@@ -198,6 +222,242 @@ describe('removeOrderPhoto (R-016)', () => {
     const cleared = await removeOrderPhoto('o1', 'last.png', ['last.png'])
     expect(ordersUpdate).toHaveBeenCalledWith('o1', { photos: [] })
     expect(cleared).toEqual([])
+  })
+})
+
+describe('listOrderPhotos (P3)', () => {
+  it('maps rows for an order with a distinct request key', async () => {
+    photosQuery.mockResolvedValueOnce([
+      { id: 'p2', order: 'o1', filename: 'back.jpg', caption: 'back', sort: 1 },
+      { id: 'p1', order: 'o1', filename: 'front.jpg', caption: '', sort: 0 },
+    ])
+
+    const rows = await listOrderPhotos('o1')
+
+    expect(photosQuery).toHaveBeenCalledWith({
+      filter: 'order = "o1"',
+      sort: 'sort,created',
+      requestKey: 'order-photos-o1',
+    })
+    expect(rows).toEqual([
+      { id: 'p2', filename: 'back.jpg', caption: 'back', sort: 1 },
+      { id: 'p1', filename: 'front.jpg', caption: '', sort: 0 },
+    ])
+  })
+
+  it('uses distinct request keys for concurrent order reads (R-032)', async () => {
+    await Promise.all([listOrderPhotos('o1'), listOrderPhotos('o2')])
+
+    expect(photosQuery.mock.calls.map((call) => call[0].requestKey)).toEqual([
+      'order-photos-o1',
+      'order-photos-o2',
+    ])
+  })
+
+  it('returns an empty list without touching PocketBase in fixtures/dev mode', async () => {
+    state.enabled = false
+    expect(await listOrderPhotos('fixture-empty')).toEqual([])
+    expect(photosQuery).not.toHaveBeenCalled()
+  })
+})
+
+describe('upsertOrderPhotoMeta (P3)', () => {
+  it('updates an existing caption and deletes orphan rows for the order', async () => {
+    ordersGetOne.mockResolvedValue({ id: 'o1', photos: ['front.jpg'] })
+    photosQuery.mockResolvedValueOnce([
+      { id: 'p1', order: 'o1', filename: 'front.jpg', caption: '', sort: 0 },
+      { id: 'p2', order: 'o1', filename: 'gone.jpg', caption: 'stale', sort: 1 },
+    ])
+    photosUpdate.mockResolvedValueOnce({
+      id: 'p1',
+      order: 'o1',
+      filename: 'front.jpg',
+      caption: 'front detail',
+      sort: 0,
+    })
+
+    const row = await upsertOrderPhotoMeta('o1', 'front.jpg', { caption: '  front detail  ' })
+
+    expect(ordersGetOne).toHaveBeenCalledWith('o1', {
+      requestKey: 'order-photos-order-o1',
+    })
+    expect(photosQuery).toHaveBeenCalledWith({
+      filter: 'order = "o1"',
+      sort: 'sort,created',
+      requestKey: 'order-photos-upsert-o1',
+    })
+    expect(photosDelete).toHaveBeenCalledWith('p2')
+    expect(photosUpdate).toHaveBeenCalledWith('p1', { caption: 'front detail' })
+    expect(photosCreate).not.toHaveBeenCalled()
+    expect(row).toEqual({ id: 'p1', filename: 'front.jpg', caption: 'front detail', sort: 0 })
+  })
+
+  it('creates a missing row after the current max sort', async () => {
+    ordersGetOne.mockResolvedValue({ id: 'o1', photos: ['front.jpg', 'back.jpg'] })
+    photosQuery.mockResolvedValueOnce([
+      { id: 'p1', order: 'o1', filename: 'front.jpg', caption: '', sort: 4 },
+    ])
+    photosCreate.mockResolvedValueOnce({
+      id: 'p9',
+      order: 'o1',
+      filename: 'back.jpg',
+      caption: 'back view',
+      sort: 5,
+    })
+
+    const row = await upsertOrderPhotoMeta('o1', 'back.jpg', { caption: ' back view ' })
+
+    expect(photosCreate).toHaveBeenCalledWith({
+      order: 'o1',
+      filename: 'back.jpg',
+      caption: 'back view',
+      sort: 5,
+    })
+    expect(row).toEqual({ id: 'p9', filename: 'back.jpg', caption: 'back view', sort: 5 })
+  })
+
+  it('keeps an in-memory caption store in fixtures/dev mode', async () => {
+    state.enabled = false
+
+    const created = await upsertOrderPhotoMeta('fixture-order', 'front.jpg', {
+      caption: '  front detail  ',
+    })
+    expect(created).toMatchObject({ filename: 'front.jpg', caption: 'front detail', sort: 0 })
+
+    const updated = await upsertOrderPhotoMeta('fixture-order', 'front.jpg', { caption: 'back' })
+    expect(updated).toMatchObject({ id: created.id, filename: 'front.jpg', caption: 'back', sort: 0 })
+
+    expect(await listOrderPhotos('fixture-order')).toEqual([
+      { id: created.id, filename: 'front.jpg', caption: 'back', sort: 0 },
+    ])
+    expect(photosQuery).not.toHaveBeenCalled()
+    expect(photosCreate).not.toHaveBeenCalled()
+    expect(photosUpdate).not.toHaveBeenCalled()
+  })
+})
+
+describe('deleteOrderPhoto (P3)', () => {
+  it('removes the file first, then its metadata row, and returns the remaining files', async () => {
+    ordersUpdate.mockResolvedValueOnce({ id: 'o1', photos: ['keep.jpg'] })
+    photosQuery.mockResolvedValueOnce([
+      { id: 'p2', order: 'o1', filename: 'gone.jpg', caption: '', sort: 1 },
+    ])
+
+    const remaining = await deleteOrderPhoto('o1', 'gone.jpg', ['keep.jpg', 'gone.jpg'])
+
+    expect(ordersUpdate).toHaveBeenCalledWith('o1', { photos: ['keep.jpg'] })
+    expect(photosQuery).toHaveBeenCalledWith({
+      filter: 'order = "o1" && filename = "gone.jpg"',
+      requestKey: 'order-photos-delete-o1-gone.jpg',
+    })
+    expect(photosDelete).toHaveBeenCalledWith('p2')
+    expect(remaining).toEqual(['keep.jpg'])
+  })
+
+  it('tolerates a metadata row that is already gone', async () => {
+    ordersUpdate.mockResolvedValueOnce({ id: 'o1', photos: [] })
+    photosQuery.mockResolvedValueOnce([])
+
+    expect(await deleteOrderPhoto('o1', 'only.jpg', ['only.jpg'])).toEqual([])
+    expect(photosDelete).not.toHaveBeenCalled()
+  })
+
+  it('removes the fixture caption and returns remaining files without PocketBase', async () => {
+    state.enabled = false
+    await upsertOrderPhotoMeta('fixture-delete', 'a.jpg', { caption: 'a' })
+
+    const remaining = await deleteOrderPhoto('fixture-delete', 'a.jpg', ['a.jpg'])
+
+    expect(remaining).toEqual([])
+    expect(await listOrderPhotos('fixture-delete')).toEqual([])
+    expect(ordersUpdate).not.toHaveBeenCalled()
+    expect(photosDelete).not.toHaveBeenCalled()
+  })
+})
+
+describe('uploadOrderPhotos (P3)', () => {
+  it('uploads the files then creates metadata rows appended after the max sort', async () => {
+    ordersUpdate.mockResolvedValueOnce({
+      id: 'o1',
+      photos: ['old.jpg', 'new1.jpg', 'new2.jpg'],
+    })
+    photosQuery.mockResolvedValueOnce([
+      { id: 'p1', order: 'o1', filename: 'old.jpg', caption: '', sort: 2 },
+    ])
+    photosCreate.mockImplementation(async (data) => ({ id: `p-${data.filename}`, ...data }))
+
+    const photos = await uploadOrderPhotos(
+      'o1',
+      [{ name: 'new1.jpg' }, { name: 'new2.jpg' }],
+      ['old.jpg']
+    )
+
+    expect(photos).toEqual(['old.jpg', 'new1.jpg', 'new2.jpg'])
+    expect(photosCreate).toHaveBeenNthCalledWith(1, {
+      order: 'o1',
+      filename: 'new1.jpg',
+      caption: '',
+      sort: 3,
+    })
+    expect(photosCreate).toHaveBeenNthCalledWith(2, {
+      order: 'o1',
+      filename: 'new2.jpg',
+      caption: '',
+      sort: 4,
+    })
+  })
+})
+
+describe('getConsignmentDetail photo metadata merge (P3)', () => {
+  it('keeps photos as filenames and adds a photoMeta caption map per order', async () => {
+    consignmentsGetOne.mockResolvedValue({
+      id: 'c1',
+      customer: 'Meera',
+      deadline: '2026-12-20',
+      archived: false,
+    })
+    ordersQuery.mockResolvedValue([
+      {
+        id: 'o1',
+        title: 'Blouse',
+        status: 'YET_TO_START',
+        consignment: 'c1',
+        position: 0,
+        photos: ['front.jpg', 'back.jpg'],
+      },
+    ])
+    photosQuery.mockResolvedValueOnce([
+      { id: 'p1', order: 'o1', filename: 'front.jpg', caption: 'front detail', sort: 0 },
+      { id: 'p2', order: 'o1', filename: 'back.jpg', caption: '', sort: 1 },
+    ])
+
+    const detail = await getConsignmentDetail('c1')
+
+    expect(photosQuery).toHaveBeenCalledWith({
+      filter: '(order.id = "o1")',
+      sort: 'order,sort,created',
+      requestKey: 'order-photos-detail-c1',
+    })
+    expect(detail.orders[0].photos).toEqual(['front.jpg', 'back.jpg'])
+    expect(detail.orders[0].photoMeta).toEqual({
+      'front.jpg': 'front detail',
+      'back.jpg': '',
+    })
+  })
+
+  it('skips the photo query when the consignment has no orders', async () => {
+    consignmentsGetOne.mockResolvedValue({
+      id: 'c1',
+      customer: 'Meera',
+      deadline: '2026-12-20',
+      archived: false,
+    })
+    ordersQuery.mockResolvedValue([])
+
+    const detail = await getConsignmentDetail('c1')
+
+    expect(detail.orders).toEqual([])
+    expect(photosQuery).not.toHaveBeenCalled()
   })
 })
 

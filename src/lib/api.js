@@ -1,6 +1,7 @@
 import { pb, canUsePocketBase } from '../pocketbase'
 import { keysFor, matchCustomer, normalizeName, normalizePhone } from './customers'
 import { detachOrderPatch, reorderedPositions } from './editing'
+import { validateCaption } from './photos'
 
 function relationId(value) {
   if (Array.isArray(value)) return value[0] ?? null
@@ -29,6 +30,30 @@ function compareOrders(a, b) {
 
 function sortOrders(orders) {
   return [...orders].sort(compareOrders)
+}
+
+// Fixtures/dev mode keeps photo captions in memory only (no PocketBase).
+const fixturePhotoStore = new Map()
+let fixturePhotoSequence = 0
+
+function fixturePhotosFor(orderId) {
+  if (!fixturePhotoStore.has(orderId)) fixturePhotoStore.set(orderId, new Map())
+  return fixturePhotoStore.get(orderId)
+}
+
+function mapPhotoRow(row) {
+  return {
+    id: row.id,
+    filename: row.filename ?? '',
+    caption: row.caption ?? '',
+    sort: orderPosition(row.sort),
+  }
+}
+
+function photoFilenames(order) {
+  const value = order?.photos
+  if (Array.isArray(value)) return value.filter(Boolean)
+  return value ? [value] : []
 }
 
 export function mapCustomer(c) {
@@ -369,7 +394,34 @@ export async function getConsignmentDetail(id) {
       .collection('orders')
       .getFullList({ filter: `consignment = "${id}"`, sort: 'position,created', requestKey: `orders-detail-${id}` }),
   ])
-  return mapConsignment(consignment, orders)
+  const detail = mapConsignment(consignment, orders)
+
+  // Captions are merged as a parallel map so `photos` stays a filename array
+  // and every existing consumer keeps working unchanged.
+  if (detail.orders.length === 0) return detail
+
+  const orderFilter = `(${detail.orders
+    .map((order) => `order.id = "${filterValue(order.id)}"`)
+    .join(' || ')})`
+  const rows = await pb.collection('order_photos').getFullList({
+    filter: orderFilter,
+    sort: 'order,sort,created',
+    requestKey: `order-photos-detail-${id}`,
+  })
+
+  const captionsByOrder = new Map()
+  for (const row of rows) {
+    const orderId = relationId(row.order)
+    if (!orderId) continue
+    if (!captionsByOrder.has(orderId)) captionsByOrder.set(orderId, {})
+    captionsByOrder.get(orderId)[row.filename] = row.caption ?? ''
+  }
+
+  detail.orders = detail.orders.map((order) => ({
+    ...order,
+    photoMeta: captionsByOrder.get(order.id) ?? {},
+  }))
+  return detail
 }
 
 export function photoUrl(orderId, filename, thumb = false) {
@@ -378,13 +430,143 @@ export function photoUrl(orderId, filename, thumb = false) {
   return `${pb.baseURL}/api/files/orders/${orderId}/${filename}${q}`
 }
 
+export async function listOrderPhotos(orderId) {
+  if (!canUsePocketBase()) {
+    const photos = fixturePhotoStore.get(orderId)
+    if (!photos) return []
+    return [...photos.values()]
+      .sort((a, b) => orderPosition(a.sort) - orderPosition(b.sort))
+      .map(mapPhotoRow)
+  }
+  const rows = await pb.collection('order_photos').getFullList({
+    filter: `order = "${filterValue(orderId)}"`,
+    sort: 'sort,created',
+    requestKey: `order-photos-${orderId}`,
+  })
+  return rows.map(mapPhotoRow)
+}
+
+export async function upsertOrderPhotoMeta(orderId, filename, { caption } = {}) {
+  const cleanCaption = validateCaption(caption)
+
+  if (!canUsePocketBase()) {
+    const photos = fixturePhotosFor(orderId)
+    const existing = photos.get(filename)
+    if (existing) {
+      existing.caption = cleanCaption
+      return mapPhotoRow(existing)
+    }
+    const maxSort = [...photos.values()].reduce(
+      (max, row) => Math.max(max, orderPosition(row.sort)),
+      -1
+    )
+    const row = {
+      id: `fixture-photo-${++fixturePhotoSequence}`,
+      order: orderId,
+      filename,
+      caption: cleanCaption,
+      sort: maxSort + 1,
+    }
+    photos.set(filename, row)
+    return mapPhotoRow(row)
+  }
+
+  const [order, rows] = await Promise.all([
+    pb.collection('orders').getOne(orderId, { requestKey: `order-photos-order-${orderId}` }),
+    pb.collection('order_photos').getFullList({
+      filter: `order = "${filterValue(orderId)}"`,
+      sort: 'sort,created',
+      requestKey: `order-photos-upsert-${orderId}`,
+    }),
+  ])
+
+  const currentFiles = new Set(photoFilenames(order))
+  for (const row of rows) {
+    if (currentFiles.has(row.filename)) continue
+    // Orphan row: its file left `orders.photos` (delete/file update race).
+    await pb.collection('order_photos').delete(row.id)
+  }
+  const liveRows = rows.filter((row) => currentFiles.has(row.filename))
+
+  const existing = liveRows.find((row) => row.filename === filename)
+  if (existing) {
+    if ((existing.caption ?? '') === cleanCaption) return mapPhotoRow(existing)
+    const updated = await pb.collection('order_photos').update(existing.id, {
+      caption: cleanCaption,
+    })
+    return mapPhotoRow(updated)
+  }
+
+  const maxSort = liveRows.reduce(
+    (max, row) => Math.max(max, orderPosition(row.sort)),
+    -1
+  )
+  const created = await pb.collection('order_photos').create({
+    order: orderId,
+    filename,
+    caption: cleanCaption,
+    sort: maxSort + 1,
+  })
+  return mapPhotoRow(created)
+}
+
 export async function uploadOrderPhotos(orderId, files, existing = []) {
   if (!canUsePocketBase() || files.length === 0) return []
   const fd = new FormData()
   for (const name of existing) fd.append('photos', name)
   for (const f of files) fd.append('photos', f)
   const updated = await pb.collection('orders').update(orderId, fd)
-  return mapOrder(updated).photos
+  const uploaded = mapOrder(updated).photos
+
+  const knownFiles = new Set(existing)
+  const newFilenames = uploaded.filter((name) => !knownFiles.has(name))
+  if (newFilenames.length > 0) {
+    const rows = await pb.collection('order_photos').getFullList({
+      filter: `order = "${filterValue(orderId)}"`,
+      sort: 'sort,created',
+      requestKey: `order-photos-upload-${orderId}`,
+    })
+    const knownRows = new Set(rows.map((row) => row.filename))
+    let maxSort = rows.reduce((max, row) => Math.max(max, orderPosition(row.sort)), -1)
+
+    for (const filename of newFilenames) {
+      if (knownRows.has(filename)) continue
+      await pb.collection('order_photos').create({
+        order: orderId,
+        filename,
+        caption: '',
+        sort: ++maxSort,
+      })
+      knownRows.add(filename)
+    }
+  }
+
+  return uploaded
+}
+
+export async function deleteOrderPhoto(orderId, filename, existing = []) {
+  const remaining = existing.filter((f) => f !== filename)
+
+  if (!canUsePocketBase()) {
+    const photos = fixturePhotoStore.get(orderId)
+    if (photos) photos.delete(filename)
+    return remaining
+  }
+
+  const updated = await pb.collection('orders').update(orderId, { photos: remaining })
+  const kept = mapOrder(updated).photos
+
+  try {
+    const rows = await pb.collection('order_photos').getFullList({
+      filter: `order = "${filterValue(orderId)}" && filename = "${filterValue(filename)}"`,
+      requestKey: `order-photos-delete-${orderId}-${filename}`,
+    })
+    for (const row of rows) await pb.collection('order_photos').delete(row.id)
+  } catch {
+    // File update already succeeded; a leftover row is cleaned on next upsert.
+  }
+
+  return kept
 }
 
 export async function removeOrderPhoto(orderId, filename, existing = []) {

@@ -270,13 +270,13 @@ lightbox = that order's photos.
   - Verify: `npm test`
   - Dependencies: None · Files: `src/lib/photos.js`, test
 
-- [ ] Task P3: Photo metadata API
+- [x] Task P3: Photo metadata API
   - Acceptance: list/upsert/delete (file+row)/upload-creates-rows; detail merges captions; fixtures-safe; requestKeys; existing callers green
   - Verify: `npm test`
   - Dependencies: P1, P2 · Files: `src/lib/api.js`, test
 
 ### Checkpoint: Data foundation
-- [ ] Migration verified on temp data; helpers/API green; build passes (reviewer gate before UI)
+- [x] Migration verified on temp data; helpers/API green; build passes (reviewer gate before UI)
 
 - [ ] Task P4: DropZone camera capture + clipboard paste
   - Acceptance: drag/browse/camera/paste all flow into upload; compression in pipeline; keyboard + AA
