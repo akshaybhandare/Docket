@@ -296,3 +296,41 @@ describe('DetailDrawer archive action (L7)', () => {
     expect(screen.queryByRole('button', { name: 'Archive' })).not.toBeInTheDocument()
   })
 })
+
+describe('DetailDrawer realtime refresh (T4)', () => {
+  it('refetches the open consignment when refreshToken changes and keeps content until it resolves', async () => {
+    let resolveSecond
+    const fetchDetail = vi
+      .fn()
+      .mockResolvedValueOnce(detail())
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveSecond = resolve
+          })
+      )
+
+    const { rerender } = render(
+      <DetailDrawer consignmentId="c1" onClose={() => {}} fetchDetail={fetchDetail} />
+    )
+
+    expect(await screen.findByText('Client')).toBeInTheDocument()
+    expect(fetchDetail).toHaveBeenCalledTimes(1)
+
+    rerender(
+      <DetailDrawer
+        consignmentId="c1"
+        onClose={() => {}}
+        fetchDetail={fetchDetail}
+        refreshToken={1}
+      />
+    )
+
+    // The previous detail stays visible while the realtime refetch is pending.
+    expect(screen.getByText('Client')).toBeInTheDocument()
+    expect(fetchDetail).toHaveBeenCalledTimes(2)
+
+    resolveSecond(detail({ customer: 'Client Updated' }))
+    expect(await screen.findByText('Client Updated')).toBeInTheDocument()
+  })
+})

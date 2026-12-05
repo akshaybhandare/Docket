@@ -424,9 +424,10 @@ Decisions (Human-approved defaults): scoped realtime built now; archive pages of
   - Verify: api/component tests · Files: `src/lib/api.js`, `ArchiveScreen.jsx`, `SearchPalette.jsx`, `App.jsx`, tests
   - Note: `src/lib/archivePaging.js` (50/page math, normalize/append/realtime reducer); `listArchivedConsignments({page,perPage}) → {items,total}` + `getArchivedConsignmentsById`; ArchiveScreen Load more (44px) + total header + filters over loaded pages; `resolveArchivedConsignment` fetches unloaded ids. App paging wiring is in the T4 commit (App.jsx diff is inseparable across T3/T4).
 
-- [ ] Task T4: Scoped realtime (TDD)
+- [x] Task T4: Scoped realtime (TDD)
   - Acceptance: view-bound subscriptions; orders only while drawer open; echo suppression; reconnect refresh; no global subscription; fixtures-safe
   - Verify: unit + App tests · Files: `src/lib/realtime.js`, `App.jsx`, tests
+  - Note: `src/lib/realtime.js` (`subscribeConsignments` per mounted view, `subscribeOrders` for drawer lifetime, optimistic-id TTL echo suppression, coalesced online reconnect refresh). App wiring includes the T3 paging changes (inseparable App.jsx diff); `DetailDrawer.refreshToken` refetches an open detail without flicker.
 
 - [ ] Task T5: Perf evidence
   - Acceptance: bundle before/after; archive paging ≥60 records; realtime two-client simulation + live smoke; pixel-diff 0; axe 0; gates + budgets green

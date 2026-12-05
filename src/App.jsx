@@ -11,11 +11,24 @@ import { ToastStack } from './components/Toast'
 import { UnassignedStrip } from './components/UnassignedStrip'
 import { getFixtures } from './fixtures/consignments'
 import * as api from './lib/api'
+import {
+  ARCHIVE_PAGE_SIZE,
+  appendUniqueRows,
+  normalizeArchivePage,
+  paginateArchiveList,
+} from './lib/archivePaging'
 import { matchCustomer, normalizeName } from './lib/customers'
-import { canUsePocketBase } from './pocketbase'
+import { canUsePocketBase, pb } from './pocketbase'
 import { canArchive, nextReadyAt } from './lib/lifecycle'
 import { applySWUpdate, onSWUpdate } from './lib/pwa'
-import { resolveTarget, searchAll } from './lib/search'
+import {
+  createOptimisticIds,
+  shouldApplyEvent,
+  subscribeConsignments,
+  subscribeOrders,
+  subscribeReconnect,
+} from './lib/realtime'
+import { resolveArchivedConsignment, resolveTarget, searchAll } from './lib/search'
 import { filterAndSort, getConsignmentStats, getKpiSummary } from './lib/stats'
 import { stepStatus } from './lib/status'
 
@@ -145,6 +158,10 @@ export default function App() {
   const [detailCache, setDetailCache] = useState(() => new Map())
   const [highlightOrderId, setHighlightOrderId] = useState(null)
   const [createInitial, setCreateInitial] = useState(null)
+  const [detailRefresh, setDetailRefresh] = useState(0)
+  const [archiveRealtimeEvent, setArchiveRealtimeEvent] = useState(null)
+  // Own writes register their ids here so the matching realtime echo is ignored.
+  const [optimisticIds] = useState(() => createOptimisticIds())
   const dragRef = useRef(null)
   const localCustomers = useRef([])
   const archiveCache = useRef([])
@@ -153,6 +170,17 @@ export default function App() {
   const updateToastShown = useRef(false)
   const toastId = useRef(0)
   const toastTimers = useRef(new Map())
+  const viewRef = useRef(view)
+  const drawerIdRef = useRef(drawerId)
+  const realtimeSeq = useRef(0)
+
+  useEffect(() => {
+    viewRef.current = view
+  }, [view])
+
+  useEffect(() => {
+    drawerIdRef.current = drawerId
+  }, [drawerId])
 
   useEffect(() => {
     const timers = toastTimers.current
@@ -182,8 +210,10 @@ export default function App() {
 
     const loadArchived =
       typeof api.listArchivedConsignments === 'function'
-        ? Promise.resolve(api.listArchivedConsignments()).catch(() => [])
-        : Promise.resolve([])
+        ? Promise.resolve(
+            api.listArchivedConsignments({ page: 1, perPage: ARCHIVE_PAGE_SIZE })
+          ).catch(() => null)
+        : Promise.resolve(null)
     const loadCustomers =
       typeof api.listCustomers === 'function'
         ? Promise.resolve(api.listCustomers()).catch(() => [])
@@ -191,7 +221,10 @@ export default function App() {
 
     Promise.all([loadArchived, loadCustomers])
       .then(([archived, customers]) => {
-        setSearchArchived(Array.isArray(archived) ? archived : [])
+        const firstPage = normalizeArchivePage(archived, { page: 1, perPage: ARCHIVE_PAGE_SIZE })
+        // Merge so pages already loaded through the Archive view survive a
+        // palette open (search covers every loaded archive page).
+        setSearchArchived((prev) => appendUniqueRows(prev, firstPage.items))
         setSearchCustomerRecords(Array.isArray(customers) ? customers : [])
       })
       .finally(() => setSearchLoading(false))
@@ -254,6 +287,141 @@ export default function App() {
   useEffect(() => {
     if (!pbConfigured) return
     refresh()
+  }, [refresh])
+
+  // --- T4 scoped realtime -------------------------------------------------
+  // One consignments subscription per mounted view (board/archive); orders are
+  // subscribed only while a drawer is open. Fixtures mode (no pbConfigured)
+  // never reaches these effects.
+
+  const handleConsignmentEvent = useCallback(
+    (event) => {
+      if (!shouldApplyEvent(event, optimisticIds)) return
+      const record = event?.record
+      if (!record?.id) return
+
+      if (event.action === 'delete') {
+        setConsignments((prev) => prev.filter((c) => c.id !== record.id))
+        setSearchArchived((prev) => prev.filter((c) => c.id !== record.id))
+        if (drawerIdRef.current === record.id) setDrawerId(null)
+        return
+      }
+
+      const mapped =
+        typeof api.mapConsignment === 'function'
+          ? api.mapConsignment(record, [])
+          : { id: record.id, orders: [] }
+      const action = event.action === 'create' ? 'create' : 'update'
+
+      setConsignments((prev) => {
+        const existing = prev.find((c) => c.id === record.id)
+        if (!existing) return [...prev, mapped]
+        return prev.map((c) =>
+          c.id === record.id ? { ...c, ...mapped, orders: c.orders ?? [] } : c
+        )
+      })
+
+      // Keep the palette's loaded archive pages in sync without growing the
+      // search set to unloaded pages.
+      setSearchArchived((prev) => {
+        if (!prev.some((c) => c.id === record.id)) return prev
+        return prev.map((c) =>
+          c.id === record.id ? { ...c, ...mapped, orders: c.orders ?? [] } : c
+        )
+      })
+
+      if (viewRef.current === 'archive') {
+        setArchiveRealtimeEvent({
+          seq: ++realtimeSeq.current,
+          action,
+          consignment: mapped,
+        })
+      }
+
+      if (drawerIdRef.current === record.id) setDetailRefresh((n) => n + 1)
+
+      // A newly created active consignment only carries summary fields; fill
+      // its orders once so the rebuilt board row is complete.
+      if (action === 'create' && !mapped.archived && typeof api.getConsignmentDetail === 'function') {
+        Promise.resolve(api.getConsignmentDetail(record.id))
+          .then((detail) => {
+            if (!detail) return
+            setConsignments((prev) =>
+              prev.map((c) =>
+                c.id === record.id
+                  ? { ...c, ...detail, id: c.id, orders: detail.orders ?? c.orders }
+                  : c
+              )
+            )
+            setDetailCache((cache) => {
+              const next = new Map(cache)
+              next.set(record.id, detail)
+              return next
+            })
+          })
+          .catch(() => {
+            // The drawer will fetch its own detail when opened.
+          })
+      }
+    },
+    [optimisticIds]
+  )
+
+  const handleOrderEvent = useCallback(
+    (event) => {
+      if (!shouldApplyEvent(event, optimisticIds)) return
+      const record = event?.record
+      if (!record?.id) return
+
+      const related = Array.isArray(record.consignment) ? record.consignment[0] : record.consignment
+      const mapped =
+        typeof api.mapOrder === 'function'
+          ? api.mapOrder(record)
+          : { id: record.id, consignment: related }
+      const consignmentId = mapped.consignment ?? related
+
+      if (event.action === 'delete') {
+        setConsignments((prev) =>
+          prev.map((c) =>
+            c.id === consignmentId
+              ? { ...c, orders: (c.orders ?? []).filter((o) => o.id !== mapped.id) }
+              : c
+          )
+        )
+      } else {
+        setConsignments((prev) =>
+          prev.map((c) => {
+            if (c.id !== consignmentId) return c
+            const orders = c.orders ?? []
+            const exists = orders.some((o) => o.id === mapped.id)
+            return {
+              ...c,
+              orders: exists
+                ? orders.map((o) => (o.id === mapped.id ? { ...o, ...mapped } : o))
+                : [...orders, mapped],
+            }
+          })
+        )
+      }
+
+      if (drawerIdRef.current === consignmentId) setDetailRefresh((n) => n + 1)
+    },
+    [optimisticIds]
+  )
+
+  useEffect(() => {
+    if (!pbConfigured) return undefined
+    return subscribeConsignments({ view, onUpdate: handleConsignmentEvent }, pb)
+  }, [view, handleConsignmentEvent])
+
+  useEffect(() => {
+    if (!pbConfigured || !drawerId) return undefined
+    return subscribeOrders(drawerId, handleOrderEvent, pb)
+  }, [drawerId, handleOrderEvent])
+
+  useEffect(() => {
+    if (!pbConfigured) return undefined
+    return subscribeReconnect(() => refresh(), { pbClient: pb })
   }, [refresh])
 
   function dismissToast(id) {
@@ -388,6 +556,38 @@ export default function App() {
     setDrawerId(null)
   }
 
+  // T3 — archived targets may not be on a loaded archive page. Resolve that
+  // single id on demand (page-aware fetch) before opening the detail; the
+  // drawer still owns its own fetch, so a failure never blocks the open.
+  async function openArchivedTarget(consignmentId, orderId = null) {
+    setView('archive')
+
+    if (pbConfigured && consignmentId) {
+      const loaded = [...archiveCache.current, ...searchArchived]
+      try {
+        const resolved = await resolveArchivedConsignment(
+          consignmentId,
+          loaded,
+          typeof api.getArchivedConsignmentsById === 'function'
+            ? api.getArchivedConsignmentsById
+            : undefined
+        )
+        if (resolved) {
+          setDetailCache((cache) => {
+            const next = new Map(cache)
+            next.set(resolved.id, resolved)
+            return next
+          })
+        }
+      } catch {
+        // Fall through: the drawer retries its own detail fetch.
+      }
+    }
+
+    if (orderId) openDrawerWithHighlight(consignmentId, orderId)
+    else openDrawer(consignmentId)
+  }
+
   // Deep-links reuse the existing drawer / archive / create-modal state.
   function handleSearchSelect(item) {
     const target = item?.target ?? resolveTarget(item)
@@ -410,14 +610,17 @@ export default function App() {
     }
 
     if (target.kind === 'garment') {
-      setView(item.archived ? 'archive' : 'board')
-      openDrawerWithHighlight(target.consignmentId, target.orderId)
+      if (item.archived) {
+        openArchivedTarget(target.consignmentId, target.orderId)
+      } else {
+        setView('board')
+        openDrawerWithHighlight(target.consignmentId, target.orderId)
+      }
       return
     }
 
     if (target.kind === 'archive-detail') {
-      setView('archive')
-      openDrawer(target.consignmentId)
+      openArchivedTarget(target.consignmentId)
       return
     }
 
@@ -456,12 +659,16 @@ export default function App() {
       : next
     setConsignments(withReadyAt)
 
-    if (readyChanged) persistReadyAt(consignmentId, readyAt)
+    if (readyChanged) {
+      optimisticIds.add(consignmentId)
+      persistReadyAt(consignmentId, readyAt)
+    }
     if (nextStats.isReady) {
       pushToast(`${current.customer} (#${current.id}) is now Ready for Pickup.`, 'sage')
     }
 
     if (pbConfigured) {
+      optimisticIds.add(orderId)
       api.updateOrderStatus(orderId, status).catch(() => {
         setConsignments((prev) =>
           prev.map((c) => {
@@ -513,6 +720,7 @@ export default function App() {
     const undo = () => {
       archiveLocal(false)
       if (!pbConfigured) return
+      optimisticIds.add(id)
       Promise.resolve(api.restoreConsignment?.(id)).catch(() => {
         archiveLocal(true)
         pushToast(`Could not restore ${current.customer}.`, 'error')
@@ -527,6 +735,7 @@ export default function App() {
       })
 
     if (pbConfigured) {
+      optimisticIds.add(id)
       Promise.resolve(api.archiveConsignment?.(id, archivedAt))
         .then(announce)
         .catch(() => {
@@ -538,26 +747,43 @@ export default function App() {
     }
   }
 
-  const loadArchived = useCallback(() => {
-    if (!pbConfigured) {
-      const list = consignments.filter((c) => c.archived)
-      archiveCache.current = list
-      return Promise.resolve(list)
-    }
-    const pending =
-      typeof api.listArchivedConsignments === 'function'
-        ? api.listArchivedConsignments()
-        : Promise.resolve([])
-    return Promise.resolve(pending).then((list) => {
-      const data = list ?? []
-      archiveCache.current = data
-      return data
-    })
-  }, [consignments])
+  // T3 — page-at-a-time archive loading. Fixtures slice the in-session list;
+  // PocketBase asks for one server page and returns the total for the header.
+  const loadArchived = useCallback(
+    (page = 1) => {
+      if (!pbConfigured) {
+        const list = consignments.filter((c) => c.archived)
+        const result = paginateArchiveList(list, { page, perPage: ARCHIVE_PAGE_SIZE })
+        archiveCache.current = page === 1 ? result.items : appendUniqueRows(archiveCache.current, result.items)
+        return Promise.resolve(result)
+      }
 
-  const handleArchiveLoaded = useCallback((count) => {
-    if (pbConfigured && typeof count === 'number') setArchivedCount(count)
-  }, [])
+      const pending =
+        typeof api.listArchivedConsignments === 'function'
+          ? api.listArchivedConsignments({ page, perPage: ARCHIVE_PAGE_SIZE })
+          : Promise.resolve({ items: [], total: 0, page, perPage: ARCHIVE_PAGE_SIZE })
+
+      return Promise.resolve(pending).then((result) => {
+        const normalized = normalizeArchivePage(result, {
+          page,
+          perPage: ARCHIVE_PAGE_SIZE,
+        })
+        archiveCache.current =
+          page === 1
+            ? normalized.items
+            : appendUniqueRows(archiveCache.current, normalized.items)
+        return normalized
+      })
+    },
+    [consignments]
+  )
+
+  const handleArchiveLoaded = useCallback(
+    (total) => {
+      if (pbConfigured && typeof total === 'number') setArchivedCount(total)
+    },
+    []
+  )
 
   async function handleRestore(id) {
     const cached = archiveCache.current.find((c) => c.id === id)
@@ -591,6 +817,7 @@ export default function App() {
     applyRestore()
 
     if (pbConfigured) {
+      optimisticIds.add(id)
       try {
         await api.restoreConsignment?.(id)
       } catch {
@@ -652,6 +879,7 @@ export default function App() {
           photos: payload.photos,
           ...(profilesAvailable ? { customerId, profileText, consignmentText } : {}),
         })
+        if (created?.id) optimisticIds.add(created.id)
         await refresh()
         pushToast(
           `Created consignment #${created.id} for ${payload.customer} (${payload.orders.length} pieces).`,
@@ -711,6 +939,7 @@ export default function App() {
     try {
       if (pbConfigured) {
         const created = await api.createOrder(payload)
+        if (created?.id) optimisticIds.add(created.id)
         if (payload.files?.length) await api.uploadOrderPhotos(created.id, payload.files, [])
         await refresh()
       } else {
@@ -743,6 +972,7 @@ export default function App() {
     setSubmitting(true)
     try {
       if (pbConfigured) {
+        optimisticIds.add(orderId)
         await api.attachOrder(orderId, consignmentId)
         await refresh()
       } else {
@@ -880,6 +1110,11 @@ export default function App() {
     }
 
     try {
+      // Suppress echoes for every record this save will touch.
+      optimisticIds.add(consignmentId)
+      for (const order of cleanOrders) if (order.id) optimisticIds.add(order.id)
+      for (const id of removedIds) optimisticIds.add(id)
+
       let resolvedCustomerId = edit.customerRecord || null
       if (!resolvedCustomerId) {
         const result = await api.findCustomer({ name: customerName, phone })
@@ -940,7 +1175,10 @@ export default function App() {
           status: order.status,
           deadline: order.deadline,
         })
-        if (created?.id) createdIds.push(created.id)
+        if (created?.id) {
+          createdIds.push(created.id)
+          optimisticIds.add(created.id)
+        }
       }
 
       let createdIndex = 0
@@ -999,6 +1237,7 @@ export default function App() {
   // the drawer can roll its optimistic caption back.
   async function handleSavePhotoCaption(orderId, filename, caption) {
     try {
+      optimisticIds.add(orderId)
       return await api.upsertOrderPhotoMeta(orderId, filename, { caption })
     } catch (err) {
       pushToast('Could not save the caption.', 'error')
@@ -1046,21 +1285,25 @@ export default function App() {
   }
 
   const drawerUploadPhotos = pbConfigured
-    ? (orderId, files, existing) =>
-        api.uploadOrderPhotos(orderId, files, existing).then((photos) => {
+    ? (orderId, files, existing) => {
+        optimisticIds.add(orderId)
+        return api.uploadOrderPhotos(orderId, files, existing).then((photos) => {
           refresh()
           return photos
         })
+      }
     : undefined
 
   const drawerRemovePhoto = pbConfigured
-    ? (orderId, filename, existing) =>
+    ? (orderId, filename, existing) => {
         // Metadata-deleting path: removes the file reference *and* the
         // matching `order_photos` row so no orphan rows survive (O-13B).
-        api.deleteOrderPhoto(orderId, filename, existing).then((photos) => {
+        optimisticIds.add(orderId)
+        return api.deleteOrderPhoto(orderId, filename, existing).then((photos) => {
           refresh()
           return photos
         })
+      }
     : undefined
 
   const saveCustomerProfile = useCallback((customerId, profileText) => {
@@ -1232,6 +1475,7 @@ export default function App() {
                 onRestore={handleRestore}
                 onLoaded={handleArchiveLoaded}
                 reloadToken={archiveReload}
+                realtimeEvent={archiveRealtimeEvent}
               />
             </Suspense>
           ) : (
@@ -1337,6 +1581,7 @@ export default function App() {
             onArchive={handleArchive}
             saveEdit={handleSaveEdit}
             lookupCustomer={lookupCustomer}
+            refreshToken={detailRefresh}
           />
         </Suspense>
       )}

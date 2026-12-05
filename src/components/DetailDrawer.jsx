@@ -123,6 +123,7 @@ export function DetailDrawer({
   lookupCustomer,
   lookupDebounceMs = 250,
   highlightOrderId = null,
+  refreshToken = 0,
 }) {
   const [detail, setDetail] = useState(null)
   const [error, setError] = useState('')
@@ -183,7 +184,10 @@ export function DetailDrawer({
     return () => {
       cancelled = true
     }
-  }, [consignmentId])
+    // `refreshToken` bumps after a scoped realtime event for this consignment.
+    // The previous detail stays rendered until the fresh copy resolves, so
+    // updates do not flicker.
+  }, [consignmentId, refreshToken])
 
   // Restore focus to the element that opened the drawer (R-021).
   useEffect(() => {
