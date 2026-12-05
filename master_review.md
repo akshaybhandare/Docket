@@ -1438,8 +1438,8 @@ script. No action in this slice.
 
 ### O-13B — R1 Media UI slice (P4 DropZone sources + compression, P5 captions + lightbox) `Required`
 
-**Status:** FIXED @ `df772cf` (P4 `0470e6b`, P5 `df772cf`)
-**Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-05
+**Status:** FIXED @ `0130e23` (re-fixed; delete wiring `09b48fb`, band-aware `0130e23`)
+**Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-05 (reopen fix)
 
 **Verification**
 - P4: DropZone renders a second `input[capture="environment"]` with a visible
@@ -1452,11 +1452,17 @@ script. No action in this slice.
   with rollback + error toast on failure; clicking the enlarged preview opens
   `PhotoLightbox` (role=dialog, aria-modal, labelled, caption, prev/next within
   the order, Escape + backdrop + close button, focus trapped and restored).
+- Reopen fix: drawer photo remove calls `api.deleteOrderPhoto` (updates
+  `orders.photos` **and** deletes the matching `order_photos` row); a regression
+  test asserts the metadata-deleting path is used. Light-theme axe for the
+  board and open drawer is **0** with the band-aware header Edit token.
 - `npm test && npm run lint && npm run build` green; `tasks/todo.md` P4/P5 ticked.
 
 **Thread**
 - `2026-12-05 [Code]` CLAIM O-13B — P4 camera/clipboard + compression pipeline, P5 captions + lightbox; TDD; will post FIXED @ <sha>.
 - `2026-12-05 [Code]` FIXED O-13B @ `df772cf` (P4 `0470e6b`, P5 `df772cf`) — gates: **345 tests** (34 files), lint clean, build pass. P4 already committed; P5 adds captions + lightbox.
+- `2026-12-05 [Code]` CLAIM O-13B (reopen) — wire drawer remove to `deleteOrderPhoto` (file + `order_photos` row); band-aware header media action for light axe; verify board-alone artifact theory; clean live test data; TDD.
+- `2026-12-05 [Code]` FIXED O-13B @ `0130e23` (delete wiring `09b48fb`, band-aware `0130e23`) — gates: **350 tests** (35 files), lint clean, build pass; axe light board **0** / drawer **0**; live test data cleaned.
 
 **Evidence**
 - P4 `0470e6b`: `src/components/DropZone.jsx` adds a Camera button + hidden
@@ -1488,6 +1494,45 @@ script. No action in this slice.
 - Gates at `df772cf`: `npm test` **345 passed** (34 files), `npm run lint`
   exit 0, `npm run build` exit 0. `tasks/todo.md` P4/P5 ticked. No migrations,
   no `pb_data/`, tokens only; P6 (axe/screenshots/live smoke) left to reviewer.
+
+**Reopen evidence (O-13B)**
+- **Failure 1 — orphan `order_photos` rows.** Live repro confirmed: consignment
+  `9ts7e2mi2g58tny` / order `0itho6r25mu85rx` had `photos = []` but 3
+  `order_photos` rows. Root cause: `drawerRemovePhoto` in `src/App.jsx` called
+  the file-only `api.removeOrderPhoto`. Fix `09b48fb`: it now calls
+  `api.deleteOrderPhoto(orderId, filename, existing)`, which updates
+  `orders.photos` and deletes the matching row(s); `removeOrderPhoto` remains
+  exported for compatibility. `src/App.media-delete.test.jsx` asserts
+  `deleteOrderPhoto('ord1','a.jpg',photos)` is called and `removeOrderPhoto` is
+  not (RED before the fix, GREEN after). No other UI remove path exists —
+  create/order/attach modals only upload.
+- **Failure 2a — light theme `color-contrast`.** The cited node
+  (`#7a5200`/`#7e5403` on `#1b1a1e`, 2.5–2.6:1) is the drawer **header Edit**
+  button using `actionBtn` (`text-terracotta`) on the sticky `bg-carbon/95`
+  band — not the DropZone hint text (DropZone sits on the light card body with
+  `text-stone`, which passes). Fix `0130e23`: new `bandActionBtn` uses
+  `text-bandProgress` / `hover:text-bandText` / `hover:border-bandProgress/60`.
+  In dark those tokens are identical to terracotta/ivory, so dark is
+  pixel-equivalent. `src/theme-aa.test.js` guards the token, its header usage,
+  and AA contrast (light `band-progress` on carbon/95-over-charcoal).
+- **Failure 2b — `.archive-action`; 2c — `Open details for X`.** Both are board
+  elements, only flagged in scans taken while the drawer was open. Independent
+  clean light **board-alone** axe = **0** and a fresh light drawer re-scan = **0**
+  (whole document and drawer subtree). The nodes were axe compositing the board
+  behind the `bg-black/60` drawer scrim (`#3d3d3f`/`#080808`, `#c2bfba`/`#f6f8f7`)
+  — not real light-theme drawer/board regressions, so board styling was not
+  changed. Artifacts: `review-artifacts/slice2/media/axe-light-board-clean.json`,
+  `axe-light-drawer-recheck.json` (+ `o13b-light-board-clean.png`,
+  `o13b-light-drawer-recheck.png`).
+- **Live data cleanup:** deleted consignment `9ts7e2mi2g58tny` (204) and then
+  explicitly deleted order `0itho6r25mu85rx` (PocketBase did **not** cascade it)
+  plus the 3 orphan `order_photos` rows `jwzioi599sqf26w`, `pk1wdjmiz6r9orp`,
+  `3z4ddxa5b41zxn7` (204). Verified: consignment GET 404, order GET 404,
+  `order_photos` filter = 0, totals back to **7 consignments / 16 orders /
+  0 order_photos** (6 active; Ayesha remains archived). No other data touched.
+- Gates at `0130e23`: `npm test` **350 passed** (35 files), `npm run lint`
+  exit 0, `npm run build` exit 0. No migrations, no `pb_data/` writes, tokens
+  only.
 
 ---
 
