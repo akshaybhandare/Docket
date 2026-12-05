@@ -245,6 +245,7 @@ edit = **typeahead reassign/create**; reorder = **Move up / Move down**;
   - Acceptance: no data loss; axe 0 light+dark (drawer edit/board/archive); gates green
   - Verify: script + screenshots `review-artifacts/slice2/editing/`
   - Dependencies: E5 · Files: scripts/docs
+  - Reviewer 2026-12-05: gates 287/287 + build/lint green; fixtures 46/46; live smoke PASS (Rhea reorder persisted+restored). **Not ticked:** axe light drawer edit = 1 `color-contrast` (header Cancel 1.95:1; dark 0, light board/archive 0). Artifacts `review-artifacts/slice2/editing/`; fix O-12B and re-run.
 
 ### Checkpoint: Complete (R1 Editing)
 - [ ] Spec success criteria 1–8 met; Human review; ready for `measurements`

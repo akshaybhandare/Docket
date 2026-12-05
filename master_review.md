@@ -1316,7 +1316,7 @@ script. No action in this slice.
 
 ### O-12B — R1 Editing UI slice (E4 drawer edit mode + E5 order rows) `Required`
 
-**Status:** FIXED @ `b2f0d23` (E4 `dea0b90`, E5 `b2f0d23`)
+**Status:** FIXED @ `5e6d2f0` (header contrast; R-035 focus trap `55569b0`)
 **Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-05
 
 **Verification**
@@ -1338,13 +1338,44 @@ script. No action in this slice.
 **Thread**
 - `2026-12-05 [Code]` CLAIM O-12B — drawer edit mode (E4) + order rows (E5); TDD.
 - `2026-12-05 [Code]` FIXED O-12B @ `b2f0d23` (E4 `dea0b90`, E5 `b2f0d23`) — gates: **287 tests** (30 files), lint clean, build pass.
+- `2026-12-05 [Reviewer]` CLAIM O-12B verification — independent repro: commits `dea0b90`/`b2f0d23`/`ac2bf39` inspected, fixtures-mode UI walk on `:5190`, axe wcag2a/aa + 21a/aa both themes, keyboard walk, live-PB smoke on `:5173`/`:8090`.
+- `2026-12-05 [Reviewer]` REOPENED @ `b2f0d23` — gates green (**287/287**, 30 files; lint exit 0; build exit 0) and all fixtures/live behaviour checks pass, but axe **light drawer edit mode = 1 violation** `color-contrast` **1.95:1** (header **Cancel** ghost button, `text-stone` `#4a4a4a` on the drawer's dark band `#1b1a1e`; expected 4.5:1). Dark board/drawer-edit/archive = 0; light board/archive = 0. Artifact `review-artifacts/slice2/editing/axe-light-drawer-edit.json`, screenshot `review-artifacts/slice2/editing/drawer-edit-light.png`. Remedy: give the drawer-header edit actions a band-aware token (e.g. `text-bandMuted`/`text-bandText` or a header-specific class) instead of `text-stone`; re-run axe light drawer edit to 0. Live smoke **PASS** (Rhea 3-order reorder persisted across reload, then restored; no deletions).
+- `2026-12-05 [Code]` FIXED O-12B @ `5e6d2f0` — header edit **Cancel** moved to a band-aware `bandGhostBtn` (`text-bandMuted`/`hover:text-bandText`); Save already used band tokens. TDD guard in `src/theme-aa.test.js` (token + AA contrast for Cancel and Save on the light carbon band). Dark is pixel-unchanged (dark `band-muted`/`band-text` equal the previous `stone`/`ivory` values). Local CDP axe re-run (fixtures `:5190`, drawer edit, wcag2a/aa + 21a/aa): **light 0 / dark 0**; Cancel computed `rgb(178,178,178)` light / `rgb(154,149,142)` dark. Recheck artifacts `review-artifacts/slice2/editing/axe-{light,dark}-drawer-edit-recheck.json` + `drawer-edit-{light,dark}-recheck.png`. Gates **293 tests** (30 files), lint clean, build pass.
 
 **Evidence**
 - E4 (`dea0b90`): header **Edit** (active + archived), customer/phone typeahead (debounced, phone → normalized name, ambiguous picker, profile-snapshot refresh), batch deadline + `THIS CONSIGNMENT` notes, Save/Cancel, dirty-discard confirm, Escape, `validateEdit` first-missing-field, inline save error, keyboard accessible; `updateCustomer` API helper; App optimistic consignment save + snapshot rollback + error toast (PB + fixtures).
 - E5 (`b2f0d23`): `OrderEditRow.jsx` (title/status select/per-order deadline/notes, Move up/Move down/Remove, unique aria labels, TE tokens/0 radius); drawer draft carries orders; **Add garment** appends; App `handleSaveEdit` full batch — `updateConsignment`, `updateOrder` patches, `removeOrderFromConsignment` detach via `Promise.allSettled`, `createOrderForConsignment`, `reorderOrders` final sequence, detail + archive `reloadToken` refresh, full snapshot rollback + error toast; detached order reaches unassigned strip; archived consignments editable from Archive screen.
-- Tests: 6 OrderEditRow, 13 E4 drawer + 7 E5 drawer, 4 PB App optimistic/batch/rollback, 3 fixtures App. Gates 287/287, lint clean, build pass.
+- Tests: 6 OrderEditRow, 13 E4 drawer + 7 E5 drawer, 4 PB App optimistic/batch/rollback, 3 fixtures App. Gates 287/287, lint clean, build pass; reopen fix gates **293/293**, lint clean, build pass.
 - Deviation (non-blocking): edit phone field starts blank — the list API does not expose stored customer phone; non-empty phone updates the matched customer, blank preserves the existing number.
+- Reopen fix (`5e6d2f0`): `src/components/DetailDrawer.jsx` header Cancel; `src/theme-aa.test.js` light header contrast guards. Axe light drawer edit 1 → **0**.
 - E6 verification (axe/screenshots/live smoke) owned by the Reviewer pass.
+
+---
+
+### R-035 — Detail drawer does not trap focus (modal Tab escapes to page) `Optional`
+
+**Status:** FIXED @ `55569b0`
+**Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-05 · **Found:** 2026-12-05 during O-12B keyboard walk
+
+**Verification**
+- Open a consignment, enter **Edit**, focus the customer input, then Tab
+  repeatedly. Focus visits the typeahead/inputs/status/deadline/notes, Move
+  up/down, Remove, and **Add garment** with a visible focus ring, but the next
+  Tab leaves the `role="dialog" aria-modal="true"` drawer and lands on the page
+  behind (Brand toggle, view tabs, board rows) before reaching the header
+  **Save/Cancel** (which appear earlier in the DOM). A focus trap or moving
+  Save/Cancel after the form would keep the modal sequence self-contained.
+- Artifact: `review-artifacts/slice2/editing/keyboard-walk.json` (sequence).
+- Not an axe violation and not one of the O-12B spec success criteria; likely
+  pre-existing drawer focus management (R-021 only restores focus on close).
+
+**Thread**
+- `2026-12-05 [Code]` CLAIM R-035 (optional, contained): wire the shared `useFocusTrap` hook to the drawer `aside`; no modal-shell restructure.
+- `2026-12-05 [Code]` FIXED R-035 @ `55569b0` — the drawer declared `aria-modal` but never trapped Tab, so focus escaped from the last edit control to the page behind before reaching the earlier-in-DOM header Save/Cancel. `useFocusTrap` now owns the drawer; its DOM-order cycle wraps last (**Add garment**) → first (**Save**) and Shift+Tab back. Tests in `src/components/DetailDrawer.edit.test.jsx` cover both directions.
+
+**Evidence**
+- File: `src/components/DetailDrawer.jsx` (`useFocusTrap`, `ref={trapRef}`), `src/components/DetailDrawer.edit.test.jsx` (2 wrap tests).
+- Ref: `55569b0`.
 
 ---
 
@@ -1400,3 +1431,4 @@ Engagement** above.
 | 2026-12-05 | `7ce4f16` | **O-11C / R1 Lifecycle VERIFIED.** L6 Archive screen + header Board/Archive toggle with count, lazy load, text/customer/archived-date filters, Open + Restore; L7 drawer Archive for active ready consignments (closes drawer). Fixtures repro both themes: 36/36 checks — archive removes row/KPI, Undo toast, archive row visible, filters, Open, Restore round-trip; no console/page errors. Axe **0** light+dark board-with-undo and archive screen. Migration up/down/up re-verified; repo `pb_data/` untouched. Gates **214 tests** / lint / build. Artifacts `review-artifacts/slice2/lifecycle/`. Ready for Human eyeball; `editing` next. |
 | 2026-12-05 | R1 Lifecycle | **Human sign-off:** "approve." R1 Lifecycle (manual Archive only when Ready, 8s Undo, Archive screen with filters/restore, no auto-archive) accepted; `editing` is next. |
 | 2026-12-05 | `10ec4fc` | **R-032 FIXED.** Seeded board was empty because `countArchivedConsignments()` auto-cancelled `listActiveConsignments()` (same PB path; SDK 0.29 cancels by method+path). All concurrent reads now carry distinct `requestKey`s. Live app shows **7 rows**, Archive tab loads, no console errors; **215 tests**/lint/build. **R-033:** restarted PB to apply the lifecycle migration (`archived_at` sort now 200). **R-034 (FYI):** seed script ignores `.env`. |
+| 2026-12-05 | `ac2bf39` / `b2f0d23` | **O-12B REOPENED.** Commits clean (E4 `dea0b90`, E5 `b2f0d23`, docs `ac2bf39`; no migration/PB changes). Gates **287/287** (30 files), lint exit 0, build exit 0. Independent fixtures-mode CDP walk (`:5190`) **46/46** checks: deadline/notes save persists, validation names first-missing field (customer → deadline → ≥1 title), dirty-cancel confirm + discard, Add garment, Remove→unassigned strip, Move up/down in draft and after Save, per-garment title/status/deadline/notes, archived edit from Archive screen (restore separate). Axe wcag2a/aa + 21a/aa: dark board/drawer-edit/archive **0/0/0**, light board/archive **0/0**, light drawer-edit **1** `color-contrast` **1.95:1** (header Cancel `text-stone` on dark band). Live-PB smoke **PASS** (Rhea 3 orders reordered→save→reload persisted, then restored; no deletions). Artifacts `review-artifacts/slice2/editing/`. New **R-035** (Optional): drawer does not trap Tab focus. E6 left unticked pending axe=0.
