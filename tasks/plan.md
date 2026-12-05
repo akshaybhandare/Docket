@@ -451,3 +451,148 @@ text/date/customer filters and **Restore to active**. No auto-archive.
 ## Open Questions
 
 - None blocking. Restore keeps statuses; Archive label; 8s Undo.
+
+---
+
+# Implementation Plan: Slice 2 — R1 In-Place Editing
+
+Source spec: `spec/SPEC-editing.md` (V1, **approved 2026-12-05**, all four open
+questions accepted with recommended defaults) · Map: `spec/capability-map.md`
+
+## Overview
+
+In-place editing of a consignment from the detail drawer: batch fields
+(customer, deadline, consignment notes), per-garment fields
+(title/status/deadline/notes), and structural changes (add / detach / reorder
+orders). Optimistic saves with snapshot rollback. Archived consignments are
+editable too. `orders.position` gives a stable, explicit garment order.
+
+## Architecture Decisions
+
+- **`orders.position` (number, default 0), additive migration + backfill**
+  per consignment from `created` order. Every order list (board, drawer,
+  archive detail) sorts by `position, created`.
+- **Detach, never delete.** Remove sets the order's `consignment` relation to
+  empty (it reappears in the unassigned strip). No permanent delete in V1.
+- **Customer edit reuses the create-modal matching** (`phoneKey` → `nameKey`):
+  match → reassign `customerRecord` + refresh `customer` text + refresh the
+  `profileText` snapshot; no match → create customer then link. The persistent
+  profile text keeps its own **Edit profile** control.
+- **Reorder via Move up / Move down buttons** (keyboard accessible). Positions
+  are recomputed locally and persisted in one `reorderOrders` call on save.
+- **Optimistic save + rollback:** App holds a pre-edit snapshot; on API failure
+  the board/detail revert and an error toast shows. Save is one batch
+  (consignment patch + order patches + reorder), best-effort per part.
+- **Archived editable:** the Archive screen's drawer can enter edit mode;
+  restore stays a separate action.
+- Fixtures sessions must behave identically (no PB calls) for tests/dev.
+
+## Task List
+
+### Phase 1: Data foundation
+
+- [ ] Task E1: `orders.position` migration + backfill
+  - Description: additive `position` number field on `orders`; backfill per
+    consignment from `created` order; verify up/down/up on a temp `--dir`.
+  - Acceptance:
+    - [ ] `migrate up` on fresh + legacy DB; down removes only `position`
+    - [ ] Existing orders get stable positions; lists keep historical order
+    - [ ] Repo `pb_data/` untouched during verification
+  - Verify: `node scripts/verify-editing-migration.mjs` (temp PB)
+  - Dependencies: None
+  - Files: `pb_migrations/`, `scripts/verify-editing-migration.mjs`
+  - Scope: M
+
+- [ ] Task E2: `src/lib/editing.js` pure helpers (TDD)
+  - Description: validation (`validateEdit`: customer, batch deadline, ≥1
+    garment title), `assignPositions`, `reorderedPositions`, detach guard.
+  - Acceptance:
+    - [ ] Validation names the first missing field; detach is a relation clear
+    - [ ] Position math stable for add/remove/move with no gaps/dupes
+  - Verify: `npm test` focused + full
+  - Dependencies: None
+  - Files: `src/lib/editing.js`, `src/lib/editing.test.js`
+  - Scope: S
+
+- [ ] Task E3: Editing API helpers
+  - Description: `updateConsignment`, `updateOrder`, `createOrderForConsignment`
+    (appended at end), `removeOrderFromConsignment` (detach),
+    `reorderOrders`; map `position`; sort order lists by `position, created`
+    in `listActiveConsignments` + `getConsignmentDetail`; fixtures-safe.
+  - Acceptance:
+    - [ ] Helpers work against PB and fixtures mode
+    - [ ] Existing callers/tests stay green
+  - Verify: `npm test` (api + App tests)
+  - Dependencies: E1, E2
+  - Files: `src/lib/api.js`, `src/lib/api.test.js`
+  - Scope: M
+
+### Checkpoint: Data foundation
+- [ ] Migration verified on temp data; libs/API green; build passes
+
+### Phase 2: Drawer edit mode
+
+- [ ] Task E4: Drawer edit mode — consignment fields
+  - Description: header **Edit** action; edit mode turns batch fields into
+    inputs (customer typeahead, batch deadline, consignment notes);
+    **Save / Cancel**; dirty-confirm on cancel.
+  - Acceptance:
+    - [ ] Enter/exit edit; validation blocks empty customer/deadline/titles
+    - [ ] Customer reassign/create via existing matching; snapshot refreshed
+    - [ ] Keyboard accessible; TE catalogue styling; both themes
+  - Verify: component tests + manual
+  - Dependencies: E3
+  - Files: `src/components/DetailDrawer.jsx`, tests
+  - Scope: L (split E4a/E4b if needed)
+
+- [ ] Task E5: Order rows — edit/add/detach/reorder
+  - Description: per-garment edit row (title, status select, deadline, notes)
+    with **Move up / Move down / Remove**; **Add garment** appends; App wiring
+    for optimistic save + rollback (board + drawer + archive detail).
+  - Acceptance:
+    - [ ] Add/detach/reorder persist and reload stable; board matches drawer
+    - [ ] Detached order appears in the unassigned strip
+    - [ ] Failed save rolls back + error toast; archived consignments editable
+  - Verify: component/App tests + manual; axe both themes
+  - Dependencies: E4
+  - Files: `src/components/DetailDrawer.jsx`, `OrderEditRow.jsx` (or inline),
+    `src/App.jsx`, tests
+  - Scope: L
+
+### Phase 3: Verification
+
+- [ ] Task E6: Migration + visual/a11y verification
+  - Description: temp-PB backfill check; both-theme screenshots (drawer edit
+    mode, reordered board, archive edit); axe 0 both themes; full gates.
+  - Acceptance:
+    - [ ] No data loss; positions backfilled
+    - [ ] Axe 0 light + dark (drawer edit, board, archive screen)
+    - [ ] `npm test && npm run lint && npm run build` green
+  - Verify: script + screenshots `review-artifacts/slice2/editing/`
+  - Dependencies: E5
+  - Files: scripts/docs
+  - Scope: S
+
+### Checkpoint: Complete (R1 Editing)
+- [ ] Spec success criteria 1–8 met; Human review; ready for `measurements`
+
+## Risks and Mitigations
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| Position backfill changes board order unexpectedly | High | Backfill from `created`; sort by `position, created`; verify on temp data first |
+| Detach loses an order permanently (relation clear misunderstood) | High | Detach = relation clear only; verify PB behavior in E1/E3 tests; unassigned strip visible |
+| Customer reassign touches the wrong person | High | Reuse exact create-modal matching (phone-first, ambiguous prompt); no cross-consignment rename |
+| Optimistic save partially fails (mixed state) | Med | Snapshot rollback of all parts; single error toast; per-part best-effort documented |
+| Edit-mode drawer a11y drift | Med | axe both themes at E6; keyboard tests at E4/E5 |
+| E4+E5 large single diff | Med | Split E4a consignment fields / E4b+ order rows if the diff grows |
+
+## Parallelization
+
+- E1 (migration) ∥ E2 (pure lib) — different files.
+- E3 after E1+E2; E4 after E3; E5 after E4 (same components).
+- E6 last; reviewer verifies after the data foundation (E1–E3) and again at E6.
+
+## Open Questions
+
+- None blocking — spec approved with all four defaults.

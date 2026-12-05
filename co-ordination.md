@@ -34,21 +34,21 @@ Reviewer/Fixer rules of engagement stay authoritative in
 
 ## Current snapshot
 
-- Feature `f3fae1d` + docs close-out · working tree **clean**
-- Gates at last check: `npm test` **145 passed** · lint clean · build pass
-- Manual repro: `npm run dev` → http://localhost:5173 (create consignment w/
-  photo → click row → preview)
-- Open: **O-10A VERIFIED** @ `21fc3ff` (+`1477210`) — customers data foundation (C1–C3) verified; **O-10B (C4–C6 UI) NEXT**
-- Closed this round (Human): R-011 WONTFIX, R-012 deferred to perf slice, R-013
-  closed as FYI; Task 12 signed off 2026-12-05
+- HEAD `3713263` + plan docs · working tree clean
+- Gates at last check: `npm test` **215 passed** (25 files) · lint clean · build pass
+- Live: app http://localhost:5173 · PB http://127.0.0.1:8090 (7 consignments, 16 orders, 7 customers, 0 archived)
+- Open: **O-12A (E1–E3 editing data foundation) assigned to Code — NEXT**
+- R1 Customers ✅ approved · R1 Lifecycle ✅ approved · **SPEC-editing ✅ approved 2026-12-05**
 
 ## NEW CODE AGENT — START HERE
 
-**Slice 1 is complete and Human-approved. Slice 2 R1 Customers is approved and
-starting.** Read `spec/SPEC-customers.md`, `spec/capability-map.md`, and
-`tasks/plan.md` § Slice 2 — R1 Customers. O-10A/O-10B verified. **R1 Customers is complete** and waiting on the
-Human eyeball of `review-artifacts/slice2/customers/`; then start `lifecycle`. Gates: 111 tests, lint clean, build
-pass; axe 0 both themes. Revert point for the light v2 + hero: `84fbc15`.
+**Slice 2 R1 Editing is approved and starting.** Read `spec/SPEC-editing.md`
+(approved), `tasks/plan.md` § Slice 2 — R1 Editing, `tasks/todo.md` E1–E6.
+Claim **O-12A** (E1 `orders.position` migration + E2 `src/lib/editing.js`
+helpers + E3 API helpers) — TDD, temp-`--dir` migration verification only,
+never mutate repo `pb_data/`. Post `FIXED O-12A @ <sha>` here, then STOP.
+No UI/drawer work in this slice (O-12B is separate). Use unique PocketBase
+`requestKey`s on every concurrent read (R-032 lesson).
 
 ## Work queue
 
@@ -74,6 +74,8 @@ pass; axe 0 both themes. Revert point for the light v2 + hero: `84fbc15`.
 | O-10B2 | — | **FIXED** | code | C5 drawer edit/apply (`34aea07`); C6 verification with reviewer |
 | O-11A | — | **VERIFIED** | code + reviewer | L1–L3 lifecycle data foundation (`9ff4606`/`8f104b7`/`7e54469`); 195 tests; temp-dir up/down/up verified (repo `pb_data/` untouched) |
 | O-8 | — | VERIFIED | reviewer | `369255b` verified via Task 11 @ `36cf3d4` |
+| SPEC-editing | — | **APPROVED** | Human | detach; typeahead reassign; Move up/down; archived editable |
+| O-12A | — | **ASSIGNED** | code | E1–E3 editing data foundation; no UI in this slice |
 
 ---
 
@@ -245,6 +247,24 @@ now the only blocker to O-7 sign-off.
 - Commit `feat(R-025): catalogue-editorial light theme` (P0 + P1 may be two
   commits); reply `FIXED R-025 @ <ref>` with applied/deferred list + gate counts.
 
+### O-12 · R1 Editing — **Code** (Human-approved spec + plan)
+
+Sources: `spec/SPEC-editing.md` (approved 2026-12-05), `tasks/plan.md` § Slice 2 — R1 Editing, `tasks/todo.md` E1–E6.
+
+- **Slice A (O-12A, this run):** E1 additive `orders.position` migration +
+  backfill (temp `--dir` verification, never repo `pb_data/`), E2
+  `src/lib/editing.js` pure helpers (TDD), E3 API helpers
+  (`updateConsignment`, `updateOrder`, `createOrderForConsignment`,
+  `removeOrderFromConsignment` detach, `reorderOrders`, sort by
+  `position, created`). Fixtures-safe. No UI changes.
+- **Decisions (approved):** remove = detach to unassigned; customer edit =
+  typeahead reassign/create; reorder = Move up/Move down buttons; archived
+  records editable.
+- **Slice B (O-12B, next):** E4 drawer edit mode + E5 order rows
+  (add/detach/reorder, optimistic save/rollback) + E6 verification.
+- Claim on the board first. Commit per task (`feat(E1)…` etc.), update
+  `tasks/todo.md`, post `FIXED O-12A @ <sha>` with gate counts, then **STOP**.
+
 ### O-10 · R1 Customers — **Code** (Human-approved spec + plan)
 
 Sources: `spec/SPEC-customers.md` (approved), `spec/capability-map.md`,
@@ -387,3 +407,5 @@ Sources: `spec/SPEC-customers.md` (approved), `spec/capability-map.md`,
 - `2026-12-05 [Coordinator]` R1 Lifecycle signed off. Wrote **`spec/SPEC-editing.md`**: drawer Edit mode (customer/deadline/notes), add/remove(detach)/reorder orders, per-garment title/status/deadline/notes, optimistic save + rollback, archived editable, `orders.position` migration. Awaiting Human review; then plan/tasks → implementation.
 - `2026-12-05 [Subagent]` Diagnosed invisible seed data: PB has 7 active consignments; the app's active-list GET was auto-cancelled by `countArchivedConsignments()` (same SDK path), and the running PB hadn't loaded the lifecycle migration.
 - `2026-12-05 [Coordinator]` **FIXED R-032** @ `10ec4fc` — unique `requestKey` on every concurrent PB read (active/archived/count, orders, detail). **R-033** fixed by restarting PB (lifecycle migration applied; `archived_at` sort 200). Live app now shows **7 rows**, no false toasts, Archive tab loads. Gates **215 tests**/lint/build. R-034 (FYI): seed script ignores `.env`.
+- `2026-12-05 [Human]` Approved `spec/SPEC-editing.md` — "approve, proceed." All four open questions accepted with recommended defaults (detach; typeahead reassign; Move up/down; archived editable).
+- `2026-12-05 [Coordinator]` **SPEC-editing APPROVED.** Plan + tasks recorded (`tasks/plan.md` § Slice 2 — R1 Editing; `tasks/todo.md` E1–E6). **O-12A** assigned: E1 `orders.position` migration + E2 editing helpers + E3 API. Reviewer gates after the data foundation (before UI). O-12B (E4–E6) follows.

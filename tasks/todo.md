@@ -200,3 +200,49 @@ Source spec: `spec/SPEC-lifecycle.md` · Plan: `tasks/plan.md` § Slice 2 — R1
 
 ### Checkpoint: Complete (R1 Lifecycle)
 - [x] Spec success criteria 1–7 met (36/36, axe 0); **Human sign-off 2026-12-05** ("approve")
+
+---
+
+# Slice 2 — R1 In-Place Editing
+
+Source spec: `spec/SPEC-editing.md` (approved 2026-12-05) · Plan: `tasks/plan.md` § Slice 2 — R1 Editing
+
+Decisions (Human-approved defaults): remove = **detach to unassigned**; customer
+edit = **typeahead reassign/create**; reorder = **Move up / Move down**;
+**archived editable**.
+
+- [ ] Task E1: `orders.position` migration + backfill
+  - Acceptance: fresh + legacy DB up/down/up; positions from `created`; lists keep historical order; repo `pb_data/` untouched
+  - Verify: `node scripts/verify-editing-migration.mjs`
+  - Dependencies: None · Files: `pb_migrations/`, `scripts/`
+
+- [ ] Task E2: `src/lib/editing.js` helpers (TDD)
+  - Acceptance: `validateEdit` names first missing field; `assignPositions`/`reorderedPositions` gap-free; detach = relation clear
+  - Verify: `npm test`
+  - Dependencies: None · Files: `src/lib/editing.js`, test
+
+- [ ] Task E3: Editing API helpers
+  - Acceptance: updateConsignment/updateOrder/createOrderForConsignment/removeOrderFromConsignment(detach)/reorderOrders; sort by `position, created`; fixtures-safe; existing callers green
+  - Verify: `npm test`
+  - Dependencies: E1, E2 · Files: `src/lib/api.js`, test
+
+### Checkpoint: Data foundation
+- [ ] Migration verified on temp data; libs/API green; build passes (reviewer gate before UI)
+
+- [ ] Task E4: Drawer edit mode — consignment fields
+  - Acceptance: Edit action → inputs for customer (typeahead)/deadline/notes; Save/Cancel; dirty-confirm; validation; keyboard + both themes
+  - Verify: component tests + manual
+  - Dependencies: E3 · Files: `src/components/DetailDrawer.jsx`, tests
+
+- [ ] Task E5: Order rows — edit/add/detach/reorder
+  - Acceptance: per-garment fields + Move up/Down/Remove/Add garment; optimistic save + rollback; detached order in unassigned strip; archived editable
+  - Verify: component/App tests + manual
+  - Dependencies: E4 · Files: `DetailDrawer.jsx`, `OrderEditRow.jsx`, `App.jsx`, tests
+
+- [ ] Task E6: Migration + visual/a11y verification
+  - Acceptance: no data loss; axe 0 light+dark (drawer edit/board/archive); gates green
+  - Verify: script + screenshots `review-artifacts/slice2/editing/`
+  - Dependencies: E5 · Files: scripts/docs
+
+### Checkpoint: Complete (R1 Editing)
+- [ ] Spec success criteria 1–8 met; Human review; ready for `measurements`

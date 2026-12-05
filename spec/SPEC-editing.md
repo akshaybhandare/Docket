@@ -1,6 +1,6 @@
 # Spec: In-Place Editing (Slice 2, R1) — V1
 
-Status: **proposed** (awaiting Human review)
+Status: **approved** (Human, 2026-12-05 — all four open questions accepted with recommended defaults)
 Module id: `editing` · Capability map: `spec/capability-map.md` (approved)
 Builds on: Slice 1 + R1 Customers + R1 Lifecycle (`7ce4f16`)
 
@@ -142,13 +142,12 @@ src/App.jsx                       → optimistic edit save/rollback wiring
 - Mobile/tablet layouts and PWA — R2.
 - Auth/roles.
 
-## Open questions (recommended defaults)
+## Open questions (resolved 2026-12-05, Human approved recommended defaults)
 
-1. **Remove order:** detach to the unassigned strip (recoverable) — recommend;
-   or permanent delete with confirm?
-2. **Customer edit:** typeahead reassign/create (recommend) vs inline rename that
-   mutates the existing customer across all consignments?
-3. **Reorder UI:** **Move up / Move down** buttons (accessible, recommend) vs
-   drag handles?
-4. **Edit archived:** allow editing from the Archive drawer (requirement says
-   archived remain editable) — confirm.
+1. **Remove order:** **detach to the unassigned strip** (recoverable, no
+   confirmation needed; permanent delete stays out of scope).
+2. **Customer edit:** **typeahead reassign/create** via the existing matching
+   (phone → normalized name); no inline cross-consignment rename.
+3. **Reorder UI:** **Move up / Move down buttons** (accessible; no drag handles).
+4. **Edit archived:** **yes** — archived consignments are editable from the
+   Archive screen; restore remains a separate action.
