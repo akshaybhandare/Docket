@@ -1,6 +1,9 @@
 # Spec: Measurements (Slice 2, R1) — V1
 
-Status: **proposed** (awaiting Human review)
+Status: **declined (WONTFIX)** — Human decision 2026-12-05: measurements stay
+**free-form text** in the existing `CUSTOMER PROFILE` / `THIS CONSIGNMENT`
+sections; nothing changes. The structured measurement model below is retained
+for the record only and was never implemented.
 Module id: `measurements` · Capability map: `spec/capability-map.md` (approved)
 Builds on: Slice 1 + R1 Customers + R1 Lifecycle + R1 Editing (`8bd3f88`)
 
