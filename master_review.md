@@ -1555,7 +1555,7 @@ script. No action in this slice.
 
 ### O-14A — R2 Search foundation (S1 pure search lib + S2 palette component) `Required`
 
-**Status:** IN PROGRESS
+**Status:** FIXED @ `a5cede2` (S1 `9e390dd`, S2 `a5cede2`)
 **Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-05
 
 **Verification**
@@ -1576,9 +1576,26 @@ script. No action in this slice.
 
 **Thread**
 - `2026-12-05 [Code]` CLAIM O-14A — S1 search lib + S2 palette; TDD; no App wiring; will post FIXED @ <sha>.
+- `2026-12-05 [Code]` FIXED O-14A @ `a5cede2` (S1 `9e390dd`, S2 `a5cede2`) — S1 19 focused tests red→green; S2 13 component tests red→green. Full gates: **382 tests** (37 files), lint clean, build pass. No App/Board/global-key changes; no schema/migration. Axe/screenshots intentionally deferred to S4 (component is not mounted until O-14B).
 
 **Evidence**
-- Pending.
+- Command: `npx vitest run src/lib/search.test.js` → **19 passed** (RED before `src/lib/search.js` existed)
+- Command: `npx vitest run src/components/SearchPalette.test.jsx` → **13 passed** (RED before `src/components/SearchPalette.jsx` existed)
+- Command: `npm test` → **382 passed** (37 files) · `npm run lint` exit 0 · `npm run build` exit 0
+- Would fail without the fix: normalization/AND/caps/archived/target tests in
+  `src/lib/search.test.js`; dialog/focus, group + `<mark>`, cap + Show all,
+  cross-group arrows, Enter/Escape/Tab wrap, aria-live/activedescendant,
+  empty/loading, backdrop, focus-restore tests in
+  `src/components/SearchPalette.test.jsx`.
+- Files: `src/lib/search.js`, `src/lib/search.test.js`,
+  `src/components/SearchPalette.jsx`, `src/components/SearchPalette.test.jsx`,
+  `src/index.css` (token-only `.search-mark` / active-option rules).
+- Design notes: `searchAll` keeps `items` capped at 8 and `allItems` uncapped
+  for "Show all N"; groups also expose `total`. Archived consignments are
+  flagged and ordered after active, then by recency. Customer targets resolve
+  to the latest consignment (archive detail when archived) or a create-customer
+  prefill; garments resolve to parent consignment + order id.
+- Ref: `a5cede2` (S1 `9e390dd`)
 
 ---
 

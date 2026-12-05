@@ -308,16 +308,18 @@ Source spec: `spec/SPEC-search.md` (approved 2026-12-05) · Plan: `tasks/plan.md
 
 Decisions (Human-approved defaults): client-side substring matching; customer deep-link = latest consignment drawer (fallback create preselect); garment deep-link = drawer + row highlight; photo captions included.
 
-- [ ] Task S1: `src/lib/search.js` pure helpers (TDD)
+- [x] Task S1: `src/lib/search.js` pure helpers (TDD)
   - Acceptance: normalize + multi-token match + grouped/capped results + highlight ranges + deep-link resolution; archived included; empty query default listing
   - Verify: `npm test` · Files: `src/lib/search.js`, test
+  - Note: committed `9e390dd`; 19 focused tests (normalization, AND matching, groups/caps, highlights, archived markers, target resolution).
 
-- [ ] Task S2: `SearchPalette` component (TDD)
+- [x] Task S2: `SearchPalette` component (TDD)
   - Acceptance: dialog a11y, grouped highlighted results, 8-cap + Show all, empty state, full keyboard nav, focus trap + restore, both themes
   - Verify: component tests · Dependencies: S1 · Files: `src/components/SearchPalette.jsx`, test
+  - Note: committed `a5cede2`; 13 component tests (dialog/focus, groups + `<mark>`, cap/Show all, cross-group arrows, Enter/Escape/Tab, aria-live/activedescendant, empty/loading, backdrop, focus restore). App/header wiring remains O-14B; axe/screenshots remain S4.
 
 ### Checkpoint: Foundation
-- [ ] Lib + palette green; build passes (reviewer gate before wiring)
+- [x] Lib + palette green; build passes (reviewer gate before wiring) — gates: **382 tests**, lint clean, build pass
 
 - [ ] Task S3: App wiring + deep-links (TDD)
   - Acceptance: ⌘K/Ctrl+K + header affordance; debounce 200 ms; lazy archived fetch; deep-links (drawer/archive/create-prefill/garment highlight); no keyboard regressions
