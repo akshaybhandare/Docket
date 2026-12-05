@@ -260,7 +260,7 @@ Decisions (Human-approved defaults): files stay on `orders.photos` + `order_phot
 metadata rows; compression 1.5 MB / 1600 px / JPEG 0.85; delete = single click;
 lightbox = that order's photos.
 
-- [ ] Task P1: `order_photos` collection migration + backfill
+- [x] Task P1: `order_photos` collection migration + backfill
   - Acceptance: fresh + legacy DB up/down/up; one row per existing photo (sort = index); repo `pb_data/` untouched
   - Verify: `node scripts/verify-orderphotos-migration.mjs`
   - Dependencies: None · Files: `pb_migrations/`, `scripts/`
