@@ -107,11 +107,20 @@ describe('live board with PocketBase', () => {
     expect(within(finishedZone).getByText('Matching Pants')).toBeInTheDocument()
   })
 
-  it('shows an error toast when the initial load fails', async () => {
-    listMock.mockRejectedValueOnce(new Error('down'))
+  it('shows an error toast when the initial load keeps failing', async () => {
+    listMock.mockRejectedValue(new Error('down'))
     render(<App />)
     await waitFor(() => {
       expect(screen.getByTestId('toast')).toHaveTextContent('Could not load the board.')
     })
+    expect(listMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('retries a transient initial-load failure without a false error toast', async () => {
+    listMock.mockRejectedValueOnce(new Error('aborted'))
+    render(<App />)
+    expect(await screen.findByTestId('row-AT-201')).toBeInTheDocument()
+    expect(listMock).toHaveBeenCalledTimes(2)
+    expect(screen.queryByTestId('toast')).not.toBeInTheDocument()
   })
 })

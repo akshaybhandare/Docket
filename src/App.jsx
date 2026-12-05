@@ -63,12 +63,17 @@ export default function App() {
 
   const refresh = useCallback(() => {
     if (!pbConfigured) return Promise.resolve()
-    return Promise.all([api.listActiveConsignments(), api.listUnassignedOrders()])
-      .then(([list, un]) => {
-        if (list) setConsignments(list)
-        setUnassigned(un ?? [])
-        setLoaded(true)
-      })
+    const load = () => Promise.all([api.listActiveConsignments(), api.listUnassignedOrders()])
+    const apply = ([list, un]) => {
+      if (list) setConsignments(list)
+      setUnassigned(un ?? [])
+      setLoaded(true)
+    }
+    // StrictMode/HMR can abort the first in-flight pair; retry once before
+    // surfacing an error so a transient abort never shows a false failure.
+    return load()
+      .catch(() => new Promise((resolve) => setTimeout(resolve, 350)).then(load))
+      .then(apply)
       .catch(() => {
         setLoaded(true)
         pushToast('Could not load the board. Is PocketBase running?', 'error')
