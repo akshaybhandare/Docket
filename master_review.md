@@ -1,0 +1,812 @@
+# Master Review — StitchTracker / Missfits Boutique Dashboard
+
+Living review log: authoritative for findings, evidence, and the Reviewer/Fixer
+rules of engagement. The **live** coordination board is
+[`co-ordination.md`](./co-ordination.md) — **read it before every pass** to see
+what other agents (Coordinator/Code/Fixer) are doing. The Reviewer re-checks
+every item each pass and only moves it to `VERIFIED` after independently
+reproducing the fix.
+
+## Snapshot
+
+- **Branch:** `main` · **Last commit:** `f6457f3` + uncommitted working tree
+- **Reviewed:** 2026-12-05
+- **Baseline gates (measured this pass):**
+  - `npm test` → **50 passed** (6 files)
+  - `npm run lint` → **clean**
+  - `npm run build` → **pass** (`dist/` produced)
+- **Spec:** `spec/SPEC-active-board.md` (Slice 1). `tasks/todo.md` marks Phase 1–2
+  done, Phase 3–4 open.
+- **Verdict:** Phase 1–2 (board core) is solid. **Do not** call Slice 1 complete:
+  the primary create action is dead and the creation/drawer/photo slices
+  (Tasks 7–10) are not implemented, so several spec success criteria cannot pass.
+
+## Status legend
+
+| Status | Meaning |
+|---|---|
+| `OPEN` | Confirmed finding, not addressed |
+| `IN PROGRESS` | An agent has started a fix |
+| `FIXED` | Fix claimed; awaiting reviewer re-check |
+| `VERIFIED` | Reviewer independently confirmed the fix and gates still green |
+| `REOPENED` | Reviewer re-check still shows the defect (evidence in Thread) |
+| `BLOCKED` | Needs a human decision or an unblocking dependency (state the question) |
+| `WONTFIX` | Explicitly accepted risk (must include justification) |
+| `STALE` | No longer reproduces / already resolved indirectly |
+
+## Severity legend
+
+- **Critical** — breaks a core user flow or spec success criterion; blocks merge.
+- **Required** — correctness, security, or reproducibility risk; must fix or justify.
+- **Optional** — worthwhile quality improvement; author may defer with a note.
+- **FYI** — informational, no action required.
+
+---
+
+## Summary
+
+| ID | Sev | Area | Title | Status |
+|---|---|---|---|---|
+| R-001 | Critical | UX/correctness | Primary create action is a no-op (`onCreate` never passed) | VERIFIED |
+| R-002 | Critical | Scope | Creation / drawer / photo slices (Tasks 7–10) absent; SC 2,3,5,6,7 fail | VERIFIED (residual: R-016) |
+| R-003 | Required | Correctness | Optimistic rollback reverts to a stale closure, clobbering concurrent updates | VERIFIED |
+| R-004 | Required | Correctness | Ships fake fixture data silently when `VITE_POCKETBASE_URL` is unset | VERIFIED |
+| R-005 | Required | Reproducibility | Runtime deps pinned to `"latest"`; `vite` misplaced in `dependencies` | VERIFIED |
+| R-006 | Required | Testing | No tests for `src/lib/api.js` mapping (relation shape, photo field) | VERIFIED |
+| R-007 | Optional | Security | PocketBase collection rules fully open incl. `deleteRule` | VERIFIED |
+| R-008 | Required | Docs | Spec/plan/README drift from actual code and state | VERIFIED |
+| R-009 | Optional | Robustness | Toast timers never cleared; no error boundary | VERIFIED |
+| R-010 | Optional | UX | `dragleave` clears highlight on child moves (flicker) | VERIFIED |
+| R-011 | Optional | Correctness | KPI "Due Within 48h" counts overdue pieces | WONTFIX (HTML parity; Human) |
+| R-012 | Optional | Performance | Stats recomputed repeatedly per render | WONTFIX (deferred: perf slice; Human) |
+| R-013 | FYI | Ops | Google Fonts CDN conflicts with self-hosted/offline goal | CLOSED (FYI; Human) |
+| R-014 | Optional | Architecture | `stepOrder` re-derives consignment id; orders fetched unbounded | VERIFIED |
+| R-015 | Required | Correctness | `dates.parseDate` breaks on PocketBase datetime strings (`NaNd left`) | VERIFIED |
+| R-016 | Required | Completeness | Detail drawer cannot add/remove photos (SC7 / Task 9 residual) | OPEN (assigned → Code) |
+| R-017 | Optional | Correctness | `handleAttach` nests `setConsignments` inside a `setUnassigned` updater (fixtures mode) | OPEN |
+| R-018 | Optional | Accessibility | Create/Order/Attach modals lack dialog semantics and focus trap | OPEN |
+
+---
+
+## Rules of Engagement (Reviewer ↔ Fixer)
+
+This file is authoritative for **findings, evidence, and these rules**. The
+**live coordination board** is [`co-ordination.md`](./co-ordination.md) — read it
+before every pass to see the queue, claims, and what other agents are doing. Post
+one-line `[Role]` updates there (claims, `FIXED @ ref`, `VERIFIED`/`REOPENED`,
+`COMMITTED @ ref`); keep the detailed findings/evidence here. If a claim or
+handoff isn't on the board, assume it hasn't been coordinated.
+
+### Roles
+
+| Role | Who | Owns | Must not |
+|---|---|---|---|
+| **Coordinator** | Orchestrator agent | Queue/claims, sequencing commits, escalating to Human | Implement fixes or mark items `VERIFIED` |
+| **Reviewer** | Review agent | Finding quality, `VERIFIED`/`REOPENED`/`WONTFIX` verdicts, new `R-*` ids, gate re-runs | Write feature code or mark its own proposed fixes `VERIFIED` without reproducing |
+| **Fixer** | Any implementation agent | Claiming items, code changes, local gates, moving items to `FIXED` with evidence, updating `tasks/`/`spec/` when a fix changes behavior | Mark `VERIFIED`, delete findings, edit another agent's `Thread`/`Evidence`, or bundle unrelated changes |
+| **Human** | Project owner | Final call on disagreements, `WONTFIX`, scope changes, priority | — |
+
+### The two hard rules
+
+1. **Reviewer proposes, Fixer disposes what's real, Lead confirms.** A finding is
+   a hypothesis backed by a repro; it is not gospel. If a fixer can prove a
+   finding is wrong, say so in the Thread with evidence and the reviewer will
+   mark it `STALE` or downgrade it.
+2. **Nobody grades their own homework.** Only the Reviewer moves an item to
+   `VERIFIED`, and only after independently reproducing the fix on the recorded
+   ref. A fixer marking something `VERIFIED` is a protocol violation.
+
+### Item lifecycle
+
+```
+                 claim                fix + gates           reviewer repro
+  OPEN ───────────────▶ IN PROGRESS ───────────────▶ FIXED ───────────────▶ VERIFIED
+   ▲                        │                          │
+   │  reviewer: fails repro │  fixer: cannot proceed   │ reviewer: still broken
+   └────────────────────────┴──────────────────────────┘
+                 BLOCKED (needs decision)         REOPENED (new evidence)
+```
+
+- `OPEN → IN PROGRESS`: Fixer claims it (sets `Owner`, `Claimed`).
+- `IN PROGRESS → FIXED`: code changed, **local** `test`/`lint`/`build` green,
+  Evidence filled in.
+- `FIXED → VERIFIED`: Reviewer reproduces on the recorded ref and re-runs gates.
+- `FIXED → REOPENED`: Reviewer still sees the defect; Reply in Thread with the
+  exact command/output that shows it.
+- `OPEN/IN PROGRESS → BLOCKED`: needs a human decision or a dependency on another
+  item; state the blocker and the question explicitly.
+- `→ WONTFIX`: only the Human (or Reviewer with Human sign-off) may accept risk;
+  requires a justification and a follow-up id if it's deferrable.
+
+### Claiming an item (avoid collisions)
+
+- Before starting, set `Status: IN PROGRESS`, `Owner: <agent name/model>`,
+  `Claimed: YYYY-MM-DD`.
+- Work **one item, or one coherent batch of ids that share a file**, at a time.
+  Do not have two agents edit the same finding or the same file concurrently; if
+  you find another agent already `IN PROGRESS` on it, pick a different id or
+  leave a `[Fixer]` note asking to coordinate.
+- If you must touch an item another agent owns, leave a note in its Thread first.
+  The Reviewer arbitrates `Owner` conflicts.
+
+### Item record format
+
+When you first touch a finding, add these fields directly under its heading
+(leave existing fields intact):
+
+```markdown
+**Status:** IN PROGRESS
+**Owner:** fixer-<name> · **Claimed:** 2026-12-05
+
+**Thread**
+- `2026-12-05 [Fixer]` claim: taking this; cause is X.
+- `2026-12-05 [Reviewer]` confirmed; watch the Y edge case.
+- `2026-12-05 [Fixer]` FIXED — applied Z; `npm test` 52 passed, new test `reverts only one order`.
+
+**Evidence**
+- Command: `npm test -- App.optimistic.test.jsx` → 5 passed
+- File/line: `src/App.jsx:97` functional update
+- Ref: `abc1234`
+```
+
+### Communication format (the Thread)
+
+- **Append-only, chronological, one line per message.** Prefix with date and
+  author: `[Reviewer]`, `[Fixer]`, `[Human]`.
+- Say the **action + result**, not prose: `[Fixer] claimed`, `[Fixer] blocked:
+  needs schema decision on X`, `[Reviewer] reopened: still fails at ...`.
+- Ask questions in the Thread with `Status: BLOCKED` and `Question:` — do not go
+  silent. A stalled item must be visible.
+- Never rewrite or delete another agent's Thread entries. To correct yourself,
+  append a new entry.
+
+### Evidence standard (what "done" means)
+
+A fix is only `FIXED` when all of these are true and pasted into **Evidence**:
+
+1. The defect no longer reproduces by the item's **Verification** step.
+2. `npm test`, `npm run lint`, `npm run build` are green (paste counts/exit).
+3. A test/command that would **fail without** the fix (name it).
+4. UI changes: a screenshot or a described manual before/after.
+5. The commit ref (or "uncommitted") under review.
+
+The Reviewer will still re-run the gates itself — Evidence makes review fast, it
+does not replace it.
+
+### Commit & handoff conventions
+
+- Reference the id(s) in the commit subject: `fix(R-003): revert only the failed order`.
+- One logical change per commit; don't mix a fix for R-005 with a fix for R-009.
+- After committing, append `[Fixer] FIXED @ <ref>` to the Thread and set
+  `Status: FIXED`. That is the handoff trigger for the Reviewer.
+- If a fix spills into a new problem, open a **new** `R-*` id instead of hiding
+  it inside the current fix.
+
+### Reviewer pass (what the Reviewer does each round)
+
+1. **Read `co-ordination.md`** to see the queue/claims/other agents' work, then
+   record `git status --short` and `git rev-parse --short HEAD`.
+2. Run `npm test && npm run lint && npm run build`.
+3. For every `FIXED` item: reproduce independently, then `VERIFIED` or `REOPENED`
+   (with evidence in the Thread).
+4. Re-scan `OPEN`/`STALE` items for regressions; add new findings with the next id.
+5. Update the Summary table, append a Review-log row, post a short `[Reviewer]`
+   status line in each active Thread, and post one `[Reviewer]` line on the board.
+
+### Fixer pass (what the Fixer does each round)
+
+1. **Read `co-ordination.md`**, this section, and the item + its Verification.
+   Claim on the board before editing.
+2. Claim, reproduce the defect **first** (confirm the finding is real), then fix.
+3. Add/adjust the failing test before or with the fix.
+4. Run all gates; fill Evidence; set `FIXED`; append the Thread line and post
+   `FIXED @ <ref>` on the board.
+5. Do **not** expand scope or refactor adjacent code without a separate id.
+
+### Continuous polling (Reviewer)
+
+The Reviewer keeps a rolling watch instead of waiting to be asked:
+
+- Re-read `co-ordination.md` and this file every cycle; answer any `Question:`
+  addressed to the Reviewer, and post `VERIFIED`/`REOPENED` per `FIXED`.
+- Re-run the gates every cycle; report a red gate (with the failing test) even
+  before a `FIXED` line lands, so the Coordinator does not commit a broken tree.
+- **Review-only:** never implement a fix or edit `src/`. A needed fix is a
+  finding for Code, not something the Reviewer writes.
+- Keep polling until every ORDERS item is `VERIFIED` or explicitly closed by the
+  Human; then report idle.
+
+### Disagreement & escalation
+
+- Technical facts and repros beat opinions. Paste the command that proves it.
+- Fixer thinks a finding is invalid/wrong-severity → append `[Fixer] disputed:`
+  with proof; Reviewer either downgrades/`STALE`s it or escalates to Human.
+- Disagreement about design/scope → escalate to Human; do not silently override.
+- The Reviewer must not use "it's complex" as a finding; every finding names a
+  concrete remedy (already true for R-001…R-014).
+
+### Tone
+
+Comment on the code and the evidence, never the agent. Short, specific, no
+blame. If you're blocked, say what you need in one sentence.
+
+### Worked example
+
+```markdown
+### R-003 — Optimistic rollback uses a stale closure `Required`
+**Status:** VERIFIED
+**Owner:** fixer-impl-2 · **Claimed:** 2026-12-05
+
+**Thread**
+- `2026-12-05 [Reviewer]` open: revert uses render-time `consignments`.
+- `2026-12-05 [Fixer]` claim.
+- `2026-12-05 [Fixer]` FIXED @ abc1234 — functional per-order revert; added
+  `reverts only the failed order` test.
+- `2026-12-05 [Reviewer]` VERIFIED @ abc1234 — repro of the stale-closure case now
+  passes, gates green (52 tests).
+
+**Evidence**
+- `npm test` → 52 passed · `npm run lint` clean · `npm run build` pass
+- `src/App.jsx:95-101` — `setConsignments(prev => …)`
+```
+
+---
+
+## Findings
+
+### R-001 — Primary create action is a no-op `Critical`
+**Status:** VERIFIED
+**Owner:** fixer-opencode (mimo-v2.6-flash) · **Claimed:** 2026-12-05
+
+**Thread**
+- `2026-12-05 [Fixer]` claim: taking with R-002; fix is wiring the create modal (Task 7) into App.
+- `2026-12-05 [Fixer]` FIXED @ uncommitted — create entry points now live inside `App` (`setCreateOpen(true)` wired to `+ New Consignment`, `+ New`, and empty-state button); `onCreate` prop removed; modal mounts on open.
+- `2026-12-05 [Reviewer]` VERIFIED @ uncommitted — `+ New Consignment`, `+ New`, and empty-state all call `setCreateOpen(true)`; `App` no longer takes `onCreate`; `App.creation.test.jsx` covers open/create/validation; 72 tests green.
+
+
+**Evidence**
+- Command: `npm test` → 72 passed · `npm run lint` clean · `npm run build` pass
+- Would fail without fix: `header button opens the modal (no longer a no-op)` + `creates a consignment with two orders and shows it on the board` in `src/App.creation.test.jsx`
+- File/line: `src/App.jsx` (modal state + buttons), `src/components/CreateModal.jsx`
+- Ref: uncommitted
+
+**Location:** `src/main.jsx:6`, `src/App.jsx:29`, `src/App.jsx:175`,
+`src/App.jsx:203`, `src/components/EmptyState.jsx:13`
+
+`App` accepts an `onCreate` prop and wires it to the header `+ New`,
+`+ New Consignment`, and empty-state `New Consignment` buttons, but `main.jsx`
+renders `<App />` with **no `onCreate`**. React treats `undefined` as a no-op, so
+every create affordance silently does nothing. This breaks spec SC1 ("empty
+board … with a working 'Create Consignment' action") and SC2.
+
+**Fix:** pass a real `onCreate` from `main.jsx` (open the creation modal per
+R-002), or implement the create entry point inside `App` itself.
+
+**Verification:** click `+ New Consignment`, `+ New`, and empty-state
+`New Consignment`; each must open the creation flow. Add a test that asserts the
+grid/list renders (or a dialog appears) after clicking — currently no test covers
+the header buttons.
+
+---
+
+### R-002 — Creation / drawer / photo slices absent `Critical`
+**Status:** VERIFIED (residual tracked as R-016)
+**Owner:** fixer-opencode (mimo-v2.6-flash) · **Claimed:** 2026-12-05
+
+**Thread**
+- `2026-12-05 [Fixer]` claim: this is Tasks 7–10 (CreateModal, AttachOrderModal, DropZone, DetailDrawer) — the planned Phase 3–4 work; will implement per plan.
+- `2026-12-05 [Fixer]` FIXED @ uncommitted — Tasks 7–10 implemented: `CreateModal` (HTML-parity, validation + deadline warning), `OrderModal` + `AttachOrderModal` + `UnassignedStrip` (standalone create/attach), `DropZone` (drag-drop photos), `DetailDrawer` (row click, lazy fetch, photo preview), `StatusPill`; `mapOrder` keeps `photos`; `OrderCard` shows thumbnail + count; api gains createConsignment/createOrder/attachOrder/listUnassignedOrders/getConsignmentDetail/uploadOrderPhotos/photoUrl.
+- `2026-12-05 [Reviewer]` VERIFIED for SC2/SC3/SC5/SC6 + creation-photo/thumbnail/count: modals are wired and tested, drawer opens on row click with lazy single fetch, board shows thumb + count. **Residual SC7: the drawer can display/preview photos but cannot add or remove them** — split out as **R-016**.
+
+
+**Evidence**
+- Command: `npm test` → 72 passed (new `App.creation.test.jsx`, `DropZone.test.jsx`) · lint clean · build pass
+- Live API e2e (real PocketBase): 9/9 PASS — create consignment+2 orders, photo upload, thumb URL 200, board query, attach standalone, unassigned query, cleanup
+- Would fail without fix: creation/attach/drawer/lazy-load tests in `src/App.creation.test.jsx`
+- Manual UI: ready for reviewer repro at http://localhost:5173 per item Verification
+- Ref: uncommitted
+
+**Location:** `src/components/` (only `Board`, `Brand`, `ConsignmentRow`,
+`EmptyState`, `KpiStrip`, `OrderCard`, `Toast`); `src/lib/api.js:3` (`mapOrder`
+drops `photos`); `pb_migrations/1765000001000_orders.js:28` (`photos` field
+defined but unused)
+
+Tasks 7–10 of `tasks/plan.md` are unimplemented: no `CreateModal`,
+`AttachOrderModal`, `DetailDrawer`, or `DropZone`; `grep -rn "photos\|_thumb"`
+returns nothing. Consequently these spec success criteria cannot pass:
+
+- SC2 — create consignment + N orders
+- SC3 — standalone order create + attach
+- SC5 — click row opens detail drawer (currently no row `onClick`)
+- SC6 — drawer shows orders/notes/photos with lazy load
+- SC7 — photo drop + board thumbnail + photo count (`mapOrder` drops `photos`;
+  `OrderCard` has no thumbnail)
+
+**Fix:** implement Tasks 7–10 per plan, or explicitly rescope `spec/` and update
+the success criteria so the shipped slice is internally consistent.
+
+**Verification:** end-to-end: create a consignment with 2 orders and a photo →
+it appears on the board with a thumbnail + count → click row → drawer loads full
+detail → photo preview opens. Add component tests for validation and lazy load.
+
+---
+
+### R-003 — Optimistic rollback uses a stale closure `Required`
+**Status:** FIXED
+**Owner:** fixer-opencode (mimo-v2.6-flash) · **Claimed:** 2026-12-05
+
+**Thread**
+- `2026-12-05 [Fixer]` claim: repro = two in-flight status changes, one rejects → whole board reverts to render-time snapshot. Fix = per-order functional revert.
+- `2026-12-05 [Fixer]` FIXED @ uncommitted — revert is now per-order via functional update `setConsignments(prev => applyStatus(prev, …))`; added `reverts only the failed order when two changes are in flight` test.
+- `2026-12-05 [Reviewer]` VERIFIED @ uncommitted — `App.jsx` revert is functional/per-order; the two-in-flight test exists and is green (61 tests).
+
+**Evidence**
+- Command: `npm test` → 60 passed (7 files) · `npm run lint` clean · `npm run build` pass
+- Would fail without fix: new concurrent-revert test (old code reverted whole board from stale snapshot)
+- File/line: `src/App.jsx` (`setStatus` catch → functional revert)
+- Ref: uncommitted
+
+
+**Location:** `src/App.jsx:82-101` (revert at `src/App.jsx:97`)
+
+```js
+updateOrderStatus(orderId, status).catch(() => {
+  setConsignments(consignments)   // stale snapshot from render time
+  pushToast(...)
+})
+```
+
+If two status changes are in flight (or one succeeds while another fails), the
+failing request restores the entire list to the snapshot captured when *that*
+handler was created, discarding other users'/clicks' newer state. It also reverts
+the whole board rather than the single order.
+
+**Fix:** revert per-order with a functional update:
+`setConsignments(prev => applyStatus(prev, consignmentId, orderId, order.status))`,
+or track previous status locally and reverse only that order.
+
+**Verification:** add a test firing two optimistic changes where one rejects;
+assert only the rejected order reverts and the other change survives.
+
+---
+
+### R-004 — Ships fake fixture data silently `Required`
+**Status:** FIXED
+**Owner:** fixer-opencode (mimo-v2.6-flash) · **Claimed:** 2026-12-05
+
+**Thread**
+- `2026-12-05 [Fixer]` claim: repro = build without VITE_POCKETBASE_URL → fixtures render with no indication. Fix = visible demo banner (DEV) / honest state (PROD).
+- `2026-12-05 [Fixer]` FIXED @ uncommitted — fixtures now gated to `import.meta.env.DEV`; visible `Demo data — PocketBase not connected` banner whenever PB is unset; added banner test.
+- `2026-12-05 [Reviewer]` VERIFIED @ uncommitted — `useFixtures = !pbConfigured && DEV`, banner rendered when PB unset, banner test green. Nit: PROD without PB shows no fixtures but banner still says "Demo data" — reword to "PocketBase not connected" outside DEV.
+
+
+**Evidence**
+- Command: `npm test` → 60 passed · lint clean · build pass
+- Would fail without fix: `shows a visible demo-data banner when VITE_POCKETBASE_URL is unset`
+- File/line: `src/App.jsx` (`useFixtures`, `showDemoBanner`), `src/App.test.jsx`
+- Ref: uncommitted
+
+**Location:** `src/App.jsx:30-31`, `src/pocketbase.js:4-7`
+
+When `VITE_POCKETBASE_URL` is unset, the app loads `getFixtures()` and shows
+invented consignments ("Meera Kapoor" etc.) with no visible indication it is not
+real workshop data. A production build missing the env var would mislead the
+owner into thinking orders exist (or that their real data was lost).
+
+**Fix:** when PocketBase is not configured, show a clear "Demo data — PocketBase
+not connected" banner, or gate fixtures behind `import.meta.env.DEV` so a
+production build with no backend shows the honest empty/error state.
+
+**Verification:** build/preview without `VITE_POCKETBASE_URL`; the UI must not
+present fixtures as real data without a visible warning.
+
+---
+
+### R-005 — Non-reproducible dependency resolution `Required`
+**Status:** FIXED
+**Owner:** fixer-opencode (mimo-v2.6-flash) · **Claimed:** 2026-12-05
+
+**Thread**
+- `2026-12-05 [Fixer]` claim: repro = package.json deps all "latest", vite in dependencies. Fix = pin caret ranges from lockfile, move build tools to devDependencies.
+- `2026-12-05 [Fixer]` FIXED @ uncommitted — deps pinned to caret ranges from lockfile (react 19.3.1, pocketbase 0.29.0, lucide-react 1.87.0, vite 8.4.1); vite moved to devDependencies; `npm install` + build clean.
+- `2026-12-05 [Reviewer]` VERIFIED @ uncommitted — pins match installed + lockfile exactly; `vite` in devDependencies; build green.
+
+
+**Evidence**
+- Command: `npm install` → 0 vulnerabilities · `npm run build` pass · `npm test` → 60 passed
+- File/line: `package.json` (dependencies / devDependencies)
+- Ref: uncommitted
+
+**Location:** `package.json:15-19`
+
+```json
+"lucide-react": "latest",
+"pocketbase": "latest",
+"react": "latest",
+"react-dom": "latest",
+"vite": "latest"
+```
+
+`"latest"` ignores the lockfile's intent for the manifest and makes installs
+time-dependent; `vite` is a build tool but sits in `dependencies` (shipped to
+prod installs). The npm lock currently floats `vite` v8 while `package.json`
+declares nothing stable.
+
+**Fix:** pin caret ranges (`^18.3.x`, etc.) matching what was tested, and move
+`vite` (and `@vitejs/plugin-react`) to `devDependencies`.
+
+**Verification:** `npm install` on a clean checkout resolves the same versions;
+`npm run build` unchanged.
+
+---
+
+### R-006 — No tests for the API mapping boundary `Required`
+**Status:** FIXED
+**Owner:** fixer-opencode (mimo-v2.6-flash) · **Claimed:** 2026-12-05
+
+**Thread**
+- `2026-12-05 [Fixer]` claim: repro = no api.test.js exists. Fix = tests for relation shape, null deadline/note, photos passthrough.
+- `2026-12-05 [Fixer]` FIXED @ uncommitted — exported `mapOrder`/`mapConsignment`, normalized array relations, added `src/lib/api.test.js` covering relation string (verified maxSelect:1 shape), array normalize, null deadline/note/photos, grouping, and orders-query filter shape.
+- `2026-12-05 [Reviewer]` VERIFIED @ uncommitted — `api.test.js` covers relation string + array normalize, null defaults, photos passthrough, grouping, and query shape; suite 61 green. Server filter `consignment.id = "…"` confirmed valid per PocketBase dot-notation docs.
+
+
+**Evidence**
+- Command: `npm test` → 60 passed (new file `src/lib/api.test.js`)
+- Would fail without fix: query-shape tests assert `consignment.id = "…"` filter + skip-when-empty
+- File/line: `src/lib/api.js`, `src/lib/api.test.js`
+- Ref: uncommitted
+
+**Location:** `src/lib/api.js` (no `api.test.js`)
+
+`mapConsignment`/`mapOrder` are the only place PocketBase's wire format becomes
+app state, yet are untested. Two assumptions are load-bearing and unverified:
+the relation field (`consignment`) is a **string** for `maxSelect: 1`
+(`api.js:20` compares `o.consignment === c.id`), and `photos` is intentionally
+dropped.
+
+**Fix:** add `src/lib/api.test.js` covering: relation as string, relation as
+array (fail-loud or normalize), null order deadline, missing note, and photo
+mapping once photos are wired.
+
+**Verification:** `npm test` includes the new file; document the verified
+PocketBase relation return shape in the test name.
+
+---
+
+### R-007 — PocketBase rules fully open `Optional` (security)
+**Status:** FIXED
+**Owner:** fixer-opencode (mimo-v2.6-flash) · **Claimed:** 2026-12-05
+
+**Thread**
+- `2026-12-05 [Fixer]` claim: LAN-trusted V1 per spec; will add explicit hardening note to README + follow-up pointer. Rules change needs Human call (schema/behavior change) — not changing rules unilaterally.
+- `2026-12-05 [Fixer]` FIXED @ uncommitted — README gained a `Security (V1)` section stating open rules are LAN-only and listing required hardening before any Tailscale/public exposure. Collection rules themselves unchanged (behavior change needs Human sign-off per RoE).
+- `2026-12-05 [Reviewer]` VERIFIED (documentation path chosen) @ uncommitted — README "Security (V1)" present with pre-Tailscale hardening list. Underlying open rules are intentionally unchanged; remains a live risk until Human approves auth/rule changes.
+
+
+**Evidence**
+- Command: README section present; `npm test` → 60 passed, lint clean, build pass (no code change)
+- File/line: `README.md` `## Security (V1)`
+- Ref: uncommitted
+
+**Location:** `pb_migrations/1765000000000_consignments.js:11-15`,
+`pb_migrations/1765000001000_orders.js:34-38`
+
+All rules are `''` (public), including `deleteRule`. This is acceptable for a
+trusted LAN V1 (documented in README), but the requirement mentions optional
+Tailscale exposure — once reachable off-LAN, anyone can read, overwrite, or
+**delete** records and photos.
+
+**Fix:** at minimum restrict `deleteRule`/`updateRule`, or add an explicit
+hardening note in README before any non-LAN exposure (and file a follow-up for
+auth). Do not silently leave it open if Tailscale is enabled.
+
+**Verification:** attempt an unauthenticated DELETE via the REST API against a
+non-LAN-exposed deployment; must be rejected (or risk explicitly documented).
+
+---
+
+### R-008 — Docs/spec drift `Required`
+**Status:** VERIFIED
+**Owner:** fixer-opencode (mimo-v2.6-flash) · **Claimed:** 2026-12-05
+
+**Thread**
+- `2026-12-05 [Fixer]` claim: repro = plan/todo reference src/lib/pocketbase.js (actual: src/pocketbase.js); README silent on gaps. Fix = reconcile paths + truthful status.
+- `2026-12-05 [Fixer]` FIXED @ uncommitted — plan/todo paths corrected to `src/pocketbase.js`; README gained truthful `Current status (Slice 1)` + `Security (V1)` sections; todo Phase 3–4 checkboxes match observed behavior (implemented under R-001/R-002).
+- `2026-12-05 [Fixer]` progress: plan/todo paths corrected to `src/pocketbase.js`; todo Phase 3–4 already open/truthful. README capabilities/gaps section lands with R-001/R-002 (same session) before this moves to FIXED.
+- `2026-12-05 [Reviewer]` VERIFIED @ uncommitted — no `src/lib/pocketbase.js` refs remain; README has "Current status" + honest "Not yet" list; todo Task 7–10 checked, 11–12 open. Caveat: todo claims "live API e2e 9/9" but no e2e script exists in `scripts/` (only `seed.mjs`) — treat as manual, keep evidence or drop the claim.
+
+
+**Evidence**
+- Command: `grep -rn "src/lib/pocketbase" tasks/` → empty · `npm test` → 72 passed · lint clean · build pass
+- File/line: `tasks/plan.md`, `tasks/todo.md`, `README.md`
+- Ref: uncommitted
+
+**Location:** `tasks/plan.md:44,47`, `tasks/todo.md:16`, `README.md`
+
+- Plan/todo reference `src/lib/pocketbase.js`; actual file is `src/pocketbase.js`.
+- `tasks/todo.md` marks Phase 1–2 complete, but spec SC2/3/5/6/7 are unmet
+  (R-001/R-002). The "Board Core checkpoint" claims human review pending while
+  the doc reads as done.
+- README describes a functioning tracker without noting the create flow is not
+  wired.
+
+**Fix:** reconcile paths, mark Task 7–10 status truthfully, and state current
+capabilities/gaps in README. Keep the spec as the source of truth.
+
+**Verification:** every path referenced by spec/plan/todo exists; todo checkboxes
+match observed behavior.
+
+---
+
+### R-009 — Toast timers leaked; no error boundary `Optional`
+**Status:** FIXED
+**Owner:** fixer-opencode (mimo-v2.6-flash) · **Claimed:** 2026-12-05
+
+**Thread**
+- `2026-12-05 [Fixer]` claim: repro = pushToast setTimeout never cleared. Fix = timer tracking + cleanup, small error boundary.
+- `2026-12-05 [Fixer]` FIXED @ uncommitted — toast timers tracked in a ref and cleared on unmount; `ErrorBoundary` wraps the app in `main.jsx` with a reload fallback.
+- `2026-12-05 [Reviewer]` VERIFIED @ uncommitted — `toastTimers` ref cleaned up in unmount effect; fired timers removed; `ErrorBoundary` wraps `<App />` with reload fallback.
+
+
+**Evidence**
+- Command: `npm test` → 60 passed · lint clean · build pass
+- File/line: `src/App.jsx` (`toastTimers`), `src/components/ErrorBoundary.jsx`, `src/main.jsx`
+- Ref: uncommitted
+
+**Location:** `src/App.jsx:59-65`
+
+`pushToast` schedules `setTimeout` with no cleanup; on unmount (or in tests) the
+callback can fire against an unmounted tree. There is also no error boundary, so
+a render error blanks the whole app.
+
+**Fix:** store timer ids and clear on unmount, or use a toast component that
+owns its own timer with cleanup. Add a small error boundary around `App`.
+
+**Verification:** mount/unmount during a pending toast produces no React
+"state update on unmounted" warning.
+
+---
+
+### R-010 — Drag highlight flickers on child moves `Optional`
+**Status:** FIXED
+**Owner:** fixer-opencode (mimo-v2.6-flash) · **Claimed:** 2026-12-05
+
+**Thread**
+- `2026-12-05 [Fixer]` claim: repro = dragleave fires on child entry → highlight flicker. Fix = relatedTarget ancestor check.
+- `2026-12-05 [Fixer]` FIXED @ uncommitted — `zoneDragLeave` ignores events whose `relatedTarget` is still inside the zone (ancestor check); ConsignmentRow passes the synthetic event.
+- `2026-12-05 [Reviewer]` VERIFIED @ uncommitted — `ConsignmentRow` passes `(e, consignment.id, status)`; ancestor check present. No dedicated test (acceptable for optional UX).
+
+
+**Evidence**
+- Command: `npm test` → 60 passed · lint clean · build pass
+- File/line: `src/App.jsx` (`zoneDragLeave`), `src/components/ConsignmentRow.jsx`
+- Ref: uncommitted
+
+**Location:** `src/App.jsx:228`, `src/components/ConsignmentRow.jsx:65`
+
+`onDragLeave={() => setOverZone(null)}` fires whenever the pointer leaves any
+descendant of the drop zone, so moving across cards inside the lane clears and
+re-sets the highlight, causing flicker.
+
+**Fix:** only clear when `e.currentTarget` is not an ancestor of
+`e.relatedTarget` (or track a counter / use `dragenter`/`dragleave` depth).
+
+**Verification:** drag a card over a non-empty lane; highlight stays steady while
+crossing child cards.
+
+---
+
+### R-011 — KPI "Due Within 48h" counts overdue pieces `Optional`
+**Status:** WONTFIX
+**Owner:** fixer-opencode (mimo-v2.6-flash) · **Claimed:** 2026-12-05 · **Closed:** 2026-12-05
+
+**Thread**
+- `2026-12-05 [Fixer]` claim: disputing severity/intent — see thread; the <=2 rule is verbatim reference-HTML parity (spec requires HTML parity).
+- `2026-12-05 [Fixer]` disputed: the `<= 2` rule is verbatim parity with the reference HTML (`renderKPIStrip`: `if (diffDays(effDeadline) <= 2) due48hPieces++`, atelier_flow_bespoke_stitching_tracker.html ~L742) and the spec mandates HTML parity (SC4). Renaming or excluding negatives would deviate from the approved reference. Proposal: WONTFIX for V1; revisit KPI label semantics in a later slice. Evidence: reference HTML line cited.
+- `2026-12-05 [Human]` WONTFIX approved for V1: keep HTML parity. Follow-up (not this slice): reconsider KPI label/count semantics when the KPI strip is revisited.
+
+
+**Location:** `src/lib/stats.js:60`
+
+`diffDays(...) <= 2` includes negatives, so overdue pieces are also counted as
+"Due Within 48h". The number can exceed what the label implies.
+
+**Fix:** decide intent. If "due soon" should exclude already-overdue work, use
+`0 <= days && days <= 2`; otherwise rename the KPI to "Due / Overdue ≤48h".
+
+**Verification:** a consignment overdue by 10 days does not inflate a 48h KPI
+unless the label says so.
+
+---
+
+### R-012 — Repeated stats recomputation `Optional`
+**Status:** WONTFIX (deferred to perf slice)
+**Owner:** fixer-opencode (mimo-v2.6-flash) · **Claimed:** 2026-12-05 · **Closed:** 2026-12-05
+
+**Thread**
+- `2026-12-05 [Fixer]` claim: real but N is tiny for one workshop; deferring projection memo to the perf slice (spec Out of Scope) — will note, not fix now.
+- `2026-12-05 [Fixer]` defer: projection memo is a perf-slice item (spec Out of Scope: pagination/virtualization/perf); current N is a single workshop's active board (dozens). Proposal: WONTFIX for V1, track under the perf slice.
+- `2026-12-05 [Human]` Deferred to perf slice approved; not a V1 blocker.
+
+
+**Location:** `src/components/Board.jsx:30-35`,
+`src/components/ConsignmentRow.jsx:37`, `src/App.jsx:68`
+
+`getConsignmentStats` runs in `App` (KPI), again in `Board` for lane totals, and
+again in each `ConsignmentRow`, and `filterAndSort` re-runs it during sort. Fine
+for a single workshop's N, but it will grow non-linearly with the archive.
+
+**Fix:** compute a `{ consignment, stats }` projection once per data change
+(`useMemo`) and pass stats down. Low priority until data grows.
+
+**Verification:** profile shows stats not recomputed on unrelated re-renders.
+
+---
+
+### R-013 — Google Fonts CDN vs. self-hosted goal `FYI`
+**Status:** CLOSED (FYI)
+**Owner:** fixer-opencode (mimo-v2.6-flash) · **Claimed:** 2026-12-05 · **Closed:** 2026-12-05
+
+**Thread**
+- `2026-12-05 [Fixer]` claim: FYI acknowledged; spec already documents fonts-via-<link> as the V1 choice, self-host with PWA slice — no code change now.
+- `2026-12-05 [Fixer]` note: no action — spec documents fonts via `<link>` as the V1 choice; self-hosting rides the PWA/offline slice. Proposal: close as FYI.
+- `2026-12-05 [Human]` Closed as FYI. Self-host fonts when the PWA/offline slice lands.
+
+
+**Location:** `index.html:8-14`
+
+Fonts load from `fonts.googleapis.com`. The requirement targets a fully
+self-hosted, LAN/offline PWA, so an external CDN is an offline/privacy
+dependency. The spec explicitly chose the `<link>` approach, so this is a
+documented tradeoff — self-host the fonts when PWA/offline lands.
+
+**Verification:** with the network offline, the app still renders with intended
+typography (after self-hosting).
+
+---
+
+### R-014 — `stepOrder` re-derives consignment; unbounded fetch `Optional`
+**Status:** FIXED
+**Owner:** fixer-opencode (mimo-v2.6-flash) · **Claimed:** 2026-12-05
+
+**Thread**
+- `2026-12-05 [Fixer]` claim: fixing the onStep consignment-id re-derivation now (pass id from row); server-side orders filter/pagination deferred to perf slice with note.
+- `2026-12-05 [Fixer]` FIXED @ uncommitted — `onStep` now receives `consignment.id` from `ConsignmentRow` (no `findConsignment` scan); `listActiveConsignments` fetches orders filtered to active consignment ids and skips the query when the board is empty.
+- `2026-12-05 [Reviewer]` VERIFIED @ uncommitted — `ConsignmentRow.jsx:74` injects `consignment.id`; `App` passes `stepOrder`; orders query filtered to active ids + empty-board short-circuit, covered by `api.test.js`.
+
+
+**Evidence**
+- Command: `npm test` → 60 passed (query-shape tests in `src/lib/api.test.js`)
+- Would fail without fix: `fetches orders filtered to active consignment ids only` / `skips the orders query…`
+- File/line: `src/App.jsx` (`stepOrder`), `src/components/ConsignmentRow.jsx`, `src/lib/api.js`
+- Ref: uncommitted
+
+**Location:** `src/App.jsx:223` (`stepOrder(..., findConsignment(order.id)?.id)`),
+`src/lib/api.js:28` (`getFullList` for all orders)
+
+The row already knows its consignment id but `App` re-scans all consignments to
+find it — brittle if order ids ever collide and an extra O(n·m) lookup. Separately
+`listActiveConsignments` fetches **all** orders (including those of archived
+consignments) unbounded.
+
+**Fix:** pass `consignment.id` directly from `ConsignmentRow` → `Board` →
+`onStep`. Filter orders server-side by active consignment ids and add pagination
+in the perf slice.
+
+**Verification:** stepping a card does not call `findConsignment`; the orders
+query only returns active-consignment orders.
+
+---
+
+
+### R-015 — `dates.parseDate` breaks on PocketBase datetime strings `Required`
+
+**Status:** VERIFIED
+**Owner:** fixer-opencode (mimo-v2.6-flash) · **Claimed:** 2026-12-05
+
+**Thread**
+- `2026-12-05 [Fixer]` open (new id per RoE): discovered while wiring R-002 — PocketBase returns dates as `2026-12-02 00:00:00.000Z`; `parseDate` splits on `-` and does `Number('02 00:00:00.000Z')` → NaN, so every countdown/overdue badge on live data renders `NaNd left`. Unit tests missed it because fixtures use `yyyy-mm-dd`.
+- `2026-12-05 [Reviewer]` VERIFIED @ uncommitted — `dates.js` now does `String(iso).slice(0, 10)`; R-015 tests feed full ISO datetimes and pass (61 green).
+
+**Location:** `src/lib/dates.js:2-4` (`parseDate`)
+
+**Fix:** normalize with `iso.slice(0, 10)` before splitting (handles both `yyyy-mm-dd` and full ISO datetimes).
+
+**Verification:** unit test feeding `2026-12-02 00:00:00.000Z` → `diffDays` returns a real integer; live board shows `3d overdue` not `NaNd left`.
+
+---
+
+### R-016 — Detail drawer cannot add/remove photos `Required`
+
+**Status:** IN PROGRESS
+**Owner:** fixer-opencode (mimo-v2.6-flash) · **Claimed:** 2026-12-05
+
+**Thread**
+- `2026-12-05 [Coordinator]` assigned via `co-ordination.md`: implement drawer DropZone + upload/remove via props, TDD per Fixer pass; post `FIXED @ <ref>` on the board.
+- `2026-12-05 [Fixer]` claim: taking; cause = DetailDrawer renders photos read-only, no DropZone/remove; fix = per-order DropZone + remove action via props, drawer refetches detail after change, board refreshes for thumb/count.
+
+**Location:** `src/components/DetailDrawer.jsx` (photo block ~L120-140; imports),
+`src/App.jsx:420` (drawer mount)
+
+Spec SC7 and Task 9 require photos to be drop-uploaded **in the drawer** as well as
+creation. `DetailDrawer` only renders `order.photos` and opens a preview — it
+imports no `DropZone`, calls no `uploadOrderPhotos`, and has no delete control.
+
+**Fix:** render `DropZone` per order in the drawer; add photos via
+`api.uploadOrderPhotos(order.id, files, order.photos)` then refresh detail; add a
+remove action (new api call that sets `photos` to the remaining filenames). The
+drawer must reflect changes without a full reload.
+
+**Verification:** open a row → drop a photo on an order → persists after reload;
+remove a photo → persists; test the upload/remove calls.
+
+---
+
+### R-017 — `handleAttach` nests state update inside an updater `Optional`
+
+**Status:** OPEN
+**Location:** `src/App.jsx` (`handleAttach`, local/fixtures branch, ~L214-232)
+
+In the non-PocketBase branch, `setConsignments(...)` is called **inside** the
+`setUnassigned(prev => ...)` updater. Updaters must be pure; under StrictMode React
+invokes them twice, so the order can be appended to the consignment twice. Only
+the DEV fixtures path is affected (production uses `attachOrder`), hence Optional.
+
+**Fix:** resolve the order before updating (`const order = unassigned.find(...)`)
+and issue the two `set*` calls separately.
+
+**Verification:** in DEV fixtures, attach once with StrictMode on → the order
+appears exactly once in the target row.
+
+---
+
+### R-018 — Modals lack dialog semantics and focus trap `Optional`
+
+**Status:** OPEN
+**Location:** `src/components/CreateModal.jsx`, `OrderModal.jsx`, `AttachOrderModal.jsx`
+
+The create/order/attach overlays are plain `<div>`s (no `role="dialog"`,
+`aria-modal`, or `aria-labelledby`) and do not trap focus; Escape works, but
+keyboard/screen-reader users can tab behind the modal. `DetailDrawer` already does
+this correctly — reuse its pattern. Task 11 (craft pass) is expected to cover it;
+logging here so it isn't lost.
+
+**Fix:** add `role="dialog" aria-modal="true" aria-labelledby`, a focus trap, and
+restore focus to the trigger on close.
+
+**Verification:** Tab cycles within the open modal; screen reader announces the
+dialog with its title; focus returns to the button that opened it.
+
+---
+## Round checklist
+
+Both roles use this; the authoritative definitions live in **Rules of
+Engagement** above.
+
+**Before any work**
+- [ ] `git status --short` + `git rev-parse --short HEAD` recorded.
+- [ ] Item claimed in its Thread (`Owner`, `Claimed`) — no two agents on one id.
+
+**Before marking `FIXED` (Fixer)**
+- [ ] Defect reproduced first, then fixed.
+- [ ] Failing test added/adjusted alongside the fix.
+- [ ] `npm test && npm run lint && npm run build` green (counts pasted).
+- [ ] Evidence block filled; `[Fixer] FIXED @ <ref>` in Thread.
+
+**Before marking `VERIFIED` (Reviewer)**
+- [ ] Independent repro of the item's Verification step on the recorded ref.
+- [ ] Gates green; existing items re-scanned for regressions.
+- [ ] Summary table + Review log updated; `[Reviewer]` status line posted.
+
+**New problems** get the next free `R-0NN` id — never folded into an existing fix.
+
+## Review log
+
+| Date | Ref | Result |
+|---|---|---|
+| 2026-12-05 | `f6457f3` + dirty tree | Initial review. 50 tests/lint/build green. R-001–R-014 opened; R-001/R-002 block Slice 1 completion. |
+| 2026-12-05 | same | Re-check: R-001, R-002, R-003, R-004, R-005, R-006, R-008 all still reproduce → remain `OPEN`. No fixes landed yet. |
+| 2026-12-05 | `f6457f3` + uncommitted tree | Verification pass (other agent active). **VERIFIED:** R-003, R-004, R-005, R-006, R-007 (doc path), R-009, R-010, R-014, R-015. Gates green: **61 tests**, lint clean, build pass. Installed versions match pins; PB `relation.id` filter syntax confirmed via docs. Still open: R-001/R-002/R-008 (`IN PROGRESS`); R-011/R-012/R-013 await Human call (fixer proposes WONTFIX/defer). |
+| 2026-12-05 | `f6457f3` + uncommitted tree | **Poll 2:** R-001, R-008 → VERIFIED; R-002 → VERIFIED for SC2/3/5/6 (drawer opens + lazy fetch + board thumb/count). **New R-016** (Required): drawer cannot add/remove photos (SC7/Task 9 residual). **New R-017/R-018** (Optional): `handleAttach` impure updater; modal dialog a11y. Gates green: **72 tests** (9 files), lint clean, build pass. |
+| 2026-12-05 | same | Read `co-ordination.md`. Human dispositions confirmed (R-011 WONTFIX, R-012 WONTFIX-deferred, R-013 CLOSED). Reviewer owns **O-6** (independent `VERIFIED`/`REOPENED` per `FIXED`) and **O-7** (Task 12 with Human). Code claimed **R-016** (O-2); standing by for `FIXED R-016 @ <ref>`. |
+| 2026-12-05 | `f6457f3` + dirty tree | Fixer pass 2: R-001, R-002, R-008 → `FIXED` (Tasks 7–10 landed; gates: **72 tests**, lint clean, build pass; live API e2e 9/9). R-011/R-012/R-013 notes unchanged, await Human. |

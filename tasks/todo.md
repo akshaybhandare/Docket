@@ -1,0 +1,95 @@
+# Todo: Active Board (Slice 1)
+
+Source: `tasks/plan.md` · Spec: `spec/SPEC-active-board.md`
+
+## Phase 1: Foundation
+
+- [x] Task 1: Restore scaffold + toolchain
+  - Acceptance: `npm run dev`, `npm run build`, `npm test`, `npm run lint` all run; no secrets committed
+  - Verify: all four commands exit 0
+  - Files: `package.json`, `vite.config.js`, `tailwind.config.js`, `postcss.config.js`, `src/index.css`, `src/main.jsx`
+
+- [x] Task 2: PocketBase standing + collections
+  - Acceptance: PocketBase serves locally; `consignments` + `orders` collections exist; `pb_data/` + binary gitignored; SDK connects
+  - Verify: create record via PB admin, read via node script
+  - Dependencies: Task 1
+  - Files: `pb_migrations/` (or setup script), `.gitignore`, `README.md`, `src/pocketbase.js`
+
+- [x] Task 3: Design system port (invoke `frontend-design` skill)
+  - Acceptance: HTML tokens as Tailwind utilities; base layer matches HTML (body, scrollbars, ambient bg); side-by-side identical
+  - Verify: visual side-by-side; `npm run build` passes
+  - Dependencies: Task 1
+  - Files: `tailwind.config.js`, `src/index.css`, `index.html`
+
+### Checkpoint: Foundation
+- [x] dev/build/test/lint pass; app shell renders correct dark atelier styling vs HTML
+
+## Phase 2: Board Core
+
+- [x] Task 4: Domain libs + tests (TDD)
+  - Acceptance: stats/ready/overdue/due-soon/sort/filters match HTML rules; full unit coverage of libs
+  - Verify: `npm test`
+  - Dependencies: Task 3
+  - Files: `src/lib/status.js`, `dates.js`, `stats.js`, `*.test.js`
+
+- [x] Task 5: Board UI (fixture data)
+  - Acceptance: rows/cards/lane counts/progress/countdown/ready glow+CTA match HTML; filters + collapse work; workshop-voice empty state
+  - Verify: visual side-by-side; component tests
+  - Dependencies: Task 4
+  - Files: `src/components/Board.jsx`, `ConsignmentRow.jsx`, `OrderCard.jsx`, `EmptyState.jsx`, `App.jsx`, `KpiStrip.jsx`, `Brand.jsx`, `src/fixtures/consignments.js`, tests
+  - Note: drag-and-drop fully implemented locally (not stubbed); Task 6 adds persistence. Ready CTA rendered as a prominent badge — "Mark Delivered" button deferred with the Archive slice (spec out-of-scope wins over success-criteria wording).
+
+- [x] Task 6: Live data + optimistic drag
+  - Acceptance: board loads active PB data; drag updates instantly + persists; toast on ready; failure reverts
+  - Verify: manual drag + reload; drop-handler test
+  - Dependencies: Tasks 2, 5
+  - Files: `src/lib/api.js`, `ConsignmentRow.jsx`, `OrderCard.jsx`, `App.jsx`, `Toast.jsx`
+
+### Checkpoint: Board Core
+- [x] PB → board → drag → persists → stats/toast; tests + build pass; human review — **pending human eyeball of http://localhost:5173**
+
+## Phase 3: Creation
+
+- [x] Task 7: Create Consignment modal
+  - Acceptance: HTML-parity modal (validation + deadline warning); persists consignment + N orders; appears on board
+  - Verify: manual create; validation tests
+  - Dependencies: Task 6
+  - Files: `src/components/CreateModal.jsx`, `src/lib/api.js`, tests
+
+- [x] Task 8: Standalone order + attach modal (OrderModal + AttachOrderModal + UnassignedStrip)
+  - Acceptance: create order standalone; attach to consignment later; appears in correct lane; token-styled UI
+  - Verify: manual flow; attach transition test
+  - Dependencies: Task 7
+  - Files: `src/components/AttachOrderModal.jsx`, `src/lib/api.js`, tests
+
+- [x] Task 9: Photo upload + thumbnails
+  - Acceptance: drag-drop photos in creation + drawer persist; board card shows primary `_thumb` + count; failure toast
+  - Verify: manual upload/reload; drop-zone test
+  - Dependencies: Tasks 7, 8
+  - Files: `src/components/DropZone.jsx`, `OrderCard.jsx`, `CreateModal.jsx`, `api.js`, tests
+
+### Checkpoint: Creation
+- [x] Full create path with photos works (72 tests, live API e2e 9/9); human review pending
+
+## Phase 4: Drawer + Polish
+
+- [x] Task 10: Detail drawer
+  - Acceptance: lazy full-detail fetch on open; orders/statuses/notes/photos shown; enlarged photo preview; Escape/backdrop/button close
+  - Verify: manual; lazy-load test
+  - Dependencies: Task 9
+  - Files: `src/components/DetailDrawer.jsx`, `api.js`, tests
+
+- [ ] Task 11: Craft pass (invoke `frontend-design` skill)
+  - Acceptance: skill critique performed + findings applied/deferred; keyboard walk (tab, Escape, visible focus); no layout shift; motion matches HTML curve
+  - Verify: keyboard walk; side-by-side review
+  - Dependencies: Task 10
+  - Files: components + `src/index.css`
+
+- [ ] Task 12: Final verification
+  - Acceptance: all 10 spec success criteria checked; test/lint/build green; README documents PB startup
+  - Verify: checklist walkthrough with human
+  - Dependencies: Task 11
+  - Files: `README.md`, fixes as needed
+
+### Checkpoint: Complete
+- [ ] Spec success criteria met; ready for slice 2 planning

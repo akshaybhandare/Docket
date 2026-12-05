@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Atelier Flow — Bespoke Stitching Tracker</title>
+
+  <!-- Google Fonts: Cormorant Garamond, Plus Jakarta Sans, JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#0C0C0F',
+            charcoal: '#141419',
+            elevated: '#1B1B22',
+            ivory: '#F5F1EB',
+            stone: '#9A958E',
+            slateMuted: '#7A8294',
+            terracotta: '#E8985E',
+            sage: '#5EBA8A',
+            crimson: '#E25C6E',
+          },
+          fontFamily: {
+            editorial: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    body {
+      background-color: #0C0C0F;
+      color: #F5F1EB;
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Subtle ambient atelier lighting */
+    .atelier-bg {
+      background-image:
+        radial-gradient(ellipse 65% 45% at 15% -10%, rgba(232, 152, 94, 0.08), transparent 65%),
+        radial-gradient(ellipse 55% 40% at 88% 5%, rgba(94, 186, 138, 0.06), transparent 60%),
+        radial-gradient(circle at 50% 100%, rgba(245, 241, 235, 0.03), transparent 55%);
+    }
+
+    /* Hairline border utility */
+    .hairline {
+      border-color: rgba(245, 241, 235, 0.08);
+    }
+
+    .hairline-strong {
+      border-color: rgba(245, 241, 235, 0.14);
+    }
+
+    /* Delicate tailoring stitch divider */
+    .stitch-divider {
+      background-image: linear-gradient(to right, rgba(245, 241, 235, 0.14) 55%, rgba(255, 255, 255, 0) 0%);
+      background-position: bottom;
+      background-size: 10px 1px;
+      background-repeat: repeat-x;
+    }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0C0C0F;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(245, 241, 235, 0.14);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(245, 241, 235, 0.25);
+    }
+
+    /* Drag & Drop states */
+    .order-card {
+      transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 180ms ease,
+                  border-color 180ms ease,
+                  opacity 180ms ease;
+    }
+    .order-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(245, 241, 235, 0.18);
+      box-shadow: 0 10px 28px -10px rgba(0, 0, 0, 0.65);
+    }
+    .order-card.dragging {
+      opacity: 0.35;
+      transform: scale(0.97);
+    }
+
+    .dropzone {
+      transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+    }
+    .dropzone.valid-target {
+      background-color: rgba(245, 241, 235, 0.025);
+      box-shadow: inset 0 0 0 1px rgba(245, 241, 235, 0.12);
+    }
+    .dropzone.drag-over {
+      background-color: rgba(232, 152, 94, 0.09);
+      box-shadow: inset 0 0 0 1.5px rgba(232, 152, 94, 0.55);
+    }
+    .dropzone.drag-over-finished {
+      background-color: rgba(94, 186, 138, 0.09);
+      box-shadow: inset 0 0 0 1.5px rgba(94, 186, 138, 0.55);
+    }
+    .swimlane-dimmed {
+      opacity: 0.42;
+      transition: opacity 180ms ease;
+    }
+
+    /* Ready for pickup subtle glow */
+    .ready-glow {
+      box-shadow: 0 0 0 1px rgba(94, 186, 138, 0.32), 0 12px 36px -16px rgba(94, 186, 138, 0.25);
+    }
+
+    /* Smooth modal entrance */
+    @keyframes modalIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.98);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    .modal-animate {
+      animation: modalIn 200ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+  </style>
+</head>
+<body class="atelier-bg min-h-screen antialiased selection:bg-terracotta/30 selection:text-ivory">
+  <!-- Main App Shell -->
+  <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pb-16">
+    <!-- Top Editorial Header -->
+    <header class="pt-6 pb-5 stitch-divider">
+      <div class="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5">
+        <!-- Brand Mark -->
+        <div class="flex items-start justify-between">
+          <div>
+            <div class="flex items-center gap-3">
+              <h1 class="font-editorial text-4xl sm:text-[42px] leading-none tracking-tight text-ivory font-medium">
+                Atelier <span class="italic text-terracotta font-normal">Flow</span>
+              </h1>
+              <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-elevated border hairline text-[10px] font-mono uppercase tracking-[0.18em] text-stone">
+                <span class="w-1.5 h-1.5 rounded-full bg-sage animate-pulse"></span>
+                Dec 03, 2026
+              </span>
+            </div>
+            <p class="mt-1.5 text-[11px] font-mono uppercase tracking-[0.26em] text-stone">
+              Bespoke Stitching Tracker
+            </p>
+          </div>
+
+          <!-- Mobile New Consignment Button -->
+          <button
+            id="btn-new-consignment-mobile"
+            class="lg:hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-ivory text-obsidian text-xs font-semibold hover:bg-ivory/90 transition-colors shadow-lg shadow-black/30"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            New
+          </button>
+        </div>
+
+        <!-- Compact Live KPI Strip -->
+        <div id="kpi-strip" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 lg:gap-3">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- Controls Bar: Filters + View Toggle + New Consignment -->
+      <div class="mt-6 flex flex-col md:flex-row md:items-center justify-between gap-3.5">
+        <!-- Filter Pills -->
+        <div class="flex flex-wrap items-center gap-1.5" id="filter-bar">
+          <button data-filter="all" class="filter-pill px-3.5 py-1.5 rounded-full text-xs font-medium transition-all border">
+            All
+          </button>
+          <button data-filter="due_soon" class="filter-pill px-3.5 py-1.5 rounded-full text-xs font-medium transition-all border">
+            Due Soon
+          </button>
+          <button data-filter="overdue" class="filter-pill px-3.5 py-1.5 rounded-full text-xs font-medium transition-all border">
+            Overdue
+          </button>
+          <button data-filter="ready" class="filter-pill px-3.5 py-1.5 rounded-full text-xs font-medium transition-all border">
+            Ready for Pickup
+          </button>
+        </div>
+
+        <!-- Right Controls: View Switcher + CTA -->
+        <div class="flex items-center justify-between md:justify-end gap-3">
+          <!-- View Mode Toggle -->
+          <div class="inline-flex items-center p-1 rounded-xl bg-charcoal border hairline">
+            <button
+              id="view-swimlane"
+              class="view-toggle-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h12A2.25 2.25 0 0120.25 6v12A2.25 2.25 0 0118 20.25H6A2.25 2.25 0 013.75 18V6zM9 3.75v16.5M15 3.75v16.5M3.75 12h16.5" />
+              </svg>
+              Swimlane Board
+            </button>
+            <button
+              id="view-cards"
+              class="view-toggle-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 5.25h16.5m-16.5 4.5h16.5m-16.5 4.5h16.5m-16.5 4.5h16.5" />
+              </svg>
+              Floor Cards
+            </button>
+          </div>
+
+          <!-- Desktop New Consignment CTA -->
+          <button
+            id="btn-new-consignment"
+            class="hidden lg:inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-ivory text-obsidian text-xs font-semibold tracking-wide hover:bg-ivory/90 active:scale-[0.98] transition-all shadow-lg shadow-black/40"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            New Consignment
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace Container -->
+    <main class="mt-6">
+      <!-- Swimlane Board View -->
+      <section id="swimlane-view" class="w-full">
+        <div class="overflow-x-auto pb-4">
+          <div class="min-w-[960px]">
+            <!-- Sticky Column Headers -->
+            <div class="sticky top-0 z-20 grid grid-cols-[270px_1fr_1fr_1fr] gap-3 py-3 px-2 bg-obsidian/90 backdrop-blur-md border-b hairline mb-3">
+              <div class="flex items-center justify-between px-2">
+                <span class="text-[11px] font-mono uppercase tracking-[0.2em] text-stone">Consignment</span>
+                <span id="header-consignment-count" class="text-[11px] font-mono text-stone/70"></span>
+              </div>
+              <div class="flex items-center justify-between px-3">
+                <div class="flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-slateMuted"></span>
+                  <span class="text-[11px] font-mono uppercase tracking-[0.2em] text-stone">Yet to Start</span>
+                </div>
+                <span id="col-count-yet" class="px-2 py-0.5 rounded-full bg-charcoal border hairline text-[11px] font-mono text-stone">0</span>
+              </div>
+              <div class="flex items-center justify-between px-3">
+                <div class="flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-terracotta"></span>
+                  <span class="text-[11px] font-mono uppercase tracking-[0.2em] text-terracotta/90">In Progress</span>
+                </div>
+                <span id="col-count-progress" class="px-2 py-0.5 rounded-full bg-terracotta/10 border border-terracotta/25 text-[11px] font-mono text-terracotta">0</span>
+              </div>
+              <div class="flex items-center justify-between px-3">
+                <div class="flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-sage"></span>
+                  <span class="text-[11px] font-mono uppercase tracking-[0.2em] text-sage/90">Finished</span>
+                </div>
+                <span id="col-count-finished" class="px-2 py-0.5 rounded-full bg-sage/10 border border-sage/25 text-[11px] font-mono text-sage">0</span>
+              </div>
+            </div>
+
+            <!-- Swimlane Rows -->
+            <div id="swimlane-rows" class="space-y-3.5">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Floor Cards View -->
+      <section id="cards-view" class="hidden">
+        <div id="cards-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          <!-- Populated dynamically -->
+        </div>
+      </section>
+
+      <!-- Empty State -->
+      <div id="empty-state" class="hidden py-20 text-center rounded-2xl bg-charcoal/60 border hairline">
+        <p class="font-editorial text-2xl italic text-ivory/80">No consignments match this filter</p>
+        <p class="mt-1.5 text-xs text-stone">Switch filters or create a new bespoke consignment to begin tracking.</p>
+        <button
+          id="btn-reset-filter"
+          class="mt-4 px-4 py-2 rounded-xl bg-elevated border hairline text-xs font-medium text-ivory hover:border-ivory/25 transition-colors"
+        >
+          Show All Consignments
+        </button>
+      </div>
+    </main>
+  </div>
+
+  <!-- New Consignment Modal -->
+  <div id="modal-backdrop" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="modal-animate w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl bg-charcoal border hairline-strong shadow-2xl overflow-hidden">
+      <!-- Modal Header -->
+      <div class="flex items-center justify-between px-6 py-4 border-b hairline bg-elevated/50">
+        <div>
+          <h2 class="font-editorial text-2xl text-ivory font-medium">New Bespoke Consignment</h2>
+          <p class="text-[11px] font-mono uppercase tracking-[0.16em] text-stone mt-0.5">Assign customer batch & individual garment pieces</p>
+        </div>
+        <button id="modal-close" class="p-2 rounded-lg text-stone hover:text-ivory hover:bg-white/5 transition-colors" aria-label="Close modal">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <form id="new-consignment-form" class="p-6 overflow-y-auto space-y-5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-[11px] font-mono uppercase tracking-[0.15em] text-stone mb-1.5">Customer Name *</label>
+            <input
+              type="text"
+              id="input-customer-name"
+              required
+              placeholder="e.g., Rhea Malhotra"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border hairline text-sm text-ivory placeholder:text-stone/50 focus:outline-none focus:border-terracotta/60 transition-colors"
+            />
+          </div>
+          <div>
+            <label class="block text-[11px] font-mono uppercase tracking-[0.15em] text-stone mb-1.5">Consignment Deadline *</label>
+            <input
+              type="date"
+              id="input-consignment-deadline"
+              required
+              value="2026-12-15"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border hairline text-sm font-mono text-ivory focus:outline-none focus:border-terracotta/60 transition-colors"
+            />
+          </div>
+        </div>
+
+        <!-- Soft validation warning -->
+        <div id="deadline-warning" class="hidden px-3.5 py-2.5 rounded-xl bg-terracotta/10 border border-terracotta/30 text-xs text-terracotta flex items-center gap-2">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+          </svg>
+          <span>One or more garment deadlines are set after the parent consignment deadline.</span>
+        </div>
+
+        <!-- Dynamic Orders List -->
+        <div>
+          <div class="flex items-center justify-between mb-2.5">
+            <label class="text-[11px] font-mono uppercase tracking-[0.15em] text-stone">Garment Orders</label>
+            <button
+              type="button"
+              id="btn-add-order-row"
+              class="inline-flex items-center gap-1 text-xs font-medium text-terracotta hover:text-terracotta/80 transition-colors"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+              </svg>
+              Add Garment
+            </button>
+          </div>
+          <div id="modal-orders-container" class="space-y-3">
+            <!-- Order input rows injected here -->
+          </div>
+        </div>
+
+        <!-- Modal Footer -->
+        <div class="pt-4 border-t hairline flex items-center justify-end gap-2.5">
+          <button
+            type="button"
+            id="modal-cancel"
+            class="px-4 py-2 rounded-xl bg-elevated border hairline text-xs font-medium text-stone hover:text-ivory transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            class="px-5 py-2 rounded-xl bg-ivory text-obsidian text-xs font-semibold hover:bg-ivory/90 transition-colors shadow-lg shadow-black/30"
+          >
+            Create Consignment
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    (function () {
+      // =========================================================================
+      // 1. CONSTANTS & DATE UTILITIES (Grounded to Dec 3, 2026)
+      // =========================================================================
+      const TODAY_STR = '2026-12-03';
+      const STATUSES = ['YET_TO_START', 'IN_PROGRESS', 'FINISHED'];
+
+      function parseDate(iso) {
+        const [y, m, d] = iso.split('-').map(Number);
+        return new Date(y, m - 1, d);
+      }
+
+      function diffDays(targetIso, baseIso = TODAY_STR) {
+        const msPerDay = 1000 * 60 * 60 * 24;
+        return Math.round((parseDate(targetIso) - parseDate(baseIso)) / msPerDay);
+      }
+
+      function formatShortDate(iso) {
+        const d = parseDate(iso);
+        return d.toLocaleDateString('en-US', { month: 'short', day: '2-digit' });
+      }
+
+      function getCountdownMeta(iso) {
+        const days = diffDays(iso);
+        if (days < 0) {
+          return {
+            label: `${Math.abs(days)}d overdue`,
+            tone: 'crimson',
+            days,
+          };
+        }
+        if (days === 0) {
+          return { label: 'Due today', tone: 'crimson', days };
+        }
+        if (days === 1) {
+          return { label: 'Due tomorrow', tone: 'terracotta', days };
+        }
+        if (days <= 2) {
+          return { label: `${days}d left`, tone: 'terracotta', days };
+        }
+        return { label: `${days}d left`, tone: 'stone', days };
+      }
+
+      // =========================================================================
+      // 2. INITIAL SAMPLE DATA (Grounded around Dec 3, 2026)
+      // =========================================================================
+      let nextConsignmentNum = 106;
+      let nextOrderNum = 200;
+
+      const state = {
+        viewMode: 'swimlane', // 'swimlane' | 'cards'
+        filter: 'all',        // 'all' | 'due_soon' | 'overdue' | 'ready'
+        collapsedIds: new Set(),
+        draggedOrder: null,   // { orderId, consignmentId }
+        consignments: [
+          {
+            id: 'AT-101',
+            customer: 'Ananya Rao',
+            deadline: '2026-12-05',
+            archived: false,
+            orders: [
+              {
+                id: 'o-1',
+                title: 'Peacock Zari Bridal Blouse',
+                note: 'Deep U-back · padded · antique gold piping',
+                status: 'IN_PROGRESS',
+                deadline: '2026-12-04',
+                deadlineLabel: 'Trial',
+              },
+              {
+                id: 'o-2',
+                title: 'Saree Fall & Pico',
+                note: 'Kanjeevaram crimson silk · hand-hemmed',
+                status: 'FINISHED',
+                deadline: '2026-12-05',
+              },
+              {
+                id: 'o-3',
+                title: 'Silk Petticoat',
+                note: 'A-line silhouette · drawstring + side zip',
+                status: 'FINISHED',
+                deadline: '2026-12-05',
+              },
+            ],
+          },
+          {
+            id: 'AT-102',
+            customer: 'Priya Sharma',
+            deadline: '2026-12-12',
+            archived: false,
+            orders: [
+              {
+                id: 'o-4',
+                title: 'Lotus Motif Silk Blouse',
+                note: 'Elbow sleeves · hand-embroidered border',
+                status: 'IN_PROGRESS',
+                deadline: '2026-12-07',
+                deadlineLabel: 'Trial',
+              },
+              {
+                id: 'o-5',
+                title: 'Pleated Organza Skirt',
+                note: 'Box pleats · double crepe lining',
+                status: 'YET_TO_START',
+                deadline: '2026-12-11',
+              },
+              {
+                id: 'o-6',
+                title: 'Ivory Linen Kurti',
+                note: 'Mandarin collar · mother-of-pearl buttons',
+                status: 'FINISHED',
+                deadline: '2026-12-10',
+              },
+            ],
+          },
+          {
+            id: 'AT-103',
+            customer: 'Meera Nair',
+            deadline: '2026-12-02',
+            archived: false,
+            orders: [
+              {
+                id: 'o-7',
+                title: 'Asymmetrical Mustard Shirt',
+                note: 'Draped hem · concealed placket',
+                status: 'IN_PROGRESS',
+                deadline: '2026-12-02',
+              },
+              {
+                id: 'o-8',
+                title: 'Haldi Embroidered Dupatta',
+                note: 'Gota patti edging · corner tassels',
+                status: 'YET_TO_START',
+                deadline: '2026-12-02',
+              },
+            ],
+          },
+          {
+            id: 'AT-104',
+            customer: 'Kavya Deshmukh',
+            deadline: '2026-12-06',
+            archived: false,
+            orders: [
+              {
+                id: 'o-9',
+                title: 'Chanderi Anarkali',
+                note: '16-kali flare · churidar sleeves',
+                status: 'FINISHED',
+                deadline: '2026-12-06',
+              },
+              {
+                id: 'o-10',
+                title: 'Tassel Back Blouse',
+                note: 'Sweetheart neckline · dori tie-up',
+                status: 'FINISHED',
+                deadline: '2026-12-06',
+              },
+            ],
+          },
+          {
+            id: 'AT-105',
+            customer: 'Diya Kulkarni',
+            deadline: '2026-12-18',
+            archived: false,
+            orders: [
+              {
+                id: 'o-11',
+                title: 'Velvet Reception Blouse',
+                note: 'Midnight emerald · boat neck',
+                status: 'YET_TO_START',
+                deadline: '2026-12-16',
+              },
+              {
+                id: 'o-12',
+                title: 'Draped Crepe Skirt',
+                note: 'Pre-stitched cowl · concealed waist hook',
+                status: 'YET_TO_START',
+                deadline: '2026-12-18',
+              },
+              {
+                id: 'o-13',
+                title: 'Cape Overlay',
+                note: 'Sheer tissue · scalloped zari hem',
+                status: 'YET_TO_START',
+                deadline: '2026-12-18',
+              },
+            ],
+          },
+        ],
+      };
+
+      // =========================================================================
+      // 3. DERIVED COMPUTATIONS & SORTING
+      // =========================================================================
+      function getConsignmentStats(c) {
+        const total = c.orders.length;
+        const finished = c.orders.filter((o) => o.status === 'FINISHED').length;
+        const inProgress = c.orders.filter((o) => o.status === 'IN_PROGRESS').length;
+        const yetToStart = total - finished - inProgress;
+        const isReady = total > 0 && finished === total;
+        const days = diffDays(c.deadline);
+        const isOverdue = !isReady && (days < 0 || c.orders.some((o) => o.status !== 'FINISHED' && diffDays(o.deadline || c.deadline) < 0));
+        const isDueSoon = !isReady && !isOverdue && (days <= 2 || c.orders.some((o) => o.status !== 'FINISHED' && diffDays(o.deadline || c.deadline) <= 2));
+
+        return { total, finished, inProgress, yetToStart, isReady, isOverdue, isDueSoon, days };
+      }
+
+      function getVisibleConsignments() {
+        const active = state.consignments.filter((c) => !c.archived);
+
+        const filtered = active.filter((c) => {
+          const stats = getConsignmentStats(c);
+          if (state.filter === 'due_soon') return stats.isDueSoon || stats.isOverdue;
+          if (state.filter === 'overdue') return stats.isOverdue;
+          if (state.filter === 'ready') return stats.isReady;
+          return true;
+        });
+
+        // Sort: Overdue/urgent first by earliest deadline, Ready for Pickup gently grouped at bottom unless filtered
+        return filtered.sort((a, b) => {
+          const sa = getConsignmentStats(a);
+          const sb = getConsignmentStats(b);
+          if (state.filter === 'all') {
+            if (sa.isReady !== sb.isReady) return sa.isReady ? 1 : -1;
+          }
+          return diffDays(a.deadline) - diffDays(b.deadline);
+        });
+      }
+
+      // =========================================================================
+      // 4. MUTATIONS (Status Change, Archive/Undo, Create Consignment)
+      // =========================================================================
+      function updateOrderStatus(consignmentId, orderId, newStatus) {
+        const consignment = state.consignments.find((c) => c.id === consignmentId);
+        if (!consignment) return;
+        const order = consignment.orders.find((o) => o.id === orderId);
+        if (!order || order.status === newStatus) return;
+
+        order.status = newStatus;
+        render();
+
+        const stats = getConsignmentStats(consignment);
+        if (stats.isReady) {
+          showToast(`${consignment.customer} (#${consignment.id}) is now Ready for Pickup.`, 'sage');
+        }
+      }
+
+      function stepOrderStatus(consignmentId, orderId, delta) {
+        const consignment = state.consignments.find((c) => c.id === consignmentId);
+        if (!consignment) return;
+        const order = consignment.orders.find((o) => o.id === orderId);
+        if (!order) return;
+        const idx = STATUSES.indexOf(order.status);
+        const nextIdx = idx + delta;
+        if (nextIdx >= 0 && nextIdx < STATUSES.length) {
+          updateOrderStatus(consignmentId, orderId, STATUSES[nextIdx]);
+        }
+      }
+
+      function archiveConsignment(consignmentId) {
+        const consignment = state.consignments.find((c) => c.id === consignmentId);
+        if (!consignment) return;
+        consignment.archived = true;
+        render();
+        showToast(
+          `Delivered & archived ${consignment.customer} (#${consignment.id}).`,
+          'ivory',
+          () => {
+            consignment.archived = false;
+            render();
+          }
+        );
+      }
+
+      function toggleCollapse(consignmentId) {
+        if (state.collapsedIds.has(consignmentId)) {
+          state.collapsedIds.delete(consignmentId);
+        } else {
+          state.collapsedIds.add(consignmentId);
+        }
+        render();
+      }
+
+      // =========================================================================
+      // 5. TOAST NOTIFICATION
+      // =========================================================================
+      function showToast(message, tone = 'ivory', undoCallback = null) {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        const accentClass =
+          tone === 'sage'
+            ? 'border-sage/35 bg-charcoal text-ivory'
+            : 'border-ivory/15 bg-charcoal text-ivory';
+
+        toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border ${accentClass} shadow-2xl text-xs transition-all duration-300 translate-y-2 opacity-0`;
+        toast.innerHTML = `
+          <span class="w-2 h-2 rounded-full ${tone === 'sage' ? 'bg-sage' : 'bg-terracotta'} shrink-0"></span>
+          <span>${message}</span>
+          ${undoCallback ? `<button class="ml-2 px-2 py-0.5 rounded-md bg-elevated border hairline text-ivory hover:border-ivory/30 font-mono text-[11px] uppercase tracking-wider">Undo</button>` : ''}
+        `;
+
+        if (undoCallback) {
+          toast.querySelector('button').addEventListener('click', () => {
+            undoCallback();
+            toast.remove();
+          });
+        }
+
+        container.appendChild(toast);
+        requestAnimationFrame(() => {
+          toast.classList.remove('translate-y-2', 'opacity-0');
+        });
+
+        setTimeout(() => {
+          toast.classList.add('opacity-0', 'translate-y-2');
+          setTimeout(() => toast.remove(), 300);
+        }, 4200);
+      }
+
+      // =========================================================================
+      // 6. RENDERING HELPERS
+      // =========================================================================
+      function renderKPIStrip() {
+        const active = state.consignments.filter((c) => !c.archived);
+        const activeCount = active.length;
+        let inProgressPieces = 0;
+        let due48hPieces = 0;
+        let readyConsignments = 0;
+
+        active.forEach((c) => {
+          const stats = getConsignmentStats(c);
+          if (stats.isReady) readyConsignments++;
+          c.orders.forEach((o) => {
+            if (o.status === 'IN_PROGRESS') inProgressPieces++;
+            if (o.status !== 'FINISHED') {
+              const effDeadline = o.deadline || c.deadline;
+              if (diffDays(effDeadline) <= 2) due48hPieces++;
+            }
+          });
+        });
+
+        const kpis = [
+          { label: 'Active Consignments', value: activeCount, accent: 'text-ivory', dot: 'bg-ivory/50' },
+          { label: 'Pieces In Progress', value: inProgressPieces, accent: 'text-terracotta', dot: 'bg-terracotta' },
+          { label: 'Due Within 48h', value: due48hPieces, accent: due48hPieces > 0 ? 'text-crimson' : 'text-stone', dot: due48hPieces > 0 ? 'bg-crimson' : 'bg-stone/50' },
+          { label: 'Ready for Pickup', value: readyConsignments, accent: 'text-sage', dot: 'bg-sage' },
+        ];
+
+        document.getElementById('kpi-strip').innerHTML = kpis
+          .map(
+            (k) => `
+            <div class="px-3.5 py-2.5 rounded-xl bg-charcoal/90 border hairline flex flex-col justify-between min-w-[132px]">
+              <div class="flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full ${k.dot}"></span>
+                <span class="text-[10px] font-mono uppercase tracking-[0.12em] text-stone truncate">${k.label}</span>
+              </div>
+              <div class="mt-1 font-mono text-xl font-semibold ${k.accent} tabular-nums">${k.value}</div>
+            </div>
+          `
+          )
+          .join('');
+      }
+
+      function renderStackedBar(stats) {
+        const pctFinished = stats.total ? (stats.finished / stats.total) * 100 : 0;
+        const pctProgress = stats.total ? (stats.inProgress / stats.total) * 100 : 0;
+        const pctYet = Math.max(0, 100 - pctFinished - pctProgress);
+
+        return `
+          <div class="w-full h-1.5 rounded-full bg-obsidian overflow-hidden flex gap-[2px]">
+            ${pctFinished > 0 ? `<div class="h-full bg-sage transition-all duration-300" style="width:${pctFinished}%"></div>` : ''}
+            ${pctProgress > 0 ? `<div class="h-full bg-terracotta transition-all duration-300" style="width:${pctProgress}%"></div>` : ''}
+            ${pctYet > 0 ? `<div class="h-full bg-white/10 transition-all duration-300" style="width:${pctYet}%"></div>` : ''}
+          </div>
+        `;
+      }
+
+      function renderOrderDeadlineBadge(order, consignment) {
+        const effDeadline = order.deadline || consignment.deadline;
+        const days = diffDays(effDeadline);
+        const isEarlierThanParent = order.deadline && diffDays(order.deadline, consignment.deadline) < 0;
+        const prefix = order.deadlineLabel ? `${order.deadlineLabel}: ` : 'Due ';
+
+        if (order.status === 'FINISHED') {
+          return `
+            <span class="inline-flex items-center gap-1 text-[11px] font-mono text-sage/85">
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+              </svg>
+              Done · ${formatShortDate(effDeadline)}
+            </span>
+          `;
+        }
+
+        if (days < 0) {
+          return `
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-crimson/15 border border-crimson/35 text-[11px] font-mono text-crimson">
+              <span>⚠</span> ${prefix}${formatShortDate(effDeadline)}
+            </span>
+          `;
+        }
+
+        if (days <= 2 || isEarlierThanParent) {
+          return `
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-terracotta/15 border border-terracotta/35 text-[11px] font-mono text-terracotta">
+              <span>⚠</span> ${prefix}${formatShortDate(effDeadline)}
+            </span>
+          `;
+        }
+
+        return `<span class="text-[11px] font-mono text-stone/80">${prefix}${formatShortDate(effDeadline)}</span>`;
+      }
+
+      function renderOrderCard(order, consignment) {
+        const idx = STATUSES.indexOf(order.status);
+        const canBack = idx > 0;
+        const canForward = idx < STATUSES.length - 1;
+
+        const leftStripe =
+          order.status === 'FINISHED'
+            ? 'border-l-sage/70'
+            : order.status === 'IN_PROGRESS'
+            ? 'border-l-terracotta/80'
+            : 'border-l-slateMuted/50';
+
+        return `
+          <div
+            class="order-card group relative rounded-xl bg-elevated/95 border hairline border-l-2 ${leftStripe} p-3.5 cursor-grab active:cursor-grabbing select-none"
+            draggable="true"
+            data-order-id="${order.id}"
+            data-consignment-id="${consignment.id}"
+          >
+            <div class="flex items-start justify-between gap-2">
+              <h4 class="text-[13px] font-medium text-ivory leading-snug ${order.status === 'FINISHED' ? 'text-ivory/80' : ''}">
+                ${order.title}
+              </h4>
+              <!-- Quick-action step arrows -->
+              <div class="flex items-center gap-1 shrink-0 opacity-85 sm:opacity-40 group-hover:opacity-100 transition-opacity">
+                ${
+                  canBack
+                    ? `<button
+                        type="button"
+                        data-action="step-back"
+                        data-consignment-id="${consignment.id}"
+                        data-order-id="${order.id}"
+                        title="Move back"
+                        class="w-6 h-6 rounded-md bg-charcoal border hairline flex items-center justify-center text-stone hover:text-ivory hover:border-ivory/25 transition-colors"
+                      >←</button>`
+                    : ''
+                }
+                ${
+                  canForward
+                    ? `<button
+                        type="button"
+                        data-action="step-forward"
+                        data-consignment-id="${consignment.id}"
+                        data-order-id="${order.id}"
+                        title="Advance stage"
+                        class="w-6 h-6 rounded-md bg-charcoal border hairline flex items-center justify-center text-stone hover:text-ivory hover:border-ivory/25 transition-colors"
+                      >→</button>`
+                    : ''
+                }
+              </div>
+            </div>
+
+            ${order.note ? `<p class="mt-1.5 text-[11px] text-stone leading-relaxed line-clamp-2">${order.note}</p>` : ''}
+
+            <div class="mt-3 pt-2.5 border-t hairline flex items-center justify-between gap-2">
+              ${renderOrderDeadlineBadge(order, consignment)}
+              <span class="text-[10px] font-mono text-stone/40 uppercase tracking-widest">⋮⋮</span>
+            </div>
+          </div>
+        `;
+      }
+
+      // =========================================================================
+      // 7. SWIMLANE VIEW RENDERER
+      // =========================================================================
+      function renderSwimlanes(visible) {
+        const rowsEl = document.getElementById('swimlane-rows');
+
+        let countYet = 0;
+        let countProg = 0;
+        let countFin = 0;
+
+        visible.forEach((c) => {
+          c.orders.forEach((o) => {
+            if (o.status === 'YET_TO_START') countYet++;
+            else if (o.status === 'IN_PROGRESS') countProg++;
+            else if (o.status === 'FINISHED') countFin++;
+          });
+        });
+
+        document.getElementById('header-consignment-count').textContent = `${visible.length} active`;
+        document.getElementById('col-count-yet').textContent = countYet;
+        document.getElementById('col-count-progress').textContent = countProg;
+        document.getElementById('col-count-finished').textContent = countFin;
+
+        rowsEl.innerHTML = visible
+          .map((c) => {
+            const stats = getConsignmentStats(c);
+            const cd = getCountdownMeta(c.deadline);
+            const isCollapsed = state.collapsedIds.has(c.id);
+
+            const deadlineBadgeClass =
+              stats.isReady
+                ? 'bg-sage/12 text-sage border-sage/30'
+                : cd.tone === 'crimson'
+                ? 'bg-crimson/15 text-crimson border-crimson/35'
+                : cd.tone === 'terracotta'
+                ? 'bg-terracotta/15 text-terracotta border-terracotta/35'
+                : 'bg-obsidian text-stone border-white/10';
+
+            const yetOrders = c.orders.filter((o) => o.status === 'YET_TO_START');
+            const progOrders = c.orders.filter((o) => o.status === 'IN_PROGRESS');
+            const finOrders = c.orders.filter((o) => o.status === 'FINISHED');
+
+            return `
+              <div
+                class="swimlane-row rounded-2xl bg-charcoal/85 border ${stats.isReady ? 'border-sage/35 ready-glow' : 'hairline'} transition-all"
+                data-swimlane-id="${c.id}"
+              >
+                <div class="grid grid-cols-[270px_1fr_1fr_1fr] gap-3 p-3">
+                  <!-- Left Consignment Header Cell -->
+                  <div class="flex flex-col justify-between p-2.5 rounded-xl bg-obsidian/55 border hairline">
+                    <div>
+                      <div class="flex items-start justify-between gap-2">
+                        <div>
+                          <span class="font-mono text-[10px] uppercase tracking-[0.16em] text-stone/75">#${c.id}</span>
+                          <h3 class="font-editorial text-[23px] leading-tight text-ivory font-medium mt-0.5">${c.customer}</h3>
+                        </div>
+                        <button
+                          type="button"
+                          data-action="toggle-collapse"
+                          data-consignment-id="${c.id}"
+                          title="${isCollapsed ? 'Expand row' : 'Collapse row'}"
+                          class="p-1.5 rounded-lg text-stone hover:text-ivory hover:bg-white/5 transition-colors"
+                        >
+                          <svg class="w-4 h-4 transition-transform ${isCollapsed ? '-rotate-90' : ''}" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                          </svg>
+                        </button>
+                      </div>
+
+                      <!-- Consignment Deadline Badge -->
+                      <div class="mt-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-mono ${deadlineBadgeClass}">
+                        <span>${formatShortDate(c.deadline)}</span>
+                        <span class="opacity-50">·</span>
+                        <span>${stats.isReady ? 'Ready' : cd.label}</span>
+                      </div>
+                    </div>
+
+                    <!-- Progress Bar & Ready CTA -->
+                    <div class="mt-4 space-y-2">
+                      <div class="flex items-center justify-between text-[11px] font-mono">
+                        <span class="${stats.isReady ? 'text-sage' : 'text-stone'}">${stats.finished}/${stats.total} Done</span>
+                        <span class="text-stone/60">${stats.inProgress > 0 ? `${stats.inProgress} active` : stats.isReady ? '100%' : 'Queued'}</span>
+                      </div>
+                      ${renderStackedBar(stats)}
+
+                      ${
+                        stats.isReady
+                          ? `<button
+                              type="button"
+                              data-action="archive"
+                              data-consignment-id="${c.id}"
+                              class="mt-2.5 w-full py-2 px-3 rounded-xl bg-sage/15 hover:bg-sage/25 border border-sage/40 text-sage text-[11px] font-mono uppercase tracking-[0.1em] font-medium transition-colors"
+                            >
+                              Ready for Pickup · Mark Delivered
+                            </button>`
+                          : ''
+                      }
+                    </div>
+                  </div>
+
+                  <!-- 3 Status Columns (or collapsed summary) -->
+                  ${
+                    isCollapsed
+                      ? `
+                        <div class="col-span-3 flex items-center justify-between px-5 py-3 rounded-xl bg-obsidian/30 border hairline border-dashed">
+                          <div class="flex flex-wrap items-center gap-2">
+                            ${c.orders
+                              .map((o) => {
+                                const dot = o.status === 'FINISHED' ? 'bg-sage' : o.status === 'IN_PROGRESS' ? 'bg-terracotta' : 'bg-slateMuted';
+                                return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-elevated border hairline text-xs text-ivory/85"><span class="w-1.5 h-1.5 rounded-full ${dot}"></span>${o.title}</span>`;
+                              })
+                              .join('')}
+                          </div>
+                          <button
+                            type="button"
+                            data-action="toggle-collapse"
+                            data-consignment-id="${c.id}"
+                            class="text-xs font-mono text-stone hover:text-ivory ml-4 shrink-0"
+                          >
+                            Expand →
+                          </button>
+                        </div>
+                      `
+                      : `
+                        <!-- YET TO START -->
+                        <div
+                          class="dropzone rounded-xl p-2 bg-obsidian/35 border hairline space-y-2.5 min-h-[126px]"
+                          data-drop-consignment="${c.id}"
+                          data-drop-status="YET_TO_START"
+                        >
+                          ${
+                            yetOrders.length
+                              ? yetOrders.map((o) => renderOrderCard(o, c)).join('')
+                              : `<div class="h-full min-h-[108px] flex items-center justify-center rounded-lg border border-dashed border-white/[0.05] text-[11px] font-mono text-stone/35">Drop here</div>`
+                          }
+                        </div>
+
+                        <!-- IN PROGRESS -->
+                        <div
+                          class="dropzone rounded-xl p-2 bg-obsidian/35 border hairline space-y-2.5 min-h-[126px]"
+                          data-drop-consignment="${c.id}"
+                          data-drop-status="IN_PROGRESS"
+                        >
+                          ${
+                            progOrders.length
+                              ? progOrders.map((o) => renderOrderCard(o, c)).join('')
+                              : `<div class="h-full min-h-[108px] flex items-center justify-center rounded-lg border border-dashed border-white/[0.05] text-[11px] font-mono text-stone/35">Drop here</div>`
+                          }
+                        </div>
+
+                        <!-- FINISHED -->
+                        <div
+                          class="dropzone rounded-xl p-2 bg-obsidian/35 border hairline space-y-2.5 min-h-[126px]"
+                          data-drop-consignment="${c.id}"
+                          data-drop-status="FINISHED"
+                        >
+                          ${
+                            finOrders.length
+                              ? finOrders.map((o) => renderOrderCard(o, c)).join('')
+                              : `<div class="h-full min-h-[108px] flex items-center justify-center rounded-lg border border-dashed border-white/[0.05] text-[11px] font-mono text-stone/35">Drop here</div>`
+                          }
+                        </div>
+                      `
+                  }
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      // =========================================================================
+      // 8. FLOOR CARDS VIEW RENDERER
+      // =========================================================================
+      function renderFloorCards(visible) {
+        const grid = document.getElementById('cards-grid');
+
+        grid.innerHTML = visible
+          .map((c) => {
+            const stats = getConsignmentStats(c);
+            const cd = getCountdownMeta(c.deadline);
+
+            const deadlineBadgeClass =
+              stats.isReady
+                ? 'bg-sage/12 text-sage border-sage/30'
+                : cd.tone === 'crimson'
+                ? 'bg-crimson/15 text-crimson border-crimson/35'
+                : cd.tone === 'terracotta'
+                ? 'bg-terracotta/15 text-terracotta border-terracotta/35'
+                : 'bg-obsidian text-stone border-white/10';
+
+            return `
+              <article class="rounded-2xl bg-charcoal/90 border ${stats.isReady ? 'border-sage/40 ready-glow' : 'hairline'} p-5 flex flex-col justify-between">
+                <div>
+                  <!-- Card Header -->
+                  <div class="flex items-start justify-between gap-3">
+                    <div>
+                      <span class="font-mono text-[10px] uppercase tracking-[0.16em] text-stone/75">#${c.id}</span>
+                      <h3 class="font-editorial text-2xl text-ivory font-medium leading-tight mt-0.5">${c.customer}</h3>
+                    </div>
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-mono shrink-0 ${deadlineBadgeClass}">
+                      ${formatShortDate(c.deadline)} · ${stats.isReady ? 'Ready' : cd.label}
+                    </span>
+                  </div>
+
+                  <!-- Progress -->
+                  <div class="mt-4">
+                    <div class="flex items-center justify-between text-[11px] font-mono mb-1.5">
+                      <span class="${stats.isReady ? 'text-sage' : 'text-stone'}">${stats.finished}/${stats.total} Done</span>
+                      <span class="text-stone/65">${stats.inProgress} In Progress</span>
+                    </div>
+                    ${renderStackedBar(stats)}
+                  </div>
+
+                  <!-- Garment List with 3-State Segmented Pills -->
+                  <div class="mt-5 space-y-3">
+                    ${c.orders
+                      .map((o) => {
+                        const segBtn = (statusKey, label, activeClasses) => {
+                          const isActive = o.status === statusKey;
+                          return `
+                            <button
+                              type="button"
+                              data-action="set-status"
+                              data-consignment-id="${c.id}"
+                              data-order-id="${o.id}"
+                              data-status="${statusKey}"
+                              class="flex-1 py-1.5 px-2 rounded-lg text-[11px] font-medium transition-all ${
+                                isActive ? activeClasses : 'text-stone hover:text-ivory'
+                              }"
+                            >${label}</button>
+                          `;
+                        };
+
+                        return `
+                          <div class="p-3 rounded-xl bg-elevated/80 border hairline">
+                            <div class="flex items-start justify-between gap-2">
+                              <div>
+                                <div class="text-xs font-medium text-ivory">${o.title}</div>
+                                ${o.note ? `<div class="text-[11px] text-stone mt-0.5">${o.note}</div>` : ''}
+                              </div>
+                              <div class="shrink-0">${renderOrderDeadlineBadge(o, c)}</div>
+                            </div>
+
+                            <!-- 3-State Segmented Pill -->
+                            <div class="mt-3 p-0.5 rounded-xl bg-obsidian border hairline flex items-center gap-0.5">
+                              ${segBtn('YET_TO_START', 'Yet to Start', 'bg-elevated text-ivory border hairline shadow-sm')}
+                              ${segBtn('IN_PROGRESS', 'In Progress', 'bg-terracotta/20 text-terracotta border border-terracotta/35')}
+                              ${segBtn('FINISHED', 'Finished', 'bg-sage/20 text-sage border border-sage/35')}
+                            </div>
+                          </div>
+                        `;
+                      })
+                      .join('')}
+                  </div>
+                </div>
+
+                ${
+                  stats.isReady
+                    ? `
+                      <button
+                        type="button"
+                        data-action="archive"
+                        data-consignment-id="${c.id}"
+                        class="mt-5 w-full py-2.5 px-4 rounded-xl bg-sage/15 hover:bg-sage/25 border border-sage/40 text-sage text-xs font-mono uppercase tracking-[0.12em] font-medium transition-colors"
+                      >
+                        Ready for Pickup · Mark Delivered
+                      </button>
+                    `
+                    : ''
+                }
+              </article>
+            `;
+          })
+          .join('');
+      }
+
+      // =========================================================================
+      // 9. MASTER RENDER
+      // =========================================================================
+      function render() {
+        renderKPIStrip();
+
+        // Update filter pill styles
+        document.querySelectorAll('.filter-pill').forEach((btn) => {
+          const active = btn.dataset.filter === state.filter;
+          btn.className = `filter-pill px-3.5 py-1.5 rounded-full text-xs font-medium transition-all border ${
+            active
+              ? 'bg-ivory text-obsidian border-ivory shadow-sm'
+              : 'bg-charcoal text-stone border-white/[0.08] hover:text-ivory hover:border-white/20'
+          }`;
+        });
+
+        // Update view toggle styles
+        const btnSwim = document.getElementById('view-swimlane');
+        const btnCards = document.getElementById('view-cards');
+        const activeToggle = 'bg-elevated text-ivory shadow-sm';
+        const inactiveToggle = 'text-stone hover:text-ivory';
+
+        btnSwim.className = `view-toggle-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+          state.viewMode === 'swimlane' ? activeToggle : inactiveToggle
+        }`;
+        btnCards.className = `view-toggle-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+          state.viewMode === 'cards' ? activeToggle : inactiveToggle
+        }`;
+
+        const visible = getVisibleConsignments();
+        const emptyEl = document.getElementById('empty-state');
+        const swimSection = document.getElementById('swimlane-view');
+        const cardsSection = document.getElementById('cards-view');
+
+        if (visible.length === 0) {
+          emptyEl.classList.remove('hidden');
+          swimSection.classList.add('hidden');
+          cardsSection.classList.add('hidden');
+          return;
+        }
+
+        emptyEl.classList.add('hidden');
+        if (state.viewMode === 'swimlane') {
+          swimSection.classList.remove('hidden');
+          cardsSection.classList.add('hidden');
+          renderSwimlanes(visible);
+        } else {
+          swimSection.classList.add('hidden');
+          cardsSection.classList.remove('hidden');
+          renderFloorCards(visible);
+        }
+      }
+
+      // =========================================================================
+      // 10. EVENT DELEGATION (Clicks + Row-Constrained Drag & Drop)
+      // =========================================================================
+      document.addEventListener('click', (e) => {
+        const target = e.target.closest('[data-action]');
+        if (!target) return;
+
+        const action = target.dataset.action;
+        const cId = target.dataset.consignmentId;
+        const oId = target.dataset.orderId;
+
+        if (action === 'step-forward') stepOrderStatus(cId, oId, 1);
+        else if (action === 'step-back') stepOrderStatus(cId, oId, -1);
+        else if (action === 'set-status') updateOrderStatus(cId, oId, target.dataset.status);
+        else if (action === 'archive') archiveConsignment(cId);
+        else if (action === 'toggle-collapse') toggleCollapse(cId);
+      });
+
+      // Filters
+      document.getElementById('filter-bar').addEventListener('click', (e) => {
+        const pill = e.target.closest('.filter-pill');
+        if (!pill) return;
+        state.filter = pill.dataset.filter;
+        render();
+      });
+
+      document.getElementById('btn-reset-filter').addEventListener('click', () => {
+        state.filter = 'all';
+        render();
+      });
+
+      // View Toggle
+      document.getElementById('view-swimlane').addEventListener('click', () => {
+        state.viewMode = 'swimlane';
+        render();
+      });
+      document.getElementById('view-cards').addEventListener('click', () => {
+        state.viewMode = 'cards';
+        render();
+      });
+
+      // Row-Constrained Drag & Drop
+      const swimlaneRowsEl = document.getElementById('swimlane-rows');
+
+      swimlaneRowsEl.addEventListener('dragstart', (e) => {
+        const card = e.target.closest('.order-card');
+        if (!card) return;
+
+        const orderId = card.dataset.orderId;
+        const consignmentId = card.dataset.consignmentId;
+        state.draggedOrder = { orderId, consignmentId };
+
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', JSON.stringify(state.draggedOrder));
+
+        requestAnimationFrame(() => {
+          card.classList.add('dragging');
+          // Highlight valid dropzones in the SAME consignment row & dim other rows
+          document.querySelectorAll('.swimlane-row').forEach((row) => {
+            if (row.dataset.swimlaneId === consignmentId) {
+              row.querySelectorAll('.dropzone').forEach((dz) => dz.classList.add('valid-target'));
+            } else {
+              row.classList.add('swimlane-dimmed');
+            }
+          });
+        });
+      });
+
+      swimlaneRowsEl.addEventListener('dragend', () => {
+        state.draggedOrder = null;
+        document.querySelectorAll('.order-card.dragging').forEach((el) => el.classList.remove('dragging'));
+        document.querySelectorAll('.swimlane-dimmed').forEach((el) => el.classList.remove('swimlane-dimmed'));
+        document.querySelectorAll('.dropzone').forEach((dz) => {
+          dz.classList.remove('valid-target', 'drag-over', 'drag-over-finished');
+        });
+      });
+
+      swimlaneRowsEl.addEventListener('dragover', (e) => {
+        if (!state.draggedOrder) return;
+        const dz = e.target.closest('.dropzone');
+        if (!dz) return;
+
+        // Strictly enforce same-consignment drops
+        if (dz.dataset.dropConsignment !== state.draggedOrder.consignmentId) {
+          e.dataTransfer.dropEffect = 'none';
+          return;
+        }
+
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        const overClass = dz.dataset.dropStatus === 'FINISHED' ? 'drag-over-finished' : 'drag-over';
+        dz.classList.add(overClass);
+      });
+
+      swimlaneRowsEl.addEventListener('dragleave', (e) => {
+        const dz = e.target.closest('.dropzone');
+        if (!dz) return;
+        dz.classList.remove('drag-over', 'drag-over-finished');
+      });
+
+      swimlaneRowsEl.addEventListener('drop', (e) => {
+        e.preventDefault();
+        if (!state.draggedOrder) return;
+        const dz = e.target.closest('.dropzone');
+        if (!dz) return;
+
+        const targetConsignment = dz.dataset.dropConsignment;
+        const targetStatus = dz.dataset.dropStatus;
+
+        if (targetConsignment === state.draggedOrder.consignmentId) {
+          updateOrderStatus(targetConsignment, state.draggedOrder.orderId, targetStatus);
+        }
+      });
+
+      // =========================================================================
+      // 11. NEW CONSIGNMENT MODAL LOGIC
+      // =========================================================================
+      const modalBackdrop = document.getElementById('modal-backdrop');
+      const modalOrdersContainer = document.getElementById('modal-orders-container');
+      const consignmentDeadlineInput = document.getElementById('input-consignment-deadline');
+      const deadlineWarning = document.getElementById('deadline-warning');
+
+      function checkDeadlineValidation() {
+        const parentDate = consignmentDeadlineInput.value;
+        if (!parentDate) {
+          deadlineWarning.classList.add('hidden');
+          return;
+        }
+        const orderDates = Array.from(modalOrdersContainer.querySelectorAll('.order-deadline-input'))
+          .map((el) => el.value)
+          .filter(Boolean);
+
+        const hasLater = orderDates.some((d) => diffDays(d, parentDate) > 0);
+        deadlineWarning.classList.toggle('hidden', !hasLater);
+      }
+
+      function addOrderInputRow(defaultTitle = '', defaultNote = '') {
+        const row = document.createElement('div');
+        row.className = 'p-3.5 rounded-xl bg-obsidian/70 border hairline space-y-2.5';
+        row.innerHTML = `
+          <div class="flex items-center gap-2">
+            <input
+              type="text"
+              required
+              placeholder="Garment title (e.g., Zari Silk Blouse)"
+              value="${defaultTitle}"
+              class="order-title-input flex-1 px-3 py-2 rounded-lg bg-charcoal border hairline text-xs text-ivory placeholder:text-stone/50 focus:outline-none focus:border-terracotta/60"
+            />
+            <input
+              type="date"
+              title="Optional individual garment deadline"
+              class="order-deadline-input w-36 px-2.5 py-2 rounded-lg bg-charcoal border hairline text-xs font-mono text-ivory focus:outline-none focus:border-terracotta/60"
+            />
+            <button
+              type="button"
+              class="remove-order-row p-2 rounded-lg text-stone hover:text-crimson hover:bg-crimson/10 transition-colors"
+              title="Remove garment"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+          <input
+            type="text"
+            placeholder="Stitching notes (measurements, neckline, lining, motif...)"
+            value="${defaultNote}"
+            class="order-note-input w-full px-3 py-1.5 rounded-lg bg-charcoal/70 border hairline text-xs text-stone placeholder:text-stone/40 focus:outline-none focus:text-ivory focus:border-terracotta/50"
+          />
+        `;
+
+        row.querySelector('.remove-order-row').addEventListener('click', () => {
+          if (modalOrdersContainer.children.length > 1) {
+            row.remove();
+            checkDeadlineValidation();
+          }
+        });
+        row.querySelector('.order-deadline-input').addEventListener('change', checkDeadlineValidation);
+
+        modalOrdersContainer.appendChild(row);
+      }
+
+      function openModal() {
+        document.getElementById('new-consignment-form').reset();
+        consignmentDeadlineInput.value = '2026-12-15';
+        modalOrdersContainer.innerHTML = '';
+        addOrderInputRow();
+        addOrderInputRow();
+        deadlineWarning.classList.add('hidden');
+        modalBackdrop.classList.remove('hidden');
+        modalBackdrop.classList.add('flex');
+        document.getElementById('input-customer-name').focus();
+      }
+
+      function closeModal() {
+        modalBackdrop.classList.add('hidden');
+        modalBackdrop.classList.remove('flex');
+      }
+
+      document.getElementById('btn-new-consignment').addEventListener('click', openModal);
+      document.getElementById('btn-new-consignment-mobile').addEventListener('click', openModal);
+      document.getElementById('modal-close').addEventListener('click', closeModal);
+      document.getElementById('modal-cancel').addEventListener('click', closeModal);
+      document.getElementById('btn-add-order-row').addEventListener('click', () => addOrderInputRow());
+      consignmentDeadlineInput.addEventListener('change', checkDeadlineValidation);
+
+      modalBackdrop.addEventListener('click', (e) => {
+        if (e.target === modalBackdrop) closeModal();
+      });
+
+      document.getElementById('new-consignment-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const customer = document.getElementById('input-customer-name').value.trim();
+        const deadline = consignmentDeadlineInput.value;
+        if (!customer || !deadline) return;
+
+        const orderRows = Array.from(modalOrdersContainer.children);
+        const orders = orderRows
+          .map((row) => {
+            const title = row.querySelector('.order-title-input').value.trim();
+            const note = row.querySelector('.order-note-input').value.trim();
+            const oDeadline = row.querySelector('.order-deadline-input').value || deadline;
+            if (!title) return null;
+            return {
+              id: `o-${nextOrderNum++}`,
+              title,
+              note,
+              status: 'YET_TO_START',
+              deadline: oDeadline,
+            };
+          })
+          .filter(Boolean);
+
+        if (orders.length === 0) return;
+
+        const newId = `AT-${nextConsignmentNum++}`;
+        state.consignments.unshift({
+          id: newId,
+          customer,
+          deadline,
+          archived: false,
+          orders,
+        });
+
+        state.filter = 'all';
+        closeModal();
+        render();
+        showToast(`Created consignment #${newId} for ${customer} (${orders.length} pieces).`, 'ivory');
+      });
+
+      // Initial render
+      render();
+    })();
+  </script>
+</body>
+</html>

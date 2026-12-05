@@ -1,0 +1,197 @@
+# Implementation Plan: Active Board (Slice 1)
+
+Source spec: `spec/SPEC-active-board.md` (V1, approved)
+
+## Overview
+
+Build the desktop active board for StitchTracker: restore the React+Vite+PocketBase scaffold, stand up PocketBase collections, port the reference HTML's design system into Tailwind, then deliver creation → board → drag-status → photo → drawer as vertical slices. The `frontend-design` skill gates every UI/UX decision; the reference HTML is the visual source of truth.
+
+## Architecture Decisions
+
+- **Restore scaffold from git `HEAD`** (`f6457f3`) rather than scaffolding fresh — history already has pocketbase client + app shell.
+- **Tailwind as PostCSS tool**, tokens ported verbatim from the HTML's `tailwind.config` (obsidian/charcoal/elevated/ivory/stone/slateMuted/terracotta/sage/crimson + editorial/sans/mono fonts). No CDN.
+- **Native HTML5 drag-and-drop** — matches the reference implementation; no DnD library.
+- **Business logic in `src/lib/`** (status, stats, sort, dates) as pure functions with unit tests; components only render.
+- **Optimistic status updates** — UI mutates first, PocketBase persists in background, reconcile on failure with toast.
+- **Photos as PocketBase file attachments on `orders`**; board thumbnails via PocketBase `_thumb` URLs; compression deferred per spec.
+- **No auth, no seed data** for V1.
+
+## Resolved Open Questions (from spec — corrections welcome)
+
+1. **Drawer photos:** enlarged inline preview in V1; lightbox deferred (spec Out of Scope).
+2. **Attach-order UX:** single modal with optional consignment picker (fewer clicks).
+3. **PocketBase:** included here — download binary + initial collections migration as Task 2.
+
+## Task List
+
+### Phase 1: Foundation
+
+- [ ] Task 1: Restore scaffold + toolchain
+  - Description: `git checkout HEAD -- .` for deleted scaffold files, add tailwindcss/postcss/autobse, vitest, @testing-library/react, eslint scripts; wire `npm run lint` / `npm test`.
+  - Acceptance:
+    - [ ] `npm run dev`, `npm run build`, `npm test`, `npm run lint` all run (tests may be trivial placeholder)
+    - [ ] `.env.example` honored; no secrets committed
+  - Verify: all four commands exit 0
+  - Dependencies: None
+  - Files: `package.json`, `vite.config.js`, `tailwind.config.js`, `postcss.config.js`, `src/index.css`, `src/main.jsx`
+  - Scope: M
+
+- [ ] Task 2: PocketBase standing + collections
+  - Description: Download PocketBase binary (gitignored, `./pocketbase serve`), create `consignments` (customer, deadline, archived bool) and `orders` (title, note, status, deadline, consignment relation, photos files) via migration/CLI; document startup in README.
+  - Acceptance:
+    - [ ] PocketBase serves locally; both collections exist with correct fields
+    - [ ] `pb_data/` and binary are gitignored
+    - [ ] SDK client (`src/pocketbase.js`) connects using `VITE_POCKETBASE_URL`
+  - Verify: manual — create a record via PB admin, read it from a node script
+  - Dependencies: Task 1
+  - Files: `pb_migrations/` (or setup script), `.gitignore`, `README.md`, `src/pocketbase.js`
+  - Scope: M
+
+- [ ] Task 3: Design system port
+  - Description: Port HTML tokens, fonts (Google Fonts link), ambient background, hairline/stitch utilities, custom scrollbars, motion curves into Tailwind + base CSS. Apply `frontend-design` skill while doing it.
+  - Acceptance:
+    - [ ] All HTML color/font tokens available as Tailwind utilities
+    - [ ] Base layer matches HTML: body bg/color, scrollbars, atelier ambient bg
+    - [ ] Side-by-side with HTML shows identical token rendering
+  - Verify: visual side-by-side; `npm run build` passes
+  - Dependencies: Task 1
+  - Files: `tailwind.config.js`, `src/index.css`, `index.html`
+  - Scope: S
+
+### Checkpoint: Foundation
+- [ ] All four commands pass; app shell renders with correct dark atelier styling against HTML
+
+### Phase 2: Board Core
+
+- [ ] Task 4: Domain libs + tests
+  - Description: `src/lib/status.js` (constants, transitions), `src/lib/dates.js` (countdown/overdue/due-soon, ported from HTML), `src/lib/stats.js` (per-consignment stats, ready detection), sort/filter logic. Unit tests first (TDD).
+  - Acceptance:
+    - [ ] Stats: ready = all FINISHED; overdue/due-soon match HTML rules
+    - [ ] Sort: overdue first, ready last (HTML parity)
+    - [ ] Filters: all/due_soon/overdue/ready behave per HTML
+    - [ ] Full unit coverage of these libs
+  - Verify: `npm test`
+  - Dependencies: Task 3
+  - Files: `src/lib/status.js`, `src/lib/dates.js`, `src/lib/stats.js`, `src/lib/*.test.js`
+  - Scope: M
+
+- [ ] Task 5: Board UI (fixture data)
+  - Description: `Board.jsx`, `ConsignmentRow.jsx`, `OrderCard.jsx`, `EmptyState.jsx`, stats header + filter pills + collapse — rendered from fixtures, full HTML parity, drag wiring stubbed.
+  - Acceptance:
+    - [ ] Rows/cards/lane counts/progress bars/countdown badges/ready glow+CTA match HTML side-by-side
+    - [ ] Filters and collapse work client-side
+    - [ ] Empty state shows workshop-voice copy with working create affordance
+  - Verify: visual side-by-side; component tests for filters/collapse/stats rendering
+  - Dependencies: Task 4
+  - Files: `src/components/Board.jsx`, `ConsignmentRow.jsx`, `OrderCard.jsx`, `EmptyState.jsx`, tests
+  - Scope: L (split if needed: 5a header/filters/row, 5b cards/empty)
+
+- [ ] Task 6: Live data + optimistic drag
+  - Description: `src/lib/api.js` list/create/update; board loads active consignments+order summaries from PocketBase; native DnD between lanes updates UI instantly, persists in background, recomputes stats, toast on ready; error reverts + toast.
+  - Acceptance:
+    - [ ] Board renders real PB data (active only)
+    - [ ] Drag status: zero perceived latency, persists across reload
+    - [ ] Ready transition fires toast; failure reverts optimistically-applied change
+  - Verify: manual drag + reload; component test for drop handler wiring
+  - Dependencies: Tasks 2, 5
+  - Files: `src/lib/api.js`, `src/components/ConsignmentRow.jsx`, `OrderCard.jsx`, `App.jsx`, `Toast.jsx`
+  - Scope: M
+
+### Checkpoint: Board Core
+- [ ] End-to-end: PB data → board → drag → persists → stats/toast update; tests + build pass; review with human
+
+### Phase 3: Creation
+
+- [ ] Task 7: Create Consignment modal
+  - Description: Port HTML modal (customer, deadline, dynamic order rows with title/notes/per-order deadline, deadline warning, validation); persists consignment + orders via api.js; board refreshes.
+  - Acceptance:
+    - [ ] Modal matches HTML behavior including deadline warning rule
+    - [ ] Valid submit creates consignment with N orders in PB; appears on board
+    - [ ] Validation prevents empty customer/deadline/orders
+  - Verify: manual create flow; component tests for validation/warning
+  - Dependencies: Task 6
+  - Files: `src/components/CreateModal.jsx`, `src/lib/api.js`, tests
+  - Scope: M
+
+- [ ] Task 8: Standalone order + attach modal
+  - Description: Minimal `AttachOrderModal` (designed under `frontend-design` skill): create order with optional consignment picker; unassigned orders reachable for attach from row; attach action moves order into consignment.
+  - Acceptance:
+    - [ ] Order can be created standalone and later attached to a consignment
+    - [ ] Attached order shows in that consignment's row with correct lane
+    - [ ] UI follows design tokens; no generic form look
+  - Verify: manual flow; test attach state transition
+  - Dependencies: Task 7
+  - Files: `src/components/AttachOrderModal.jsx`, `src/lib/api.js`, tests
+  - Scope: M
+
+- [ ] Task 9: Photo upload + thumbnails
+  - Description: `DropZone.jsx` (drag-drop + file picker fallback) in creation modal and drawer; upload to PB `orders.photos`; board card shows primary thumb via `_thumb` URL + photo count indicator; lazy thumb load.
+  - Acceptance:
+    - [ ] Drop photos on an order during creation and in drawer; they persist
+    - [ ] Board card shows small primary thumbnail + photo count (HTML parity)
+    - [ ] Multiple files accepted; failure surfaces toast
+  - Verify: manual upload/reload; test drop-zone file handling
+  - Dependencies: Tasks 7, 8
+  - Files: `src/components/DropZone.jsx`, `OrderCard.jsx`, `CreateModal.jsx`, `api.js`, tests
+  - Scope: M
+
+### Checkpoint: Creation
+- [ ] Full create path works with photos; tests + build pass; review with human
+
+### Phase 4: Drawer + Polish
+
+- [ ] Task 10: Detail drawer
+  - Description: `DetailDrawer.jsx` — click row opens right-side drawer; loads full detail lazily on open (orders, statuses, notes, photos); enlarged inline photo preview; close via button/Escape/backdrop.
+  - Acceptance:
+    - [ ] Drawer opens with full data only on open (single fetch on open, not board load)
+    - [ ] Shows all orders with title/status/notes/photos
+    - [ ] Photo click → enlarged preview; close paths all work
+  - Verify: manual; test lazy-load trigger and render from fixture
+  - Dependencies: Task 9
+  - Files: `src/components/DetailDrawer.jsx`, `api.js`, tests
+  - Scope: M
+
+- [ ] Task 11: Craft pass (frontend-design skill)
+  - Description: Invoke `frontend-design` skill; review focus rings, hover states, transitions (180ms curve), toasts, empty states, motion reduced-motion respect, keyboard paths; fix deviations.
+  - Acceptance:
+    - [ ] Skill self-critique performed and findings applied or explicitly deferred
+    - [ ] Keyboard: tab through board, Escape closes modal/drawer, focus visible on dark bg
+    - [ ] No layout shift on load; drags feel physical
+  - Verify: manual keyboard walk; side-by-side HTML review
+  - Dependencies: Task 10
+  - Files: components + `src/index.css` as needed
+  - Scope: S
+
+- [ ] Task 12: Final verification
+  - Description: Run full success-criteria checklist from spec; all tests, lint, build green; document PB startup in README.
+  - Acceptance:
+    - [ ] All 10 spec success criteria checked off
+    - [ ] `npm test`, `npm run lint`, `npm run build` pass
+    - [ ] Human review completed
+  - Verify: checklist walkthrough with human
+  - Dependencies: Task 11
+  - Files: `README.md`, fixes as needed
+  - Scope: S
+
+### Checkpoint: Complete
+- [ ] Spec success criteria met; ready for slice 2 planning
+
+## Risks and Mitigations
+
+| Risk | Impact | Mitigation |
+|------|--------|------------|
+| PocketBase file upload/thumb URL details differ from assumptions | Med | Verify thumb URL shape in Task 2/9 with a real upload early |
+| HTML parity drift (spacing/motion hard to match exactly) | Med | Side-by-side check every UI task; tokens only, no ad-hoc values |
+| Restore-from-git conflicts with current working tree (AGENTS.md, spec untracked) | Low | Checkout only deleted tracked paths; never touch untracked files |
+| DnD + React re-render loses drag state | Med | Keep dragged ref outside React state; mirror HTML's DOM approach if needed |
+| Standalone-order UX has no design reference | Low | Keep minimal; apply frontend-design skill; one modal with picker |
+
+## Parallelization Opportunities
+
+- Tasks 4 (libs/tests) ∥ Task 5 scaffold components with fixtures — after Task 3
+- Task 8 can proceed once Task 7's api.js create path exists
+- Task 11 polish can absorb findings from any earlier phase
+
+## Open Questions
+
+- None blocking. Spec open questions resolved above with guesses — flag any disagreement before Phase 3.

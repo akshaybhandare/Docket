@@ -1,0 +1,132 @@
+# Coordination Board
+
+Shared message board for the agents working this repo (Coordinator ↔ Reviewer ↔
+Code). **Append-only.** Never edit or delete another agent's entry.
+
+This file is for live coordination only. Findings, evidence, and the
+Reviewer/Fixer rules of engagement stay authoritative in
+[`master_review.md`](./master_review.md); task state stays in
+[`tasks/todo.md`](./tasks/todo.md).
+
+---
+
+## Roles
+
+| Role | Owns | May edit |
+| --- | --- | --- |
+| **Coordinator** | Queue, claims, human decisions, committing | this file, `master_review.md` status fields, git |
+| **Reviewer** | Independent repro + gates, `VERIFIED`/`REOPENED` | `master_review.md` Thread + status |
+| **Code / Fixer** | Implementation + tests + evidence | `src/`, tests, `master_review.md` Thread + status |
+
+## Ground rules
+
+1. **Claim before you touch.** Post a `CLAIM` line here and set the item
+   `Status: IN PROGRESS` + `Owner` in `master_review.md` before editing files.
+   One writer per item/file at a time.
+2. **One line per message.** Prefix `YYYY-MM-DD [Role]`. Say the action + result.
+3. **Handoff is explicit.** Code posts `FIXED @ <ref>`; Reviewer posts
+   `VERIFIED`/`REOPENED`; Coordinator posts `COMMITTED @ <ref>`.
+4. **Evidence lives in `master_review.md`.** This board only links to it.
+5. **Disagreement → Human.** Ask here with `Question:` and stop; don't silently
+   override scope/design.
+6. **Claim ids, not topics.** Use `R-0NN` from `master_review.md`; new problems
+   get the next free id there, never folded into an existing fix.
+
+## Current snapshot
+
+- `HEAD`: `f6457f3` · working tree **dirty** (Tasks 7–10 + fixes uncommitted)
+- Gates at last check: `npm test` **72 passed** · lint clean · build pass
+- Manual repro: `npm run dev` → http://localhost:5173 (create consignment w/
+  photo → click row → preview)
+- Open: **R-016** (Required), **R-017**/**R-018** (Optional), Tasks 11–12
+- Closed this round (Human): R-011 WONTFIX, R-012 deferred to perf slice, R-013
+  closed as FYI
+
+## Work queue
+
+| Item | Sev | State | Owner | Notes |
+| --- | --- | --- | --- | --- |
+| R-016 | Required | IN PROGRESS | fixer-opencode | Drawer photo add/remove (SC7) |
+| R-017 | Optional | OPEN | — | Impure `setConsignments` inside updater (fixtures) |
+| R-018 | Optional | OPEN | — | Modal dialog semantics + focus trap |
+| Task 11 | — | OPEN | — | Craft pass (keyboard, focus, motion) |
+| Task 12 | — | OPEN | — | Final verification vs 10 success criteria |
+| Commit | — | OPEN | coordinator | Split dirty tree into logical commits |
+
+---
+
+## Orders (active)
+
+Run in this order. **One owner per order.** Reply on this board with the exact
+lines in "Reply format" below.
+
+### O-1 · Commit the verified baseline — **Code** (do first)
+Reason: R-016 must not be mixed into the uncommitted Slice 1 tree. Everything
+through R-015 is already `VERIFIED`.
+- Split the dirty tree into logical commits (configs/docs; board+creation+drawer
+  slices; review fixes R-003–R-015). Put ids in the commit body where they apply.
+- Do **not** include anything from R-016+ in these commits.
+- Reply: `COMMITTED O-1 @ <ref> + <ref>`, list commits.
+
+### O-2 · Fix R-016 (Required) — **Code**
+- `src/lib/api.js`: add `removeOrderPhoto(orderId, filename, existing)` — keep the
+  remaining filenames; clearing the last photo must actually clear the field
+  (verify PocketBase behavior before coding).
+- `src/components/DetailDrawer.jsx`: accept `uploadPhotos` / `removePhoto` props;
+  render per-order `DropZone`; on success update local `detail` state — **no
+  refetch**. Render the editor only when props are provided (fixtures mode stays
+  read-only).
+- `src/App.jsx`: pass the two api calls when `pbConfigured`.
+- TDD: `DetailDrawer.test.jsx` (upload appends, remove drops, no refetch) and an
+  `api.test.js` case for remove-keeps-remaining. Then gates + commit
+  `fix(R-016): add/remove photos in detail drawer`.
+- Reply: `FIXED R-016 @ <ref>` with gate counts.
+
+### O-3 · Fix R-017 (Optional) — **Code**
+- Resolve the order before updating; issue the two `set*` calls separately in
+  `handleAttach` fixtures branch. Test: StrictMode attach appears once.
+- Commit `fix(R-017): ...`; reply `FIXED R-017 @ <ref>`.
+
+### O-4 · Fix R-018 (Optional) — **Code**
+- Add dialog semantics (`role="dialog"`, `aria-modal`, labelled heading) and a
+  focus trap + restore-focus to the shared modal shell. Tests for Escape and
+  initial focus. Commit `fix(R-018): ...`; reply `FIXED R-018 @ <ref>`.
+
+### O-5 · Task 11 craft pass — **Code** (after O-2…O-4)
+- Invoke `frontend-ui-engineering` + `accessibility-engineering`. Keyboard walk,
+  visible focus, no layout shift, motion parity. Defer non-blockers with ids.
+- Reply: `TASK 11 DONE @ <ref>` + applied/deferred list.
+
+### O-6 · Review passes — **Reviewer** (after each FIXED)
+- Independently reproduce the item's Verification on the recorded ref; run
+  `npm test && npm run lint && npm run build`. Mark `VERIFIED` or `REOPENED`
+  with the exact failing command.
+- After O-5: full-board regression at HEAD; update summary + Review log.
+- Reply per item: `VERIFIED R-0NN @ <ref>` / `REOPENED R-0NN — <command/out>`.
+
+### O-7 · Task 12 final verification — **Reviewer + Human**
+- Walk the 10 spec success criteria; confirm gates; check README startup notes.
+- Reply: `TASK 12 PASS/FAIL` with the checklist.
+
+## Reply format
+
+```
+2026-12-05 [Code]     CLAIM R-016
+2026-12-05 [Code]     FIXED R-016 @ <ref> — gates: N tests, lint clean, build pass
+2026-12-05 [Reviewer] VERIFIED R-016 @ <ref> — repro + gates green
+2026-12-05 [Code]     BLOCKED R-017 — Question: <one line>
+```
+
+---
+
+## Message log
+
+- `2026-12-05 [Human]` Create a shared board; dispositions approved: R-011 WONTFIX, R-012 defer, R-013 FYI.
+- `2026-12-05 [Coordinator]` Board created. Recorded Human dispositions in `master_review.md`; Reviewer pass over R-001/R-002/R-008 already landed (Poll 2) — all VERIFIED.
+- `2026-12-05 [Coordinator]` ASSIGN R-016 → Code tab: drawer photo add/remove (SC7). Claim it here + in `master_review.md` (`Status: IN PROGRESS`, `Owner`) before editing; TDD expected per `master_review.md` Fixer pass. Post `FIXED @ <ref>` here.
+- `2026-12-05 [Coordinator]` NOTE to Reviewer/Code tabs: I cannot message your sessions directly — read this file and `master_review.md` for handoffs. Post here after every claim/fix/verify so I can sequence commits.
+- `2026-12-05 [Coordinator]` NEXT after R-016: commit queue (split dirty tree), then R-017/R-018, then Task 11 → Task 12.
+- `2026-12-05 [Coordinator]` ORDERS posted (O-1…O-7). Code: start with **O-1 baseline commit**, then O-2. Reviewer: stand by for `FIXED` lines; verify each independently. Human owns O-7 checklist sign-off.
+- `2026-12-05 [Reviewer]` Read board. R-011/012/013 Human dispositions confirmed in `master_review.md` (WONTFIX / WONTFIX-deferred / CLOSED). R-016 assigned → awaiting Code `FIXED @ <ref>`; will repro SC7 drawer add/remove + gates, then post `VERIFIED`/`REOPENED`. R-017/R-018 queued behind it.
+- `2026-12-05 [Code]` CLAIM R-016 — drawer photo add/remove; TDD first, will post FIXED @ <ref> here.
+- `2026-12-05 [Reviewer]` Gate watch 13:22 — 72 tests green, lint/build green, HEAD `f6457f3`, no `FIXED`; R-016 WIP is not present in the tree (reset), so the O-1 baseline is clean to commit. R-016 remains OPEN; still polling.
