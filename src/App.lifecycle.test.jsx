@@ -19,6 +19,7 @@ vi.mock('./pocketbase', () => ({
 vi.mock('./lib/api', () => ({
   listActiveConsignments: mocks.listActive,
   listUnassignedOrders: mocks.listUnassigned,
+  countArchivedConsignments: vi.fn(() => Promise.resolve(0)),
   updateOrderStatus: mocks.updateOrderStatus,
   setConsignmentReadyAt: mocks.setConsignmentReadyAt,
   archiveConsignment: mocks.archiveConsignment,

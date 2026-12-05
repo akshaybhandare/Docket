@@ -260,3 +260,39 @@ describe('DetailDrawer customer profile + consignment sections (C5)', () => {
     ).not.toBeInTheDocument()
   })
 })
+
+describe('DetailDrawer archive action (L7)', () => {
+  const readyDetail = detail({
+    orders: [
+      { id: 'o1', title: 'Blouse', note: '', status: 'FINISHED', deadline: null, photos: [] },
+    ],
+  })
+
+  it('shows Archive for a ready consignment and calls onArchive', async () => {
+    const onArchive = vi.fn()
+    render(
+      <DetailDrawer
+        consignmentId="c1"
+        onClose={() => {}}
+        fetchDetail={() => Promise.resolve(readyDetail)}
+        onArchive={onArchive}
+      />
+    )
+    await screen.findByText('Blouse')
+    fireEvent.click(screen.getByRole('button', { name: 'Archive' }))
+    expect(onArchive).toHaveBeenCalledWith('c1')
+  })
+
+  it('does not show Archive for a non-ready consignment', async () => {
+    render(
+      <DetailDrawer
+        consignmentId="c1"
+        onClose={() => {}}
+        fetchDetail={() => Promise.resolve(detail())}
+        onArchive={vi.fn()}
+      />
+    )
+    await screen.findByText('Blouse')
+    expect(screen.queryByRole('button', { name: 'Archive' })).not.toBeInTheDocument()
+  })
+})

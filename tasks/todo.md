@@ -183,12 +183,12 @@ Source spec: `spec/SPEC-lifecycle.md` · Plan: `tasks/plan.md` § Slice 2 — R1
 ### Checkpoint: Board archive works
 - [x] Archive + Undo round-trip; active board excludes archived; gates green
 
-- [ ] Task L6: Archive screen + header link
+- [x] Task L6: Archive screen + header link
   - Acceptance: lazy list, text/date/customer filters, Open + Restore; archived excluded from active; keyboard + axe
   - Verify: component tests + manual; axe both themes
   - Dependencies: L3, L5 · Files: `ArchiveScreen.jsx`, `App.jsx`, tests
 
-- [ ] Task L7: Drawer Archive action
+- [x] Task L7: Drawer Archive action
   - Acceptance: only for active ready rows; accessible
   - Verify: component test
   - Dependencies: L5 · Files: `DetailDrawer.jsx`, tests

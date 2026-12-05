@@ -74,6 +74,15 @@ export async function listArchivedConsignments() {
   return consignments.map((c) => mapConsignment(c, orders))
 }
 
+export async function countArchivedConsignments() {
+  if (!canUsePocketBase()) return 0
+  const page = await pb.collection('consignments').getList(1, 1, {
+    filter: 'archived = true',
+    fields: 'id',
+  })
+  return page.totalItems ?? 0
+}
+
 export async function setConsignmentReadyAt(id, isoOrNull) {
   if (!canUsePocketBase()) return null
   const updated = await pb.collection('consignments').update(id, { ready_at: isoOrNull ?? null })

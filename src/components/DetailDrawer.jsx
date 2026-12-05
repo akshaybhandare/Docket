@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { formatShortDate, getCountdownMeta } from '../lib/dates'
+import { canArchive } from '../lib/lifecycle'
+import { getConsignmentStats } from '../lib/stats'
 import { photoUrl } from '../lib/api'
 import { StatusPill } from './StatusPill'
 import { DropZone } from './DropZone'
@@ -35,6 +37,7 @@ export function DetailDrawer({
   removePhoto,
   saveCustomerProfile,
   applyProfile,
+  onArchive,
 }) {
   const [detail, setDetail] = useState(null)
   const [error, setError] = useState('')
@@ -47,6 +50,10 @@ export function DetailDrawer({
   const fetchRef = useRef(fetchDetail)
   const canManage = Boolean(uploadPhotos && removePhoto)
   const customerRecord = detail?.customerRecord
+  const detailStats = detail ? getConsignmentStats(detail) : null
+  const archivable = Boolean(
+    detail && detailStats && onArchive && canArchive({ isReady: detailStats.isReady, archived: detail.archived })
+  )
   const canEditProfile = Boolean(saveCustomerProfile && customerRecord)
   const canApplyProfile = Boolean(applyProfile && customerRecord)
   const profileEditable = Boolean(editingProfile && canEditProfile)
@@ -199,14 +206,25 @@ export function DetailDrawer({
               <h2 className="font-editorial text-[26px] text-bandText font-medium m-0">Loading…</h2>
             )}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close drawer"
-            className="p-2 rounded-lg text-bandMuted hover:text-bandText hover:bg-white/5 transition-colors border-0 bg-transparent shrink-0"
-          >
-            <X size={18} />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {archivable && (
+              <button
+                type="button"
+                onClick={() => onArchive(detail.id)}
+                className="rounded-none border border-bandText bg-bandText px-3 py-1.5 text-[10px] font-mono uppercase tracking-[0.1em] text-carbon hover:bg-transparent hover:text-bandText transition-colors"
+              >
+                Archive
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close drawer"
+              className="p-2 rounded-lg text-bandMuted hover:text-bandText hover:bg-white/5 transition-colors border-0 bg-transparent shrink-0"
+            >
+              <X size={18} />
+            </button>
+          </div>
         </div>
 
         <div className="px-6 py-5 space-y-4">

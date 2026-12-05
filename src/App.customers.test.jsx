@@ -16,6 +16,7 @@ vi.mock('./pocketbase', () => ({
 vi.mock('./lib/api', () => ({
   listActiveConsignments: vi.fn(async () => []),
   listUnassignedOrders: vi.fn(async () => []),
+  countArchivedConsignments: vi.fn(async () => 0),
   findCustomer: state.findCustomer,
   createCustomer: state.createCustomer,
   updateCustomerProfile: state.updateCustomerProfile,

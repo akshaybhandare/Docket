@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ArchiveScreen } from './components/ArchiveScreen'
 import { Brand } from './components/Brand'
 import { Board } from './components/Board'
 import { CreateModal } from './components/CreateModal'
@@ -45,6 +46,8 @@ export default function App() {
   const [consignments, setConsignments] = useState(() => (useFixtures ? getFixtures() : []))
   const [unassigned, setUnassigned] = useState([])
   const [loaded, setLoaded] = useState(!pbConfigured)
+  const [view, setView] = useState('board')
+  const [archivedCount, setArchivedCount] = useState(null)
   const [filter, setFilter] = useState('all')
   const [collapsedIds, setCollapsedIds] = useState(() => new Set())
   const [drag, setDrag] = useState(null)
@@ -57,6 +60,7 @@ export default function App() {
   const [submitting, setSubmitting] = useState(false)
   const dragRef = useRef(null)
   const localCustomers = useRef([])
+  const archiveCache = useRef([])
   const toastId = useRef(0)
   const toastTimers = useRef(new Map())
 
@@ -70,10 +74,16 @@ export default function App() {
 
   const refresh = useCallback(() => {
     if (!pbConfigured) return Promise.resolve()
-    const load = () => Promise.all([api.listActiveConsignments(), api.listUnassignedOrders()])
-    const apply = ([list, un]) => {
+    const loadCount = () =>
+      typeof api.countArchivedConsignments === 'function'
+        ? api.countArchivedConsignments().catch(() => null)
+        : Promise.resolve(null)
+    const load = () =>
+      Promise.all([api.listActiveConsignments(), api.listUnassignedOrders(), loadCount()])
+    const apply = ([list, un, count]) => {
       if (list) setConsignments(list)
       setUnassigned(un ?? [])
+      if (typeof count === 'number') setArchivedCount(count)
       setLoaded(true)
     }
     // StrictMode/HMR can abort the first in-flight pair; retry once before
@@ -126,6 +136,9 @@ export default function App() {
 
   const visible = useMemo(() => filterAndSort(consignments, filter), [consignments, filter])
   const summary = useMemo(() => getKpiSummary(consignments), [consignments])
+  const archivedTotal = pbConfigured
+    ? archivedCount
+    : consignments.filter((c) => c.archived).length
   const hasAny = consignments.some((c) => !c.archived)
 
   function applyStatus(list, consignmentId, orderId, status) {
@@ -197,14 +210,21 @@ export default function App() {
     }
 
     const archivedAt = new Date().toISOString()
-    const archiveLocal = (archived) =>
+    const archiveLocal = (archived) => {
       setConsignments((prev) =>
         prev.map((c) =>
           c.id === id ? { ...c, archived, archivedAt: archived ? archivedAt : null } : c
         )
       )
+      if (pbConfigured) {
+        setArchivedCount((n) =>
+          typeof n === 'number' ? Math.max(0, n + (archived ? 1 : -1)) : n
+        )
+      }
+    }
 
     archiveLocal(true)
+    if (drawerId === id) setDrawerId(null)
 
     const undo = () => {
       archiveLocal(false)
@@ -232,6 +252,73 @@ export default function App() {
     } else {
       announce()
     }
+  }
+
+  const loadArchived = useCallback(() => {
+    if (!pbConfigured) {
+      const list = consignments.filter((c) => c.archived)
+      archiveCache.current = list
+      return Promise.resolve(list)
+    }
+    const pending =
+      typeof api.listArchivedConsignments === 'function'
+        ? api.listArchivedConsignments()
+        : Promise.resolve([])
+    return Promise.resolve(pending).then((list) => {
+      const data = list ?? []
+      archiveCache.current = data
+      return data
+    })
+  }, [consignments])
+
+  const handleArchiveLoaded = useCallback((count) => {
+    if (pbConfigured && typeof count === 'number') setArchivedCount(count)
+  }, [])
+
+  async function handleRestore(id) {
+    const cached = archiveCache.current.find((c) => c.id === id)
+    const current = consignments.find((c) => c.id === id)
+    const item = cached ?? current
+    if (!item) return false
+
+    const snapshot = current ?? null
+    const applyRestore = () => {
+      setConsignments((prev) => {
+        if (prev.some((c) => c.id === id)) {
+          return prev.map((c) => (c.id === id ? { ...c, archived: false, archivedAt: null } : c))
+        }
+        return [{ ...item, archived: false, archivedAt: null }, ...prev]
+      })
+      if (pbConfigured) {
+        setArchivedCount((n) => (typeof n === 'number' ? Math.max(0, n - 1) : n))
+      }
+    }
+    const rollback = () => {
+      setConsignments((prev) =>
+        snapshot
+          ? prev.map((c) => (c.id === id ? snapshot : c))
+          : prev.filter((c) => c.id !== id)
+      )
+      if (pbConfigured) {
+        setArchivedCount((n) => (typeof n === 'number' ? n + 1 : n))
+      }
+    }
+
+    applyRestore()
+
+    if (pbConfigured) {
+      try {
+        await api.restoreConsignment?.(id)
+      } catch {
+        rollback()
+        pushToast(`Could not restore ${item.customer}.`, 'error')
+        return false
+      }
+    }
+
+    archiveCache.current = archiveCache.current.filter((c) => c.id !== id)
+    pushToast(`Restored ${item.customer}.`, 'ivory')
+    return true
   }
 
   function toggleCollapse(id) {
@@ -514,77 +601,131 @@ export default function App() {
                 Bespoke Stitching Tracker
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setCreateOpen(true)}
-              className="btn-primary lg:hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-ivory text-obsidian text-xs font-semibold hover:bg-ivory/90 transition-colors shadow-lg shadow-black/30 border-0"
-            >
-              + New
-            </button>
-          </div>
-
-          <div className="mt-4">
-            <KpiStrip summary={summary} />
-          </div>
-
-          <div className="mt-6 flex flex-col md:flex-row md:items-center justify-between gap-3.5">
-            <div className="filter-tabs flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter consignments">
-              {FILTERS.map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => setFilter(f.id)}
-                  aria-pressed={filter === f.id}
-                  className={`${pillBase} ${filter === f.id ? pillActive : pillIdle}`}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => setOrderOpen(true)}
-                className="btn-secondary hidden lg:inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-elevated border hairline text-xs font-medium text-ivory hover:border-ivory/25 transition-colors"
-              >
-                + New Order
-              </button>
+            {view === 'board' && (
               <button
                 type="button"
                 onClick={() => setCreateOpen(true)}
-                className="btn-primary hidden lg:inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-ivory text-obsidian text-xs font-semibold tracking-wide hover:bg-ivory/90 active:scale-[0.98] transition-all shadow-lg shadow-black/40 border-0"
+                className="btn-primary lg:hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-ivory text-obsidian text-xs font-semibold hover:bg-ivory/90 transition-colors shadow-lg shadow-black/30 border-0"
               >
-                + New Consignment
+                + New
               </button>
+            )}
+          </div>
+
+          {view === 'board' && (
+            <div className="mt-4">
+              <KpiStrip summary={summary} />
             </div>
+          )}
+
+          <div className="mt-6 flex flex-col md:flex-row md:items-center justify-between gap-3.5">
+            <div className="flex flex-wrap items-center gap-3">
+              <div
+                className="filter-tabs flex flex-wrap items-center gap-1.5"
+                role="group"
+                aria-label="Views"
+                data-testid="view-switch"
+              >
+                <button
+                  type="button"
+                  onClick={() => setView('board')}
+                  aria-pressed={view === 'board'}
+                  className={`${pillBase} ${view === 'board' ? pillActive : pillIdle}`}
+                >
+                  Board
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setView('archive')}
+                  aria-pressed={view === 'archive'}
+                  className={`${pillBase} ${view === 'archive' ? pillActive : pillIdle}`}
+                >
+                  Archive
+                  {archivedTotal != null && (
+                    <span className="ml-1.5 text-[10px] opacity-80 tabular-nums">
+                      {archivedTotal}
+                    </span>
+                  )}
+                </button>
+              </div>
+
+              {view === 'board' && (
+                <div
+                  className="filter-tabs flex flex-wrap items-center gap-1.5"
+                  role="group"
+                  aria-label="Filter consignments"
+                >
+                  {FILTERS.map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setFilter(f.id)}
+                      aria-pressed={filter === f.id}
+                      className={`${pillBase} ${filter === f.id ? pillActive : pillIdle}`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {view === 'board' && (
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setOrderOpen(true)}
+                  className="btn-secondary hidden lg:inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-elevated border hairline text-xs font-medium text-ivory hover:border-ivory/25 transition-colors"
+                >
+                  + New Order
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCreateOpen(true)}
+                  className="btn-primary hidden lg:inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-ivory text-obsidian text-xs font-semibold tracking-wide hover:bg-ivory/90 active:scale-[0.98] transition-all shadow-lg shadow-black/40 border-0"
+                >
+                  + New Consignment
+                </button>
+              </div>
+            )}
           </div>
         </header>
 
         <main className="mt-6">
-          <UnassignedStrip orders={unassigned} onAttach={(o) => setAttachTarget(o)} />
-          {!loaded ? null : showEmpty ? (
-            <EmptyState
-              mode={hasAny ? 'filtered' : 'no-data'}
-              onCreate={() => setCreateOpen(true)}
-              onResetFilter={() => setFilter('all')}
+          {view === 'archive' ? (
+            <ArchiveScreen
+              loadArchived={loadArchived}
+              onOpen={setDrawerId}
+              onRestore={handleRestore}
+              onLoaded={handleArchiveLoaded}
             />
           ) : (
-            <Board
-              consignments={visible}
-              collapsedIds={collapsedIds}
-              onToggleCollapse={toggleCollapse}
-              onStep={stepOrder}
-              onOpenDrawer={setDrawerId}
-              onArchive={handleArchive}
-              drag={drag}
-              onCardDragStart={cardDragStart}
-              onCardDragEnd={clearDrag}
-              onZoneDragOver={zoneDragOver}
-              onZoneDragLeave={zoneDragLeave}
-              onZoneDrop={zoneDrop}
-              overZone={overZone}
-            />
+            <>
+              <UnassignedStrip orders={unassigned} onAttach={(o) => setAttachTarget(o)} />
+              {!loaded ? null : showEmpty ? (
+                <EmptyState
+                  mode={hasAny ? 'filtered' : 'no-data'}
+                  onCreate={() => setCreateOpen(true)}
+                  onResetFilter={() => setFilter('all')}
+                />
+              ) : (
+                <Board
+                  consignments={visible}
+                  collapsedIds={collapsedIds}
+                  onToggleCollapse={toggleCollapse}
+                  onStep={stepOrder}
+                  onOpenDrawer={setDrawerId}
+                  onArchive={handleArchive}
+                  drag={drag}
+                  onCardDragStart={cardDragStart}
+                  onCardDragEnd={clearDrag}
+                  onZoneDragOver={zoneDragOver}
+                  onZoneDragLeave={zoneDragLeave}
+                  onZoneDrop={zoneDrop}
+                  overZone={overZone}
+                />
+              )}
+            </>
           )}
         </main>
       </div>
@@ -626,6 +767,7 @@ export default function App() {
           removePhoto={drawerRemovePhoto}
           saveCustomerProfile={saveCustomerProfile}
           applyProfile={applyCustomerProfile}
+          onArchive={handleArchive}
         />
       )}
       <ToastStack toasts={toasts} onDismiss={dismissToast} />

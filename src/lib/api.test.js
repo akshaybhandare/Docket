@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   applyProfileToConsignment,
   archiveConsignment,
+  countArchivedConsignments,
   createConsignment,
   createCustomer,
   findCustomer,
@@ -18,6 +19,7 @@ import {
 const state = vi.hoisted(() => ({
   enabled: true,
   consignmentsQuery: vi.fn(),
+  consignmentsGetList: vi.fn(),
   consignmentsCreate: vi.fn(),
   consignmentsUpdate: vi.fn(),
   customersQuery: vi.fn(),
@@ -31,6 +33,7 @@ const state = vi.hoisted(() => ({
 
 const {
   consignmentsQuery,
+  consignmentsGetList,
   consignmentsCreate,
   consignmentsUpdate,
   customersQuery,
@@ -49,6 +52,7 @@ vi.mock('../pocketbase', () => ({
       if (name === 'consignments') {
         return {
           getFullList: consignmentsQuery,
+          getList: consignmentsGetList,
           create: consignmentsCreate,
           update: consignmentsUpdate,
         }
@@ -583,5 +587,24 @@ describe('listArchivedConsignments (L3)', () => {
     expect(await listArchivedConsignments()).toBeNull()
     expect(consignmentsQuery).not.toHaveBeenCalled()
     expect(ordersQuery).not.toHaveBeenCalled()
+  })
+})
+
+describe('countArchivedConsignments (L6)', () => {
+  it('asks only for the archived total via a 1-item page', async () => {
+    consignmentsGetList.mockResolvedValue({ totalItems: 3, items: [{ id: 'x' }] })
+
+    expect(await countArchivedConsignments()).toBe(3)
+    expect(consignmentsGetList).toHaveBeenCalledWith(1, 1, {
+      filter: 'archived = true',
+      fields: 'id',
+    })
+    expect(consignmentsQuery).not.toHaveBeenCalled()
+  })
+
+  it('returns 0 without touching PocketBase in fixtures/dev mode', async () => {
+    state.enabled = false
+    expect(await countArchivedConsignments()).toBe(0)
+    expect(consignmentsGetList).not.toHaveBeenCalled()
   })
 })

@@ -17,6 +17,7 @@ vi.mock('./lib/api', () => ({
   listActiveConsignments: listMock,
   updateOrderStatus: updateMock,
   listUnassignedOrders: vi.fn(() => Promise.resolve([])),
+  countArchivedConsignments: vi.fn(() => Promise.resolve(0)),
   createCustomer: createCustomerMock,
   createConsignment: createConsignmentMock,
   updateCustomerProfile: vi.fn(() => Promise.resolve({})),
