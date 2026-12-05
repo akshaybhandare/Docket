@@ -1383,8 +1383,8 @@ script. No action in this slice.
 
 ### O-13A — R1 Media data foundation (P1 migration + P2 helpers + P3 metadata API) `Required`
 
-**Status:** FIXED @ `3c5f98c` (P1 `a85307a`, P2 `434f4b6`, P3 `3c5f98c`)
-**Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-05
+**Status:** VERIFIED @ `3c5f98c` (P1 `a85307a`, P2 `434f4b6`, P3 `3c5f98c`)
+**Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-05 · **Verified:** 2026-12-05
 
 **Verification**
 - `node scripts/verify-orderphotos-migration.mjs` exits 0 on a throwaway
@@ -1399,6 +1399,7 @@ script. No action in this slice.
 **Thread**
 - `2026-12-05 [Code]` CLAIM O-13A — TDD for P2/P3, temp-dir migration verify for P1; no UI work.
 - `2026-12-05 [Code]` FIXED O-13A @ `3c5f98c` (P1 `a85307a`, P2 `434f4b6`, P3 `3c5f98c`) — gates: **322 tests** (31 files), lint clean, build pass.
+- `2026-12-05 [Reviewer]` VERIFIED O-13A @ `3c5f98c` — independent repro: `node scripts/verify-orderphotos-migration.mjs` **exit 0** (up→down→up on throwaway `mkdtemp --dir`; `VERIFY_UP_OK`/`VERIFY_DOWN_OK`/`VERIFY_ORDERPHOTOS_OK`; 4 orders/5 filenames→5 rows sort=index captions empty, down removes only `order_photos` + files/orders/consignments preserved, re-up recreates 5 rows without duplicates). Repo `pb_data/data.db` sha1 **unchanged** `099c1df9cc2ccfd933483ae7274822fad1ff751e` before/after; live `_migrations` still ends at `1765000005000_editing.js` (no `orderphotos`). P1 `hasField`/guarded backfill + safe down; P2 17 TDD tests covering 1.5 MB boundary, 1600 px aspect, q0.85, original-fallback on decode/context failure; P3 list/upsert(create+orphan cleanup)/delete(file→row)/upload(max+1) + detail `photoMeta` map with `photos` still filename strings, fixtures-safe, unique requestKeys; existing `removeOrderPhoto` callers unchanged. Commits touch only P1/P2/P3 files + `tasks/todo.md` — no `src/components/*` or `App.jsx`. Gates **322 tests** (31 files, exit 0), `npm run lint` exit 0, `npm run build` exit 0. Note: live PB `:8090` will need `migrate up` before the new `order_photos` query in `getConsignmentDetail` works (deployment step, not a code defect). Minor evidence wording: the `("order", sort)` index is non-unique (only `("order", filename)` is unique) — matches spec, no action needed.
 
 **Evidence**
 - P1 `a85307a`: `pb_migrations/1765000006000_orderphotos.js` adds `order_photos`
@@ -1432,6 +1433,61 @@ script. No action in this slice.
   `mockResolvedValueOnce` queues made the existing `updateOrder` position test
   fail; once P3 landed and every queued mock was consumed, it passed unchanged
   (no `updateOrder` behavior change).
+
+---
+
+### O-13B — R1 Media UI slice (P4 DropZone sources + compression, P5 captions + lightbox) `Required`
+
+**Status:** FIXED @ `df772cf` (P4 `0470e6b`, P5 `df772cf`)
+**Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-05
+
+**Verification**
+- P4: DropZone renders a second `input[capture="environment"]` with a visible
+  Camera affordance; a `paste` handler maps `image/*` clipboard items into the
+  same `onFiles` pipeline and ignores non-image items; uploads pass through
+  `shouldCompress` → `compressImage` before `api.uploadOrderPhotos` in both the
+  create-modal and drawer paths (failure keeps the original via the helper).
+- P5: drawer enlarged preview shows a caption line (filename fallback) with
+  Edit → textarea → Save/Cancel; Save calls `upsertOrderPhotoMeta` optimistically
+  with rollback + error toast on failure; clicking the enlarged preview opens
+  `PhotoLightbox` (role=dialog, aria-modal, labelled, caption, prev/next within
+  the order, Escape + backdrop + close button, focus trapped and restored).
+- `npm test && npm run lint && npm run build` green; `tasks/todo.md` P4/P5 ticked.
+
+**Thread**
+- `2026-12-05 [Code]` CLAIM O-13B — P4 camera/clipboard + compression pipeline, P5 captions + lightbox; TDD; will post FIXED @ <sha>.
+- `2026-12-05 [Code]` FIXED O-13B @ `df772cf` (P4 `0470e6b`, P5 `df772cf`) — gates: **345 tests** (34 files), lint clean, build pass. P4 already committed; P5 adds captions + lightbox.
+
+**Evidence**
+- P4 `0470e6b`: `src/components/DropZone.jsx` adds a Camera button + hidden
+  `input[capture="environment"][multiple][accept="image/*"]`, a root `paste`
+  handler that maps `image/*` clipboard items into `onFiles` (non-image items
+  ignored), and keeps drag/browse/keyboard unchanged. `src/lib/photos.js`
+  adds `prepareFilesForUpload` (maps each file through best-effort
+  `compressImage`, which itself gates on `shouldCompress`), and
+  `src/lib/api.js` `uploadOrderPhotos` runs it before the PocketBase update —
+  the shared path behind the create modal (`createConsignment`), drawer, and
+  order modal. Tests: 4 DropZone source tests + 3 upload-pipeline tests
+  (prepare-before-update order, existing filenames preserved, empty upload
+  skipped).
+- P5 `df772cf`: `src/components/PhotoLightbox.jsx` — order-scoped full-screen
+  dialog (`role=dialog`, `aria-modal`, labelled), image + caption with filename
+  fallback, prev/next buttons + Left/Right arrows with wraparound, Escape,
+  backdrop/visible close button, shared `useFocusTrap` + focus restore to the
+  trigger, band tokens so it stays AA on the dark overlay in both themes.
+  `src/components/DetailDrawer.jsx` — enlarged preview with caption line
+  (`photoMeta` keyed by filename, `photos` stays filenames), Edit → inline
+  textarea (≤500) → Save/Cancel, optimistic caption close + rollback + inline
+  error, selectable thumbnails, lightbox launch; the drawer focus trap ref is
+  detached while the lightbox is open so the two traps do not fight, and Escape
+  closes only the lightbox. `src/App.jsx` — `savePhotoCaption` calls
+  `api.upsertOrderPhotoMeta` (PB + in-memory fixtures store) and toasts then
+  rethrows on failure; fixtures `fetchDetail` merges `photoMeta` from
+  `listOrderPhotos` so a reopened drawer keeps captions. Tests: 3 caption
+  tests + 3 lightbox/drawer tests (10 PhotoLightbox tests).
+- Gates at `df772cf`: `npm test` **345 passed** (34 files), `npm run lint`
+  exit 0, `npm run build` exit 0. `tasks/todo.md` P4/P5 ticked. No migrations,
+  no `pb_data/`, tokens only; P6 (axe/screenshots/live smoke) left to reviewer.
 
 ---
 
