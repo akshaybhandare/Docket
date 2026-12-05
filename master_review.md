@@ -84,7 +84,8 @@ reproducing the fix.
 | O-15 | Required | Branding | Rename product to **Docket** (wordmark default, stages favicon, title, hero label, README, package name) | VERIFIED `b28c197` |
 | O-16A | Required | Responsive | R2 phone board: touch status arrows (R1) + single-column board/KPI/header (R2); `≥768` pixel-identical | FIXED `1f21f3c` |
 | O-16B | Required | Responsive | R2 phone sheets: drawer/modals/palette/lightbox below `md` (R3) + visual/a11y verification (R4); `≥768` pixel-identical | VERIFIED `3cdb6bf` (R3 `d18cd87` + `c61d438`) |
-| O-17 | Required | Ops/Deploy | Unraid deployment: multi-stage Dockerfile (PocketBase v0.40.6 serving the built UI), compose, GHCR workflow, CA template + icon | FIXED `8adbcef` (template `f1f1f1f`) |
+| R-036 | Required | Ops/Deploy | Docket repo + GHCR package are **private** — CA Project/Support/Registry links 404 and `ghcr.io/akshaybhandare/docket` is not anonymously pullable | OPEN |
+| O-17 | Required | Ops/Deploy | Unraid deployment: multi-stage Dockerfile (PocketBase v0.40.6 serving the built UI), compose, GHCR workflow, CA template + icon | VERIFIED `8adbcef` (template `f1f1f1f`) |
 
 ---
 
@@ -1821,7 +1822,7 @@ script. No action in this slice.
 
 ### O-17 — Unraid deployment (Dockerfile + compose + GHCR workflow + CA template) `Required`
 
-**Status:** FIXED @ `8adbcef` · **Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-06
+**Status:** VERIFIED @ `8adbcef` · **Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-06 · **Verified:** 2026-12-06 (Reviewer)
 
 **Verification**
 - `Dockerfile`: multi-stage — Node build (`npm ci` + `npm run build` → `dist/`) then
@@ -1854,6 +1855,12 @@ script. No action in this slice.
   compose, GHCR workflow) + template repo `f1f1f1f` (`templates/docket.xml` +
   `docket-icon.png`). Gates: **419 tests** (42 files), lint clean, build pass.
   Static validation only (no Docker daemon on host); image build happens in CI.
+- `2026-12-06 [Reviewer]` VERIFIED O-17 @ `8adbcef` (template `f1f1f1f`) —
+  independently reproduced all static checks; gates **419 tests** (42 files), lint
+  exit 0, build exit 0. PB v0.40.6 amd64+arm64 release URLs → HTTP 200; CMD flags
+  match `serve --help`; CI run `47554888129` completed **success** (2m39s).
+  Template xmllint-valid with 4 Configs; icon 512×512 byte-identical to a fresh
+  favicon render. **Finding:** app repo + GHCR package are private → see R-036.
 
 **Evidence**
 - **Gates:** `npm test` → **419 passed** (42 files) · `npm run lint` → exit 0 ·
@@ -1893,6 +1900,65 @@ script. No action in this slice.
 - **Files:** `Dockerfile`, `.dockerignore`, `docker-compose.yml`,
   `.github/workflows/docker.yml`, `README.md`, `co-ordination.md`,
   `master_review.md`; template repo `templates/docket.xml`, `docket-icon.png`.
+- **Reviewer re-check (independent, 2026-12-06):**
+  - `git show --stat 8adbcef` → 4 files/163 insertions (Dockerfile, `.dockerignore`,
+    compose, workflow); `8ade778` → README + boards. `git status -sb` →
+    `## main...origin/main` (in sync); `git log origin/main -2` → `8ade778`, `8adbcef`.
+  - **Release URLs:** `curl -sIL` → amd64 **200**, arm64 **200**; `releases/tags/v0.40.6`
+    lists `pocketbase_0.40.6_linux_{amd64,arm64}.zip` (tag exists).
+  - **Flags:** local `./pocketbase` reports `0.40.6`; `serve --help` lists `--http`,
+    `--dir` (default pb_data), `--publicDir` (default pb_public), `--migrationsDir`;
+    `CMD` uses all of them plus `--http=0.0.0.0:8090`, `--dir=/pb_data`,
+    `--publicDir=/app/pb_public`, `--migrationsDir=/app/pb_migrations`.
+  - **Secrets:** `git ls-files` tracks `.env.example` only (no `.env`, no `pb_data/`);
+    host `.env` (`VITE_POCKETBASE_URL=http://127.0.0.1:8090`) is gitignored **and**
+    dockerignored (`.env`, `.env.*`), and only `pb_migrations/` + builder `dist/` are
+    COPYed — no secrets/pb_data baked. Probe build proved `process.env` wins over
+    `.env`, and the Docker `ENV VITE_POCKETBASE_URL=/` yields same-origin `/`.
+  - **Workflow:** `ghcr.io/${{ github.repository_owner }}/docket` (lowercase),
+    triggers `push: main` + `tags: v*.*.*` + `workflow_dispatch`, platforms
+    `linux/amd64,linux/arm64`, GHCR login via `secrets.GITHUB_TOKEN`,
+    `packages: write`. CI run `47554888129` → **completed success**.
+  - **Gates:** `npm test` → **419 passed / 42 files**; `npm run lint` → exit 0;
+    `npm run build` → exit 0 (2242 modules, `dist/` emitted).
+  - **Template (`unraid-slip` @ `f1f1f1f`):** `xmllint --noout` OK + Python
+    ElementTree parse; all parity elements present; 4 Configs (Port 8090, AppData
+    `/pb_data` → `/mnt/user/appdata/docket`, PUID 99, PGID 100); WebUI
+    `http://[IP]:[PORT:8090]`; Icon + TemplateURL under
+    `raw.githubusercontent.com/akshaybhandare/unraid-slip/main/...` both **200**
+    (`unraid-slip` is public). `git status` → only `?? .DS_Store` untracked.
+  - **Icon provenance:** `file`/`sips` → PNG 512×512 8-bit RGB (1,947 B); rendered
+    `public/favicon.svg` at 512×512 with the cached `chrome-headless-shell-1234`
+    (DPR 1) → **pixel-identical**, SHA1 `4e5468b76625d99407e5c13be863e9e2bdc74479`
+    (palette `#0c0c0f`/`#f5f1eb`, stages-mark geometry).
+  - **Accessibility finding (→ R-036):** `akshaybhandare/Docket` is **private**
+    (`gh repo view` → `visibility: PRIVATE`; unauthenticated API 404), so the
+    template's Project/Support/Registry links 404 for public users; GHCR manifest
+    for `ghcr.io/akshaybhandare/docket:latest` → **403 anonymous** (package private)
+    even though CI published it. Template XML/icon URLs are public/200, so the
+    template installs, but the image pull fails until repo/package are made public.
+
+---
+
+### R-036 — Docket repo + GHCR package are private (Unraid install not end-user viable) `Required`
+
+**Status:** OPEN
+**Owner:** Coordinator/Human (account visibility, not code)
+
+`gh repo view akshaybhandare/Docket` → `visibility: PRIVATE`; unauthenticated
+`api.github.com/repos/akshaybhandare/Docket` → **404**. Anonymous GHCR manifest
+for `ghcr.io/akshaybhandare/docket:latest` → **403** (the CI run published the
+package, but GHCR defaults new packages to private). Consequences for the O-17
+template: `Project`/`Support`/`Registry` (`github.com/akshaybhandare/Docket/...`)
+404 for Community-Applications users, and `Repository ghcr.io/akshaybhandare/docket:latest`
+cannot be pulled anonymously, so Unraid installs fail at image pull. The template
+and icon files themselves are in the public `unraid-slip` repo (raw URLs **200**),
+so the template is discoverable.
+
+**Remedy (ops):** make the `Docket` repo public (or repoint Project/Support) and
+set the `docket` GHCR package visibility to **public**, then re-verify an
+anonymous `docker pull ghcr.io/akshaybhandare/docket:latest`. No source change to
+O-17 artifacts is required.
 
 ---
 
