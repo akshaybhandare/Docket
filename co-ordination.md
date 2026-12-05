@@ -38,8 +38,8 @@ Reviewer/Fixer rules of engagement stay authoritative in
 - Gates at last check: `npm test` **111 passed** · lint clean · build pass
 - Manual repro: `npm run dev` → http://localhost:5173 (create consignment w/
   photo → click row → preview)
-- Open: **Slice 2 capability map** — awaiting Human approval of
-  `spec/capability-map.md` (gate 0); no module spec/code starts before that
+- Open: **SPEC-customers** — first R1 module spec awaiting Human review
+  (`spec/SPEC-customers.md`); no code starts until it is approved
 - Closed this round (Human): R-011 WONTFIX, R-012 deferred to perf slice, R-013
   closed as FYI; Task 12 signed off 2026-12-05
 
@@ -70,7 +70,8 @@ for the approved light v2 + hero: `84fbc15` (dark-only baseline before R-025).
 | R-024 | Optional | VERIFIED | reviewer | `b056ef7`; theme-color meta sync |
 | R-025 | Required | VERIFIED | code + Human | `f3fae1d`; light v2 + Atelier ledger hero; axe 0 |
 | Task 12 / O-7 | — | **PASS (Human)** | Human | "I really like it, I approve the task 12." |
-| Slice 2 map | — | **AWAITING HUMAN** | coordinator | `spec/capability-map.md`; 7 modules + perf; 5 open questions |
+| Slice 2 map | — | **APPROVED** | Human | no auto-archive; customer profile; 2 releases |
+| SPEC-customers | — | **AWAITING REVIEW** | coordinator | `spec/SPEC-customers.md`; first R1 module spec |
 | O-8 | — | VERIFIED | reviewer | `369255b` verified via Task 11 @ `36cf3d4` |
 
 ---
@@ -323,3 +324,5 @@ now the only blocker to O-7 sign-off.
 - `2026-12-05 [Coordinator]` **TASK 12 / O-7 PASS** (Human) — Slice 1 complete: all R-001…R-025 VERIFIED; reviewer pre-check 10/10; live-PB smoke 5/5. Committed R-025 @ `f3fae1d`; docs close-out follows. No active orders; next is Slice 2 planning.
 - `2026-12-05 [Coordinator]` Slice 1 closed; started Slice 2 with the `spec-driven-development` gate-0 scope check. Proposed **`spec/capability-map.md`**: `lifecycle`, `editing`, `measurements`, `media`, `search`, `responsive`, `pwa` + cross-cutting `perf`. Build order: lifecycle → editing → (measurements ∥ media) → search → responsive → pwa → perf hardening. No module spec or code starts until approved.
 - `2026-12-05 [Coordinator]` **BLOCKED Slice 2** — Question: approve the capability map and answer open questions 1–5 (measurements model, photo metadata, auto-archive trigger, all-modules vs two releases, PWA targets)? Reply here; I'll then write the first module spec.
+- `2026-12-05 [Human]` Decisions: **no auto-archive** — manual Archive (when ready/delivered) + Restore to in-progress; **consignment = 1 person** with a persistent profile section (notes/measurements auto-populated for the same person) and a consignment-specific section; approve all other map choices.
+- `2026-12-05 [Coordinator]` Map **APPROVED** with decisions: added `customers` module; lifecycle is manual archive/restore only; measurements use labelled entries; two releases (R1 customers+lifecycle+editing+measurements+media; R2 search+responsive+PWA+perf). Wrote first module spec: **`spec/SPEC-customers.md`** (persistent profile, identity matching, auto-fill, two-section UI). No code until the spec is approved.

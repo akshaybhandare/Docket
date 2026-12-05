@@ -1,80 +1,117 @@
 # Capability Map: Slice 2 — Workshop OS
 
-Status: **proposed** (awaiting Human approval)
-Source: `requirement.md` "Requirements Update" · builds on `spec/SPEC-active-board.md` (Slice 1, shipped at `f3fae1d`)
+Status: **approved** (Human decisions recorded 2026-12-05)
+Source: `requirement.md` "Requirements Update" (superseded where noted below) ·
+builds on `spec/SPEC-active-board.md` (Slice 1, shipped at `f3fae1d`)
 
-Slice 2 turns the working active board into the full workshop tool: archive
-lifecycle, editing, measurements, media, global search, mobile/tablet, PWA, and
-the performance work needed to keep it fast as the archive grows. The
-requirement bundles several independently testable capabilities, so this map is
-gate 0 — **no module spec is written until the boundaries/build order are
-approved.**
+Slice 2 turns the active board into the full workshop tool: persistent customer
+profiles, manual archive lifecycle, editing, measurements, media, global search,
+mobile/tablet, PWA, and the performance work needed as the archive grows.
+
+## Human decisions (2026-12-05) — supersede the requirement text
+
+1. **No auto-archive.** Remove the 30-day background rule. Archive is an explicit
+   action available once a consignment is **Ready for Pickup** (all garments
+   finished / delivered). A **Restore to active** action brings an archived
+   consignment back to the active board ("back to in progress"). Undo is
+   available after archiving. `delivered_at` is not required — archive is the
+   delivered marker; record `archived_at`.
+2. **A consignment is one person's order.** Add a **`customers`** entity.
+   - **Persistent profile section:** notes + measurements remembered for that
+     person; auto-populated whenever a new consignment is created for the same
+     person.
+   - **Consignment-specific section:** notes + measurements for that consignment
+     only, never written back to the profile unless explicitly saved.
+   - Measurements are flexible labelled entries (`label`, `value`, `unit`) plus
+     notes — covers standard garment fields and free-form extras.
+3. **Photo metadata** uses a dedicated `order_photos` collection (filename,
+   caption, order relation, sort) rather than a JSON map on `orders`.
+4. **Two releases** under the Slice 2 umbrella:
+   - **R1 — Workshop essentials:** `customers`, `lifecycle`, `editing`,
+     `measurements`, `media`.
+   - **R2 — Find & field:** `search`, `responsive`, `pwa`, `perf` hardening.
+   Each release ends with its own sign-off.
+5. **PWA targets:** iOS Safari, Android Chrome, and desktop Chrome/Edge.
 
 ## Modules
 
-| Module id | Responsibility | Depends on |
-|---|---|---|
-| `lifecycle` | Schema: `phone` on consignments, `archived`, `ready_at`, `delivered_at`. Auto-set `ready_at` when all garments are finished; promote Ready; **Mark Delivered / Archive with Undo**; 30-day auto-archive check; Archive screen (browse, date/customer/text search, restore, edit). | — (Slice 1) |
-| `editing` | Edit a consignment (customer, phone, batch deadline, add/remove/reorder orders, archive/restore state) and an order (title, status, per-order deadline, stitching notes). Optimistic saves with rollback. | `lifecycle` |
-| `measurements` | Measurement model + drawer entry/edit for garment measurements and per-order overrides; values available to editing and search. | `lifecycle`, `editing` |
-| `media` | Photo lifecycle: camera / gallery / file / clipboard-paste uploads, delete, caption/description editing, full-screen lightbox, client-side compression + thumbnail-ready originals, lazy image loading. | `editing` |
-| `search` | Persistent header search + **⌘K / Ctrl+K**; searches customer name/phone, consignment id, garment title, notes, measurements, active **and** archived. Grouped results (Customer / Consignment / Garment), match highlighting, deep-link to the drawer; 150–250ms debounce; paginated results. | `lifecycle`, `editing`, `measurements` |
-| `responsive` | Tablet/mobile layouts: touch-friendly floor cards, full-screen drawer, responsive breakpoints at 320/768/1024/1440, no desktop regression. | `editing`, `media`, `search` |
-| `pwa` | Installable manifest, service worker + cached app shell, offline/update states, install affordance. Data stays network-first (LAN PocketBase). | `responsive` |
-| `perf` | Cross-cutting budgets enforced from day one, verified last: summary-only board query, lazy-loaded drawer/lightbox/archive/search chunks, thumbnails never full-res on the board, archive/search pagination + virtualization, scoped realtime subscriptions, optimistic edits/archive/restore. | all |
+| Module id | Responsibility | Depends on | Release |
+|---|---|---|---|
+| `customers` | Customer directory: name, phone, persistent notes, persistent measurements; identity matching (phone, then normalized name); auto-fill into new consignments. | — | R1 |
+| `lifecycle` | `archived` + `archived_at` + `ready_at`; auto-ready when all finished; **Archive** (only when ready) + **Restore to active** + Undo; Archive screen (browse, date/customer/text search, restore, edit). No timer. | — | R1 |
+| `editing` | Edit consignment (customer/phone, batch deadline, add/remove/reorder orders, archive/restore) and order (title, status, per-order deadline, stitching notes); optimistic saves with rollback. Consignment-specific notes live here. | `customers`, `lifecycle` | R1 |
+| `measurements` | Measurement model + drawer UI at three scopes: customer-persistent, consignment-specific, per-order override; values searchable in R2. | `customers`, `editing` | R1 |
+| `media` | Camera / gallery / file / clipboard uploads, delete, caption/description editing, full-screen lightbox, compression + thumbnail-ready originals, lazy images. | `editing` | R1 |
+| `search` | Header search + **⌘K / Ctrl+K**; customer name/phone, id, garment title, notes, measurements, active + archived; grouped results, highlight, deep-link; 150–250ms debounce; paginated. | `customers`, `lifecycle`, `editing`, `measurements` | R2 |
+| `responsive` | Phone/tablet floor cards, full-screen drawer, touch controls, 320/768/1024/1440; no desktop regression. | `editing`, `media`, `search` | R2 |
+| `pwa` | Installable manifest, service worker + app-shell cache, offline/update states, install affordance. Data network-first. | `responsive` | R2 |
+| `perf` | Budgets enforced from day one and verified last: summary-only board, lazy chunks, archive/search pagination + virtualization, scoped realtime, optimistic writes. | all | R2 |
 
 ## Build order
 
 ```
-lifecycle ──► editing ──┬─► measurements ──┐
-                        └─► media ──────────┤
-                                             ├─► search ──► responsive ──► pwa
-                                             └────────────► (search feeds responsive)
-                                                                              │
-                                                            perf hardening ───┘
+customers ──┬─────────────────────────────┐
+            ├─► editing ──┬─► measurements ┤
+lifecycle ──┘             └─► media ───────┘
+                                             └─► [R1 checkpoint]
+
+search ──► responsive ──► pwa ──► perf ──► [R2 checkpoint]
 ```
 
-- **Sequential spine:** `lifecycle` → `editing` → `search` → `responsive` → `pwa` → `perf`.
-- **Parallel after `editing`:** `measurements` and `media` (different files/collections; both must land before `search`/`responsive` are final).
-- **Checkpoints:** (1) lifecycle + archive screen; (2) editing + measurements + media; (3) search; (4) responsive + PWA; (5) perf sign-off.
-- `perf` budgets are acceptance criteria inside **every** module, not just the final pass.
+- **R1:** `customers` and `lifecycle` can run in parallel (different collections),
+  then `editing`, then `measurements` ∥ `media`.
+- **R2:** `search` → `responsive` → `pwa` → `perf` hardening.
+- `perf` budgets are acceptance criteria inside **every** module, not just the
+  final pass.
+- First module spec: **`customers`** (`spec/SPEC-customers.md`).
 
-## Assumptions (correct now or they will be built)
+## Assumptions
 
-1. Slice 2 starts from the approved Slice 1 (`f3fae1d`); no rewrite of the board/theme.
+1. Slice 2 starts from approved Slice 1 (`f3fae1d`); no rewrite of the board/theme.
 2. No auth (LAN/Tailscale trusted), matching Slice 1. Auth stays deferred.
-3. PocketBase migrations are **additive**; existing records get safe defaults (`archived=false`, null timestamps, empty phone/measurements).
-4. `phone` is added to `consignments` (the requirement's search needs it).
-5. Measurements are per-order structured values with consignment defaults (details in the `measurements` spec).
-6. Photo captions need per-file metadata; PocketBase file fields alone cannot hold it (storage shape decided in the `media` spec).
-7. Auto-archive runs on board load **and** via a scheduled PocketBase hook/endpoint; it must be idempotent.
-8. Search runs server-side where PocketBase supports it and falls back to indexed local filtering for note/measurement text; results are paginated/virtualized.
-9. PWA caches the app shell only; live data remains network-first (no offline write queue in this slice).
-10. UI work continues under the established Teenage-Engineering catalogue design source and WCAG 2.2 AA; dark remains the default.
+3. PocketBase migrations are **additive**; existing records get safe defaults
+   (`archived=false`, null timestamps). Existing consignments are backfilled to
+   customer records by name.
+4. Consignments link to a customer; the display name remains on the consignment
+   for resilience and board queries.
+5. A consignment snapshots the profile notes/measurements at creation; later
+   profile edits affect future consignments only, unless the user explicitly
+   applies them to an existing consignment.
+6. Archive is available only when `isReady` (all orders finished). Restore keeps
+   order statuses unchanged; a restored ready consignment shows Ready again.
+7. PWA caches the app shell only; live data stays network-first (no offline
+   write queue in this slice).
+8. UI continues under `teenage-engineering-design.md` and WCAG 2.2 AA; dark stays
+   the default.
 
-## Proposed success criteria (Slice 2)
+## Success criteria (Slice 2)
 
-1. Search active and archived customers, consignments, and garments from the header (⌘K/Ctrl+K), with grouped, highlighted, deep-linking results.
-2. Edit consignments and garment orders in place — no delete-and-recreate — including reorder and archive/restore.
-3. Add/remove/edit image descriptions; upload from camera/gallery/file/clipboard; full-screen lightbox.
-4. Board shows summaries only; full details/measurements/images load on drawer open.
-5. Fully finished consignments auto-archive after 30 days; Mark Delivered / Archive is undoable.
+1. Search active and archived customers, consignments, and garments from the
+   header (⌘K/Ctrl+K), grouped, highlighted, deep-linking.
+2. Edit consignments and orders in place — no recreate — including reorder,
+   archive, and restore.
+3. Add/remove/edit image descriptions; upload from camera/gallery/file/clipboard;
+   full-screen lightbox.
+4. Board shows summaries only; full details, measurements, and images load on
+   drawer open.
+5. Archive is manual and only offered when ready; Restore returns the consignment
+   to the active board; Undo after archiving.
 6. Archive screen supports browse, date/customer/text search, restore, and edit.
-7. The full workflow is comfortable on phone/tablet (floor cards, full-screen drawer) and installable as a PWA.
-8. Board interactions stay fast with a growing archive: paginated/virtualized lists, debounced search, thumbnails, scoped realtime, optimistic writes.
+7. Full workflow comfortable on phone/tablet (floor cards, full-screen drawer)
+   and installable as a PWA.
+8. Board stays fast with a growing archive (pagination/virtualization, debounce,
+   thumbnails, scoped realtime, optimistic writes).
 
 ## Out of scope (Slice 2)
 
-- Authentication / multi-user accounts (deferred; LAN-trusted).
+- Authentication / multi-user accounts.
+- Automatic/time-based archiving (explicitly removed by Human).
 - Offline write queue / conflict resolution beyond optimistic rollback.
 - Full image editor (crop/rotate) beyond compression + captions.
 - Reporting/analytics, invoicing, notifications.
 - Seed/demo data (never).
 
-## Open questions (need a decision before module specs)
+## Open questions
 
-1. **Measurements model:** fixed garment fields (bust, waist, hip, length, shoulder, sleeve) plus free-form notes, or fully free-form key/value pairs? Fixed fields make search/edit faster; free-form is flexible.
-2. **Photo metadata:** add an `order_photos` collection (filename, caption, order relation, sort) — recommended — or store a JSON caption map on `orders`?
-3. **Auto-archive trigger:** client check on load + a PocketBase scheduled hook, or client-only (simpler, but archive only advances when someone opens the app)? Requirement says "background", so scheduled hook is proposed.
-4. **Slice 2 breadth:** build all seven modules before sign-off, or ship in two releases — R1 `lifecycle + editing + measurements + media`, R2 `search + responsive + PWA + perf`? Requirement calls all eight updated MVP criteria "initial release".
-5. **PWA targets:** iOS Safari + Android Chrome only, or also desktop install (Chrome/Edge)?
+None blocking. Archive/restore semantics are recorded above; the `lifecycle` spec
+will confirm button placement and Undo behaviour in review.
