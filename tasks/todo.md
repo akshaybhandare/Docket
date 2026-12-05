@@ -216,7 +216,7 @@ edit = **typeahead reassign/create**; reorder = **Move up / Move down**;
   - Verify: `node scripts/verify-editing-migration.mjs`
   - Dependencies: None · Files: `pb_migrations/`, `scripts/`
 
-- [ ] Task E2: `src/lib/editing.js` helpers (TDD)
+- [x] Task E2: `src/lib/editing.js` helpers (TDD)
   - Acceptance: `validateEdit` names first missing field; `assignPositions`/`reorderedPositions` gap-free; detach = relation clear
   - Verify: `npm test`
   - Dependencies: None · Files: `src/lib/editing.js`, test
