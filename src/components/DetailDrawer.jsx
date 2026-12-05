@@ -4,6 +4,16 @@ import { formatShortDate, getCountdownMeta } from '../lib/dates'
 import { photoUrl } from '../lib/api'
 import { StatusPill } from './StatusPill'
 import { DropZone } from './DropZone'
+import { CustomerSections } from './CustomerSections'
+
+const actionBtn =
+  'rounded-none border hairline bg-transparent px-3 py-1.5 text-[11px] font-mono uppercase tracking-[0.12em] text-terracotta hover:text-terracotta/80 hover:border-terracotta/60 transition-colors disabled:opacity-60'
+
+const ghostBtn =
+  'rounded-none border-0 bg-transparent p-0 text-[11px] font-mono uppercase tracking-[0.12em] text-stone hover:text-ivory transition-colors disabled:opacity-60'
+
+const savedNote =
+  'text-[11px] font-mono uppercase tracking-[0.12em] text-sage'
 
 function withPhotos(detail, orderId, photos) {
   return {
@@ -12,18 +22,34 @@ function withPhotos(detail, orderId, photos) {
   }
 }
 
+function profileTextFrom(result) {
+  if (typeof result === 'string') return result
+  return result?.profileText ?? ''
+}
+
 export function DetailDrawer({
   consignmentId,
   onClose,
   fetchDetail,
   uploadPhotos,
   removePhoto,
+  saveCustomerProfile,
+  applyProfile,
 }) {
   const [detail, setDetail] = useState(null)
   const [error, setError] = useState('')
   const [preview, setPreview] = useState(null)
+  const [editingProfile, setEditingProfile] = useState(false)
+  const [profileDraft, setProfileDraft] = useState('')
+  const [profileNote, setProfileNote] = useState('')
+  const [savingProfile, setSavingProfile] = useState(false)
+  const [applyingProfile, setApplyingProfile] = useState(false)
   const fetchRef = useRef(fetchDetail)
   const canManage = Boolean(uploadPhotos && removePhoto)
+  const customerRecord = detail?.customerRecord
+  const canEditProfile = Boolean(saveCustomerProfile && customerRecord)
+  const canApplyProfile = Boolean(applyProfile && customerRecord)
+  const profileEditable = Boolean(editingProfile && canEditProfile)
 
   useEffect(() => {
     fetchRef.current = fetchDetail
@@ -86,6 +112,59 @@ export function DetailDrawer({
     }
   }
 
+  function startProfileEdit() {
+    if (!detail) return
+    setError('')
+    setProfileNote('')
+    setProfileDraft(detail.profileText ?? '')
+    setEditingProfile(true)
+  }
+
+  function cancelProfileEdit() {
+    setProfileDraft(detail?.profileText ?? '')
+    setEditingProfile(false)
+    setProfileNote('')
+  }
+
+  async function handleSaveProfile() {
+    if (!detail || !canEditProfile) return
+    const nextText = profileDraft.trim()
+    setError('')
+    setProfileNote('')
+    setSavingProfile(true)
+    try {
+      const result = await saveCustomerProfile(detail.customerRecord, nextText)
+      const savedText = profileTextFrom(result) || nextText
+      setDetail((prev) => (prev ? { ...prev, profileText: savedText } : prev))
+      setProfileDraft(savedText)
+      setEditingProfile(false)
+      setProfileNote('Profile saved')
+    } catch {
+      setError('Could not save the profile.')
+    } finally {
+      setSavingProfile(false)
+    }
+  }
+
+  async function handleApplyProfile() {
+    if (!detail || !canApplyProfile) return
+    setError('')
+    setProfileNote('')
+    setApplyingProfile(true)
+    try {
+      const result = await applyProfile(consignmentId, detail.customerRecord)
+      const appliedText = profileTextFrom(result)
+      setDetail((prev) => (prev ? { ...prev, profileText: appliedText } : prev))
+      setProfileDraft(appliedText)
+      setEditingProfile(false)
+      setProfileNote('Applied to this consignment')
+    } catch {
+      setError('Could not apply the profile.')
+    } finally {
+      setApplyingProfile(false)
+    }
+  }
+
   return (
     <>
       <div
@@ -143,6 +222,59 @@ export function DetailDrawer({
                 <div key={i} className="h-24 rounded-xl bg-elevated/60 border hairline animate-pulse" />
               ))}
             </div>
+          )}
+
+          {detail && (
+            <CustomerSections
+              idPrefix={`drawer-${detail.id}`}
+              profileText={profileEditable ? profileDraft : detail.profileText ?? ''}
+              consignmentText={detail.consignmentText ?? ''}
+              onProfileChange={profileEditable ? setProfileDraft : undefined}
+              profileReadOnly={!profileEditable}
+              onEditProfile={canEditProfile && !profileEditable ? startProfileEdit : undefined}
+              profileActions={
+                canEditProfile || canApplyProfile ? (
+                  <div className="flex flex-wrap items-center gap-3">
+                    {profileEditable ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={handleSaveProfile}
+                          disabled={savingProfile}
+                          className={actionBtn}
+                        >
+                          Save profile
+                        </button>
+                        <button
+                          type="button"
+                          onClick={cancelProfileEdit}
+                          disabled={savingProfile}
+                          className={ghostBtn}
+                        >
+                          Cancel
+                        </button>
+                      </>
+                    ) : (
+                      canApplyProfile && (
+                        <button
+                          type="button"
+                          onClick={handleApplyProfile}
+                          disabled={applyingProfile}
+                          className={actionBtn}
+                        >
+                          Apply to this consignment
+                        </button>
+                      )
+                    )}
+                    {profileNote && (
+                      <span role="status" className={savedNote}>
+                        {profileNote}
+                      </span>
+                    )}
+                  </div>
+                ) : null
+              }
+            />
           )}
 
           {detail?.orders.map((order) => {

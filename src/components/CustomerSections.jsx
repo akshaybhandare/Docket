@@ -23,6 +23,7 @@ export function CustomerSections({
   customerName = '',
   disabled = false,
   idPrefix = 'customer',
+  profileActions = null,
 }) {
   const profileId = `${idPrefix}-profile-text`
   const consignmentId = `${idPrefix}-consignment-text`
@@ -69,6 +70,7 @@ export function CustomerSections({
             <span>Remember for {customerName || 'this customer'}</span>
           </label>
         )}
+        {profileActions && <div className="mt-2.5">{profileActions}</div>}
       </section>
 
       <section className="border-t hairline pt-4">

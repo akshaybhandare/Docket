@@ -2,9 +2,15 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DetailDrawer } from './DetailDrawer'
 
-const detail = () => ({
+const PROFILE_LABEL = 'CUSTOMER PROFILE · REMEMBERED'
+const CONSIGNMENT_LABEL = 'THIS CONSIGNMENT'
+
+const detail = (overrides = {}) => ({
   id: 'c1',
   customer: 'Client',
+  customerRecord: 'cust1',
+  profileText: 'Bust 36, waist 28',
+  consignmentText: 'Slim fit, deep back',
   deadline: '2099-01-01',
   archived: false,
   orders: [
@@ -17,6 +23,7 @@ const detail = () => ({
       photos: ['old.png'],
     },
   ],
+  ...overrides,
 })
 
 beforeEach(() => {
@@ -104,5 +111,152 @@ describe('DetailDrawer photo management (R-016)', () => {
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent('Could not update photos.')
     })
+  })
+})
+
+describe('DetailDrawer customer profile + consignment sections (C5)', () => {
+  it('renders both free-text sections with the stored values', async () => {
+    render(
+      <DetailDrawer
+        consignmentId="c1"
+        onClose={() => {}}
+        fetchDetail={vi.fn(() => Promise.resolve(detail()))}
+      />
+    )
+
+    await screen.findByText('Blouse')
+    expect(screen.getByText(PROFILE_LABEL)).toBeInTheDocument()
+    expect(screen.getByText(CONSIGNMENT_LABEL)).toBeInTheDocument()
+    expect(screen.getByLabelText(PROFILE_LABEL)).toHaveValue('Bust 36, waist 28')
+    expect(screen.getByLabelText(CONSIGNMENT_LABEL)).toHaveValue('Slim fit, deep back')
+  })
+
+  it('saves only the edited profile and shows an inline saved state', async () => {
+    const saveCustomerProfile = vi.fn(async (_id, profileText) => ({
+      id: 'cust1',
+      profileText,
+    }))
+    render(
+      <DetailDrawer
+        consignmentId="c1"
+        onClose={() => {}}
+        fetchDetail={vi.fn(() => Promise.resolve(detail()))}
+        saveCustomerProfile={saveCustomerProfile}
+      />
+    )
+
+    await screen.findByText('Blouse')
+    fireEvent.click(screen.getByRole('button', { name: 'Edit profile' }))
+    fireEvent.change(screen.getByLabelText(PROFILE_LABEL), {
+      target: { value: '  Bust 38, waist 30  ' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }))
+
+    await waitFor(() =>
+      expect(saveCustomerProfile).toHaveBeenCalledWith('cust1', 'Bust 38, waist 30')
+    )
+    await waitFor(() =>
+      expect(screen.getByLabelText(PROFILE_LABEL)).toHaveValue('Bust 38, waist 30')
+    )
+    expect(screen.getByLabelText(CONSIGNMENT_LABEL)).toHaveValue('Slim fit, deep back')
+    expect(saveCustomerProfile).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('status')).toHaveTextContent(/saved/i)
+  })
+
+  it('applies the current customer profile to this consignment on demand', async () => {
+    const applyProfile = vi.fn(async () => ({ profileText: 'Bust 40, waist 31' }))
+    render(
+      <DetailDrawer
+        consignmentId="c1"
+        onClose={() => {}}
+        fetchDetail={vi.fn(() => Promise.resolve(detail()))}
+        applyProfile={applyProfile}
+      />
+    )
+
+    await screen.findByText('Blouse')
+    expect(screen.getByLabelText(PROFILE_LABEL)).toHaveValue('Bust 36, waist 28')
+    fireEvent.click(screen.getByRole('button', { name: 'Apply to this consignment' }))
+
+    await waitFor(() => expect(applyProfile).toHaveBeenCalledWith('c1', 'cust1'))
+    await waitFor(() =>
+      expect(screen.getByLabelText(PROFILE_LABEL)).toHaveValue('Bust 40, waist 31')
+    )
+    expect(screen.getByLabelText(CONSIGNMENT_LABEL)).toHaveValue('Slim fit, deep back')
+    expect(screen.getByRole('status')).toHaveTextContent(/applied/i)
+  })
+
+  it('never writes consignment text into the profile', async () => {
+    const saveCustomerProfile = vi.fn(async (_id, profileText) => ({ profileText }))
+    render(
+      <DetailDrawer
+        consignmentId="c1"
+        onClose={() => {}}
+        fetchDetail={vi.fn(() => Promise.resolve(detail()))}
+        saveCustomerProfile={saveCustomerProfile}
+      />
+    )
+
+    await screen.findByText('Blouse')
+    expect(screen.getByLabelText(CONSIGNMENT_LABEL)).toHaveAttribute('readonly')
+    fireEvent.click(screen.getByRole('button', { name: 'Edit profile' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }))
+
+    await waitFor(() =>
+      expect(saveCustomerProfile).toHaveBeenCalledWith('cust1', 'Bust 36, waist 28')
+    )
+    expect(saveCustomerProfile.mock.calls[0][1]).not.toBe('Slim fit, deep back')
+  })
+
+  it('renders free text only — no measurement grid or numeric inputs', async () => {
+    render(
+      <DetailDrawer
+        consignmentId="c1"
+        onClose={() => {}}
+        fetchDetail={vi.fn(() => Promise.resolve(detail()))}
+      />
+    )
+
+    await screen.findByText('Blouse')
+    const drawer = within(screen.getByTestId('detail-drawer'))
+    expect(drawer.getAllByRole('textbox')).toHaveLength(2)
+    expect(drawer.queryByRole('spinbutton')).not.toBeInTheDocument()
+    expect(drawer.queryByText(/add measurement/i)).not.toBeInTheDocument()
+  })
+
+  it('stays read-only when profile handlers are absent (fixtures/tests)', async () => {
+    render(
+      <DetailDrawer
+        consignmentId="c1"
+        onClose={() => {}}
+        fetchDetail={vi.fn(() => Promise.resolve(detail()))}
+      />
+    )
+
+    await screen.findByText('Blouse')
+    expect(screen.getByLabelText(PROFILE_LABEL)).toHaveAttribute('readonly')
+    expect(screen.getByLabelText(CONSIGNMENT_LABEL)).toHaveAttribute('readonly')
+    expect(screen.queryByRole('button', { name: 'Edit profile' })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Apply to this consignment' })
+    ).not.toBeInTheDocument()
+  })
+
+  it('hides profile actions when the consignment has no customer record', async () => {
+    render(
+      <DetailDrawer
+        consignmentId="c1"
+        onClose={() => {}}
+        fetchDetail={vi.fn(() => Promise.resolve(detail({ customerRecord: null })))}
+        saveCustomerProfile={vi.fn()}
+        applyProfile={vi.fn()}
+      />
+    )
+
+    await screen.findByText('Blouse')
+    expect(screen.queryByRole('button', { name: 'Edit profile' })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Apply to this consignment' })
+    ).not.toBeInTheDocument()
   })
 })

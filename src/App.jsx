@@ -353,6 +353,26 @@ export default function App() {
         })
     : undefined
 
+  const saveCustomerProfile = useCallback((customerId, profileText) => {
+    if (pbConfigured) return api.updateCustomerProfile(customerId, profileText)
+    localCustomers.current = localCustomers.current.map((customer) =>
+      customer.id === customerId ? { ...customer, profileText } : customer
+    )
+    return Promise.resolve({ id: customerId, profileText })
+  }, [])
+
+  const applyCustomerProfile = useCallback((consignmentId, customerId) => {
+    if (pbConfigured) return api.applyProfileToConsignment(consignmentId, customerId)
+    const customer = localCustomers.current.find((c) => c.id === customerId)
+    const profileText = customer?.profileText ?? ''
+    setConsignments((prev) =>
+      prev.map((c) =>
+        c.id === consignmentId ? { ...c, customerRecord: customerId, profileText } : c
+      )
+    )
+    return Promise.resolve({ profileText })
+  }, [])
+
   const showEmpty = visible.length === 0
   const showDemoBanner = !pbConfigured
 
@@ -497,6 +517,8 @@ export default function App() {
           fetchDetail={fetchDetail}
           uploadPhotos={drawerUploadPhotos}
           removePhoto={drawerRemovePhoto}
+          saveCustomerProfile={saveCustomerProfile}
+          applyProfile={applyCustomerProfile}
         />
       )}
       <ToastStack toasts={toasts} />

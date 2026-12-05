@@ -131,7 +131,7 @@ Source spec: `spec/SPEC-customers.md` · Plan: `tasks/plan.md` § Slice 2 — R1
 ### Checkpoint: Create flow
 - [ ] Repeat-customer auto-fill works end-to-end; tests + build green; Human eyeball
 
-- [ ] Task C5: Drawer two sections + profile edit/apply
+- [x] Task C5: Drawer two sections + profile edit/apply
   - Acceptance: both sections render; profile read-only until Edit profile; profile edits future-only; Apply copies current text; keyboard accessible; no measurement grid
   - Verify: component tests + manual edit/apply; axe both themes
   - Dependencies: C4
