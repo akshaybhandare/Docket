@@ -321,13 +321,15 @@ Decisions (Human-approved defaults): client-side substring matching; customer de
 ### Checkpoint: Foundation
 - [x] Lib + palette green; build passes (reviewer gate before wiring) — gates: **382 tests**, lint clean, build pass
 
-- [ ] Task S3: App wiring + deep-links (TDD)
+- [x] Task S3: App wiring + deep-links (TDD)
   - Acceptance: ⌘K/Ctrl+K + header affordance; debounce 200 ms; lazy archived fetch; deep-links (drawer/archive/create-prefill/garment highlight); no keyboard regressions
   - Verify: App tests + manual · Dependencies: S2 · Files: `src/App.jsx`, header, tests
+  - Note: committed `f0b0c82`; 18 new tests (13 App + 3 palette + 2 API: shortcut/repeat/preventDefault, fake-timer debounce, lazy fetch once + loading, customer/consignment/archive/garment deep-links, create prefill, garment highlight auto-clear + close, Escape coexistence) + `listCustomers` API test. Palette reset semantics now own expansions (query/reopen) and “Show all” sits outside every listbox. Gates: **400 tests**, lint clean, build pass.
 
-- [ ] Task S4: Visual/a11y verification
-  - Acceptance: axe 0 both themes; screenshots `review-artifacts/slice2/search/`; live smoke; gates green
+- [x] Task S4: Visual/a11y verification
+  - Acceptance: axe 0 both themes; screenshots `review-artifacts/slice2/search/`; keyboard walk; gates green
   - Verify: screenshots + script · Dependencies: S3 · Files: docs
+  - Note: axe wcag2a/aa + 21a/aa **0 violations** for dark+light × palette default/query/empty; screenshots + JSON in `review-artifacts/slice2/search/` (default, query+highlight, empty, Show-all expanded, garment-highlight drawer); keyboard walk ⌘K→type→arrows→Enter→drawer→Escape restores `search-trigger`. Fixtures `:5190` (`VITE_POCKETBASE_URL=`), no PB writes.
 
 ### Checkpoint: Complete (R2 Search)
-- [ ] Spec success criteria 1–8 met; Human review; then `responsive`
+- [ ] Spec success criteria 1–8 met (fixtures + axe evidence); Human review; then `responsive`

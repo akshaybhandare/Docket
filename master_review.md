@@ -1601,6 +1601,44 @@ script. No action in this slice.
 
 ---
 
+### O-14B — R2 Search wiring + deep-links (S3) + visual/a11y verification (S4) `Required`
+
+**Status:** FIXED @ `f0b0c82` (S3; S4 evidence docs pending)
+**Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-05
+
+**Verification**
+- Mount `SearchPalette` in `App`; ⌘K/Ctrl+K global toggle (both modifiers,
+  repeat-guarded, works inside inputs) + header search affordance; focus
+  restored to the trigger/previous element on close.
+- 200 ms debounce on input processing (fake-timer proof); lazy archived +
+  customer-record fetch on first palette open, loaded list reused on subsequent
+  opens, loading state shown.
+- Deep-links: customer → latest consignment drawer (create-modal preselect when
+  none); consignment → active drawer / archived archive detail (switches view);
+  garment → parent drawer + temporary row highlight that auto-clears and clears
+  on drawer close.
+- No regression to drawer/modal Escape or drag handlers; fixtures-safe.
+- Axe 0 both themes (palette default, query, empty state); screenshots in
+  `review-artifacts/slice2/search/`; keyboard walk.
+- `npm test && npm run lint && npm run build` green.
+
+**Thread**
+- `2026-12-05 [Code]` CLAIM O-14B — palette wiring + deep-links (S3) + verification evidence (S4); TDD; will post FIXED @ <sha>.
+- `2026-12-05 [Code]` FIXED O-14B @ `f0b0c82` — S3 wiring/deep-links + S4 fixture axe/screenshots/keyboard evidence. Gates: **400 tests** (39 files), lint clean, build pass. Axe wcag2a/aa + 21a/aa **0** for dark+light × palette default/query/empty. Watch items both resolved (Show all outside every listbox; expansion reset on query/reopen). No migrations/`pb_data` writes.
+
+**Evidence**
+- **Gates:** `npm test` → **400 passed** (39 files); `npm run lint` → exit 0; `npm run build` → exit 0 (2242 modules, dist emitted). Focused: `npx vitest run src/App.search.test.jsx src/App.search-archive.test.jsx src/components/SearchPalette.test.jsx src/lib/api.test.js` → **109 passed**.
+- **Wiring:** `SearchPalette` mounted in `App` with controlled query; header `search-trigger`; ⌘K/Ctrl+K global handler (works in inputs, `preventDefault` only when handled, `event.repeat` guarded); 200 ms debounce; lazy first-open `listArchivedConsignments` + `listCustomers` with `loading` state, reused on later opens (test asserts one call each); focus restored via `useFocusTrap`.
+- **Deep-links:** customer → latest consignment drawer (create-modal preselect when none, `initialCustomer` reuses the matched profile); consignment → active drawer; archived → Archive view + detail; garment → parent drawer + `drawer-card--highlight` (2 s auto-clear, cleared on drawer close). Escape in the palette is stopped from reaching the open drawer; drawer Escape still works.
+- **Axe (both themes, palette open):** dark default **0**, dark query **0**, dark empty **0**; light default **0**, light query **0**, light empty **0** (`review-artifacts/slice2/search/axe-{dark,light}-{default,query,empty}.json`). The overfull default listing also needed `tabIndex={0}` on the scroll region (`scrollable-region-focusable`), now clear.
+- **Screenshots** (`review-artifacts/slice2/search/`, 1440×1100, fixtures `:5190` with `VITE_POCKETBASE_URL=`): `{dark,light}-palette-default.png`, `{dark,light}-palette-query.png`, `{dark,light}-palette-empty.png`, `{dark,light}-palette-showall.png` (one extra fixture consignment created in-session to exceed the 8-cap), `{dark,light}-drawer-garment-highlight.png`.
+- **Keyboard walk** (`keyboard-walk.json`): focus trigger → Escape restore `search-trigger` → ⌘K → type `AT-101` → ArrowDown/ArrowUp → Enter opens drawer (#AT-101) → Escape closes drawer and restores `search-trigger`.
+- **Watch item 1 (Show all inside listbox):** restructured to one `role=listbox` per group containing only `role=option` children; the “Show all N” button now sits in the surrounding group, visually unchanged. Axe `aria-required-children` absent; component test asserts no buttons inside any listbox.
+- **Watch item 2 (`expandedGroups` reset):** expansions are scoped to a `query + open-session` key (derived empty set), so changing the query or reopening collapses every group back to the 8-cap; tests cover both.
+- **Deviation:** the first palette open also fetches customer records (`listCustomers`, new read-only API helper) so customer name/phone matching meets success criterion 2; it is one-time and reused, with no per-keystroke or per-open fetch. No live-PB writes/smoke in this pass (fixtures + axe evidence per resumed scope).
+
+---
+
 ## Round checklist
 
 Both roles use this; the authoritative definitions live in **Rules of
