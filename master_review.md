@@ -83,6 +83,7 @@ reproducing the fix.
 | R-034 | FYI | Ops | `npm run seed` ignores `.env`; relies on the hardcoded `:8090` default | OPEN (FYI) |
 | O-15 | Required | Branding | Rename product to **Docket** (wordmark default, stages favicon, title, hero label, README, package name) | VERIFIED `b28c197` |
 | O-16A | Required | Responsive | R2 phone board: touch status arrows (R1) + single-column board/KPI/header (R2); `≥768` pixel-identical | FIXED `1f21f3c` |
+| O-16B | Required | Responsive | R2 phone sheets: drawer/modals/palette/lightbox below `md` (R3) + visual/a11y verification (R4); `≥768` pixel-identical | FIXED `c61d438` |
 
 ---
 
@@ -1749,6 +1750,73 @@ script. No action in this slice.
 - Ref: `1f21f3c` (R1 `ff66731`). Artifacts:
   `review-artifacts/slice2/responsive/{before,after}/`, `pixel-diff.json`,
   `phone-verify.json`, `axe-320-{light,dark}.json`.
+
+---
+
+### O-16B — R2 Responsive phone sheets (R3) + visual/a11y verification (R4) `Required`
+
+**Status:** FIXED @ `c61d438` (R3 `d18cd87` + `c61d438`)
+**Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-05
+
+**Verification**
+- Below `md` (<768), the detail drawer is a full-screen slide-up sheet
+  (`100dvh`, `inset:0`, sticky header, content scrolls, bottom-safe padding);
+  focus trap / Escape / restore unchanged, including when the lightbox opens.
+- Below `md`, create/attach/order modals are full-width full-height sheets with
+  scrollable bodies and bottom-safe padding; create-modal garment rows stack
+  vertically; validation flow unchanged.
+- Below `md`, the search palette is a full-width/full-height sheet; results
+  scroll; keyboard behaviour unchanged.
+- Lightbox prev/next/close hit areas are ≥44px on phone; desktop pixel-identical.
+- `≥768` remains pixel-identical (strict 0-diff vs O-16A captures at 1440/768,
+  dark + light: board, drawer, create modal).
+- Axe 0 at 320 and 1440, light + dark, for drawer/create/palette/lightbox.
+- 320: no horizontal scroll in any sheet state; touch targets ≥44px.
+- `npm test && npm run lint && npm run build` green.
+
+**Thread**
+- `2026-12-05 [Code]` CLAIM O-16B — phone sheets (R3) + verification (R4); CSS-first, strict ≥768 pixel guard.
+- `2026-12-05 [Code]` FIXED O-16B @ `c61d438` (R3 `d18cd87`, touch fix `c61d438`) — gates: **419 tests** (42 files), lint clean, build pass; pixel-diff 1440/768 = **0 px** (12/12 screens, maxΔ0); axe 320 & 1440 × dark/light × drawer/create/palette/lightbox = **16/16 zero violations**; keyboard/touch PASS.
+
+**Evidence**
+- Commands: `npm test` → **419 passed** (42 files) · `npm run lint` → exit 0 ·
+  `npm run build` → pass (2242 modules).
+- **Pixel-diff guard** (`review-artifacts/slice2/responsive/sheets/pixel-diff.json`):
+  12/12 screens **byte-identical** vs the O-16A-verified `after/` baselines —
+  1440 & 768 × dark & light × board / drawer / create modal;
+  `changed_pixels: 0`, `max_channel_diff: 0`. Captured with Playwright headless
+  shell + `reducedMotion: reduce` and one navigation per screen; no DOM/style
+  difference at `≥768` (all R3 CSS is inside `@media (max-width:767px)`).
+- **Axe** (`axe-results.json`, tags wcag2a/wcag2aa/wcag21a/wcag21aa):
+  **16/16 combinations = 0 violations**, 0 console/page errors —
+  {320,1440} × {dark,light} × {drawer, create modal, palette with `rhea`
+  results, lightbox}. Lightbox runs against a throwaway PocketBase with 2
+  photos; everything else fixtures.
+- **Keyboard walk @320** (`keyboard-walk-320.json`): drawer — Tab reaches the
+  sticky **Close drawer** and both textareas (`reachedClose`/`reachedInput`
+  true), Escape closes and focus restores to `Open details for Meera Kapoor`;
+  create modal Escape closes and restores focus to `+ New`; palette opens over
+  the drawer, palette Escape leaves the drawer open, second Escape closes it
+  and restores focus; lightbox `1 / 2 → 2 / 2 → 1 / 2` via ArrowRight/Left,
+  Escape closes the lightbox and the drawer remains.
+- **Touch/scroll @320 + @375** (`touch-scroll.json`, 24 states): every state
+  `scrollWidth === clientWidth` (no horizontal scroll); **0 sheet controls
+  <44px**. The touch sweep found the create-modal garment remove and caption
+  Edit buttons were 44px tall but ~30–32px wide → fixed in `c61d438`
+  (`min-width:44px` below `md`); the compact destructive photo-remove overlay
+  keeps its 20px visual but now has a 44×44 pseudo hit area.
+- **Screenshots** (`review-artifacts/slice2/responsive/sheets/`): 320/375 dark +
+  light — `board`, `drawer`, `drawer-edit`, `modal` (both stacked garment rows),
+  `modal-top`, `palette`, `lightbox`; 1440/768 dark + light — `board`, `drawer`,
+  `modal`, `palette`.
+- **Files:** `src/index.css` (phone-sheet media block), `src/components/DetailDrawer.jsx`,
+  `CreateModal.jsx`, `AttachOrderModal.jsx`, `OrderModal.jsx`, `SearchPalette.jsx`,
+  `PhotoLightbox.jsx`, `src/components/ResponsiveSheets.test.jsx` (6 tests),
+  `tasks/todo.md`.
+- **Ref:** R3 `d18cd87`; touch fix `c61d438`. Dev squares: `ResponsiveSheets.test.jsx`
+  pins `drawer-sheet`/`sheet-overlay`/`sheet-modal`/`garment-row`/
+  `search-palette-backdrop`/`lightbox-control` hooks; touch sweep JSON proves
+  44px targets; pixel-diff JSON proves 0 desktop change.
 
 ---
 

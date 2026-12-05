@@ -353,13 +353,16 @@ Source spec: `spec/SPEC-responsive.md` (approved 2026-12-05, **phone only**; ≥
 ### Checkpoint: Phone board works
 - [x] Touch status + single-column board green; pixel-diff ≥768 clean (0 px at 1440/768, both themes)
 
-- [ ] Task R3: Phone sheets — drawer, modals, palette, lightbox (CSS-first)
+- [x] Task R3: Phone sheets — drawer, modals, palette, lightbox (CSS-first)
   - Acceptance: drawer full-screen sheet `<md`; modals + palette sheets `<md`; lightbox ≥44px controls; all reachable at 320
   - Verify: component tests + screenshots · Files: `DetailDrawer.jsx`, modals, `SearchPalette.jsx`, `PhotoLightbox.jsx`, `index.css`
+  - Note: `d18cd87` full-screen slide-up drawer (sticky header, safe-area body), full-width modal/palette sheets, stacked garment rows, 44px lightbox controls; `c61d438` touch sweep fix (44×44 sheet actions, photo-remove 44px hit area). Scoped to `max-width:767px`; 6 component tests (`ResponsiveSheets.test.jsx`).
 
-- [ ] Task R4: Visual/a11y verification
+- [x] Task R4: Visual/a11y verification
   - Acceptance: screenshots 320/375/1440 both themes; pixel-diff 1440/768 = 0; axe 0 phone + desktop both themes; gates green
   - Verify: `review-artifacts/slice2/responsive/` · Files: docs
+  - Note: pixel-diff **12/12 = 0 px (maxΔ0)** vs O-16A baselines (1440/768 × dark/light × board/drawer/create modal); axe **16/16 = 0 violations** (320/1440 × dark/light × drawer/create/palette/lightbox); keyboard walk + palette-over-drawer + lightbox arrows/Escape PASS; 320/375 no h-scroll, 0 sheet controls <44px. Artifacts `review-artifacts/slice2/responsive/sheets/`.
 
 ### Checkpoint: Complete (R2 Responsive)
-- [ ] Spec success criteria 1–7 met; Human review; then `pwa`
+- [x] Spec success criteria 1–7 met (pixel-diff 0, axe 0, keyboard/touch verified; R3 `d18cd87` + `c61d438`)
+- [ ] Human review; then `pwa`

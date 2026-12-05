@@ -475,3 +475,4 @@ Sources: `spec/SPEC-customers.md` (approved), `spec/capability-map.md`,
 - `2026-12-05 [Code]` FIXED O-16A @ `1f21f3c` (R1 `ff66731`, R2 `1f21f3c`) — gates: 413 tests, lint clean, build pass; pixel-diff 1440/768 = 0 px (12/12 screens, dark+light); axe 320 light/dark 0/0 (board).
 - `2026-12-05 [Reviewer]` VERIFIED O-16A @ `1f21f3c` — gates 413 tests/41 files, lint 0, build 0; phone 320/375 no h-scroll, 2×2 KPI, 44px arrows, lane ::before; axe 320 & 1440 light/dark 0/0; 12/12 parity byte-identical; touch/keyboard functional PASS.
 - `2026-12-05 [Coordinator]` O-16A verified. Starting **O-16B**: R3 phone sheets (drawer/modals/palette/lightbox below `md`) + R4 visual/a11y verification (320/375/1440 screenshots, pixel-diff ≥768 = 0, axe phone+desktop, gates). Reviewer gate before Human eyeball.
+- `2026-12-05 [Code]` CLAIM O-16B — phone sheets (R3) + verification (R4); CSS-first, strict ≥768 pixel guard; will post FIXED @ <sha>.
