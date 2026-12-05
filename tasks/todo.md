@@ -278,7 +278,7 @@ lightbox = that order's photos.
 ### Checkpoint: Data foundation
 - [x] Migration verified on temp data; helpers/API green; build passes (reviewer gate before UI)
 
-- [ ] Task P4: DropZone camera capture + clipboard paste
+- [x] Task P4: DropZone camera capture + clipboard paste
   - Acceptance: drag/browse/camera/paste all flow into upload; compression in pipeline; keyboard + AA
   - Verify: component tests + manual
   - Dependencies: P3 · Files: `src/components/DropZone.jsx`, tests

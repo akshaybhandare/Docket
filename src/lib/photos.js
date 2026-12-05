@@ -51,6 +51,14 @@ function canvasToBlob(canvas, type, quality) {
   })
 }
 
+// Shared upload pipeline: every source (drag, browse, camera, clipboard) goes
+// through the same best-effort compression before it reaches PocketBase.
+export async function prepareFilesForUpload(files = []) {
+  const list = Array.from(files ?? [])
+  if (list.length === 0) return []
+  return Promise.all(list.map((file) => compressImage(file)))
+}
+
 export async function compressImage(
   file,
   {

@@ -1,7 +1,7 @@
 import { pb, canUsePocketBase } from '../pocketbase'
 import { keysFor, matchCustomer, normalizeName, normalizePhone } from './customers'
 import { detachOrderPatch, reorderedPositions } from './editing'
-import { validateCaption } from './photos'
+import { prepareFilesForUpload, validateCaption } from './photos'
 
 function relationId(value) {
   if (Array.isArray(value)) return value[0] ?? null
@@ -512,9 +512,13 @@ export async function upsertOrderPhotoMeta(orderId, filename, { caption } = {}) 
 
 export async function uploadOrderPhotos(orderId, files, existing = []) {
   if (!canUsePocketBase() || files.length === 0) return []
+  // Compress on the shared upload path so the create modal, drawer, and order
+  // modal all honour the 1.5 MB / 1600 px / JPEG 0.85 rule. The helper returns
+  // the original file if compression fails, so uploads never stall.
+  const prepared = await prepareFilesForUpload(files)
   const fd = new FormData()
   for (const name of existing) fd.append('photos', name)
-  for (const f of files) fd.append('photos', f)
+  for (const f of prepared) fd.append('photos', f)
   const updated = await pb.collection('orders').update(orderId, fd)
   const uploaded = mapOrder(updated).photos
 
