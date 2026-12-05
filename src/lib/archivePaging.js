@@ -58,6 +58,23 @@ export function appendUniqueRows(existing, incoming) {
   return rows
 }
 
+// R2 search extension: the next page to fetch when the palette has no archived
+// match yet. Returns null once every archive row is loaded (or when the total
+// is unknown/empty) so an interaction can never fetch past the archive end.
+export function nextArchivePage(
+  loadedCount,
+  total,
+  perPage = ARCHIVE_PAGE_SIZE
+) {
+  const loaded = Math.max(0, Math.floor(Number(loadedCount) || 0))
+  const count = Math.floor(Number(total))
+  const size = positiveInt(perPage, ARCHIVE_PAGE_SIZE)
+
+  if (!Number.isFinite(count) || count <= 0 || loaded >= count) return null
+  if (loaded <= 0) return 1
+  return Math.floor((loaded - 1) / size) + 2
+}
+
 // Apply a scoped realtime consignment event to the Archive screen's loaded
 // page state. Rows carry their orders from the archive fetch, so an update
 // event (summary only) must preserve them.

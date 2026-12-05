@@ -3,6 +3,7 @@ import {
   ARCHIVE_PAGE_SIZE,
   appendUniqueRows,
   applyArchiveRealtime,
+  nextArchivePage,
   normalizeArchivePage,
   paginateArchiveList,
 } from './archivePaging'
@@ -45,6 +46,30 @@ describe('paginateArchiveList (fixtures paging)', () => {
       items: [],
       total: 2,
     })
+  })
+})
+
+describe('nextArchivePage (bounded search extension)', () => {
+  it('returns the page after the loaded rows until the total is reached', () => {
+    expect(nextArchivePage(50, 120)).toBe(2)
+    expect(nextArchivePage(100, 120)).toBe(3)
+    expect(nextArchivePage(3, 5)).toBe(2)
+  })
+
+  it('returns page 1 when nothing is loaded yet', () => {
+    expect(nextArchivePage(0, 5)).toBe(1)
+  })
+
+  it('stops at the total so search never fetches past the archive end', () => {
+    expect(nextArchivePage(120, 120)).toBeNull()
+    expect(nextArchivePage(2, 2)).toBeNull()
+    expect(nextArchivePage(50, 0)).toBeNull()
+    expect(nextArchivePage(0, 0)).toBeNull()
+  })
+
+  it('uses the default 50-row page size', () => {
+    expect(ARCHIVE_PAGE_SIZE).toBe(50)
+    expect(nextArchivePage(50, 51)).toBe(2)
   })
 })
 

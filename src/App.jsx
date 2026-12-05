@@ -14,6 +14,7 @@ import * as api from './lib/api'
 import {
   ARCHIVE_PAGE_SIZE,
   appendUniqueRows,
+  nextArchivePage,
   normalizeArchivePage,
   paginateArchiveList,
 } from './lib/archivePaging'
@@ -154,6 +155,10 @@ export default function App() {
   const [searchActive, setSearchActive] = useState(0)
   const [searchLoading, setSearchLoading] = useState(false)
   const [searchArchived, setSearchArchived] = useState([])
+  // Pages fetched on demand to extend the palette beyond the loaded archive
+  // pages. Kept separate from `searchArchived` so a deep-link still resolves
+  // the result by id (the page itself is not part of the archive pager).
+  const [searchExtended, setSearchExtended] = useState([])
   const [searchCustomerRecords, setSearchCustomerRecords] = useState([])
   const [detailCache, setDetailCache] = useState(() => new Map())
   const [highlightOrderId, setHighlightOrderId] = useState(null)
@@ -166,6 +171,7 @@ export default function App() {
   const localCustomers = useRef([])
   const archiveCache = useRef([])
   const searchLoadedRef = useRef(false)
+  const searchExtendTermRef = useRef(null)
   const highlightTimerRef = useRef(null)
   const updateToastShown = useRef(false)
   const toastId = useRef(0)
@@ -484,10 +490,10 @@ export default function App() {
     () =>
       mergeSearchConsignments(
         consignments,
-        pbConfigured ? searchArchived : [],
+        pbConfigured ? appendUniqueRows(searchArchived, searchExtended) : [],
         detailCache
       ),
-    [consignments, searchArchived, detailCache]
+    [consignments, searchArchived, searchExtended, detailCache]
   )
 
   const searchCustomerEntries = useMemo(
@@ -504,6 +510,19 @@ export default function App() {
     () => searchAll({ customers: searchCustomerEntries, consignments: searchConsignments, query: searchTerm }).groups,
     [searchCustomerEntries, searchConsignments, searchTerm]
   )
+
+  // True when the current query has no archived match at all — the trigger for
+  // fetching one more archive page (bounded by the reported total).
+  const archivedMatchCount = useMemo(() => {
+    if (!pbConfigured || !searchTerm) return 0
+    let count = 0
+    for (const group of searchGroups) {
+      for (const item of group.allItems ?? []) {
+        if (item.archived) count += 1
+      }
+    }
+    return count
+  }, [searchGroups, searchTerm])
 
   function resetSearch() {
     setSearchQuery('')
@@ -772,11 +791,62 @@ export default function App() {
           page === 1
             ? normalized.items
             : appendUniqueRows(archiveCache.current, normalized.items)
+        // Every page the Archive view loads joins the palette's search source.
+        setSearchArchived((prev) => appendUniqueRows(prev, normalized.items))
         return normalized
       })
     },
     [consignments]
   )
+
+  // Palette search extension: when the current query has no archived match and
+  // the server reports more rows than are loaded, fetch exactly one more page
+  // for this debounce settle. The term guard prevents a page cascade and
+  // `nextArchivePage` stops at the reported total (no unbounded fetch).
+  useEffect(() => {
+    if (!pbConfigured || !searchOpen || !searchTerm) {
+      searchExtendTermRef.current = null
+      return undefined
+    }
+    if (searchArchived.length === 0) return undefined
+    if (archivedMatchCount > 0) return undefined
+    if (typeof archivedTotal !== 'number') return undefined
+    if (searchExtendTermRef.current === searchTerm) return undefined
+    if (typeof api.listArchivedConsignments !== 'function') return undefined
+
+    const seen = new Set()
+    for (const row of [...searchArchived, ...searchExtended]) {
+      if (row?.id) seen.add(row.id)
+    }
+    const page = nextArchivePage(seen.size, archivedTotal)
+    if (!page) return undefined
+
+    searchExtendTermRef.current = searchTerm
+    let cancelled = false
+    Promise.resolve(api.listArchivedConsignments({ page, perPage: ARCHIVE_PAGE_SIZE }))
+      .then((result) => {
+        if (cancelled) return
+        const normalized = normalizeArchivePage(result, {
+          page,
+          perPage: ARCHIVE_PAGE_SIZE,
+        })
+        setSearchExtended((prev) => appendUniqueRows(prev, normalized.items))
+      })
+      .catch(() => {
+        // Degrade to the archive rows already in memory.
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [
+    searchOpen,
+    searchTerm,
+    archivedMatchCount,
+    archivedTotal,
+    searchArchived,
+    searchExtended,
+  ])
 
   const handleArchiveLoaded = useCallback(
     (total) => {
