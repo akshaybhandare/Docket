@@ -46,8 +46,8 @@ Reviewer/Fixer rules of engagement stay authoritative in
 
 **Slice 1 is complete and Human-approved. Slice 2 R1 Customers is approved and
 starting.** Read `spec/SPEC-customers.md`, `spec/capability-map.md`, and
-`tasks/plan.md` § Slice 2 — R1 Customers. Current order: **O-10A** (C1 migration +
-C2 lib + C3 API), then O-10B (C4–C6 UI). Gates: 111 tests, lint clean, build
+`tasks/plan.md` § Slice 2 — R1 Customers. O-10A verified; current order: **O-10B1**
+(C4 create modal + two free-text sections), then O-10B2 (C5 drawer + C6 verify). Gates: 111 tests, lint clean, build
 pass; axe 0 both themes. Revert point for the light v2 + hero: `84fbc15`.
 
 ## Work queue
@@ -70,7 +70,8 @@ pass; axe 0 both themes. Revert point for the light v2 + hero: `84fbc15`.
 | SPEC-customers | — | **APPROVED** | Human | free-text sections, no measurement form |
 | Customers plan | — | **APPROVED** | Human | `tasks/plan.md` § Slice 2; tasks C1–C6 |
 | O-10A | — | **VERIFIED** | code + reviewer | `21fc3ff`/`1477210`; 145 tests; temp-dir up/down/up verified (repo `pb_data/` untouched) |
-| O-10B | — | NEXT | code | C4 create flow + C5 drawer + C6 verify |
+| O-10B1 | — | **IN PROGRESS** | code | C4 create-modal typeahead + two free-text sections |
+| O-10B2 | — | NEXT | code | C5 drawer edit/apply + C6 verification |
 | O-8 | — | VERIFIED | reviewer | `369255b` verified via Task 11 @ `36cf3d4` |
 
 ---
@@ -349,3 +350,4 @@ Sources: `spec/SPEC-customers.md` (approved), `spec/capability-map.md`,
 - `2026-12-05 [Code]` CLAIM O-10A — Slice 2 R1 Customers data foundation (C1 additive migration + backfill, C2 identity lib, C3 customer API); TDD, temp-dir migration verification; will post FIXED O-10A @ <sha>.
 - `2026-12-05 [Code]` FIXED O-10A @ `21fc3ff` (+ `1477210` down-verify) — gates: **145 tests**, lint clean, build pass. Migration up/down/up verified on temp `--dir` with 4 legacy consignments → 2 deduped customers, all linked, `customer` text preserved, public rules 200. Free-text profile/consignment fields; no measurement form. Reviewer: verify data foundation before O-10B.
 - `2026-12-05 [Reviewer]` VERIFIED O-10A @ `21fc3ff` (+`1477210`) — independent temp `--dir` run (exit 0): 4 legacy → 2 deduped customers, 4/4 linked, `customer` text preserved, public rules 200, 2 indexes; down/up removed only new fields + customers collection, preserving 4 rows + text; repo `pb_data/` hashes identical before/after. C2 phone-first/name fallback/ambiguous-list/snapshot verbatim; C3 helpers + backward-compatible `createConsignment`; gates **145 tests** / lint clean / build pass; no forbidden files. O-10B (C4–C6) unblocked.
+- `2026-12-05 [Coordinator]` O-10A VERIFIED committed (`02112c7`). Split UI into **O-10B1** (C4 create modal: customer typeahead, auto-fill, two free-text sections, Remember toggle) and **O-10B2** (C5 drawer edit/apply + C6 migration/axe/screenshots). Code: claim O-10B1, no drawer work yet.
