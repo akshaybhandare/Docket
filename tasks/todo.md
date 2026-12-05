@@ -193,10 +193,10 @@ Source spec: `spec/SPEC-lifecycle.md` · Plan: `tasks/plan.md` § Slice 2 — R1
   - Verify: component test
   - Dependencies: L5 · Files: `DetailDrawer.jsx`, tests
 
-- [ ] Task L8: Migration + visual/a11y verification
+- [x] Task L8: Migration + visual/a11y verification
   - Acceptance: temp-PB backfill clean; axe 0; gates green
   - Verify: script + screenshots `review-artifacts/slice2/lifecycle/`
   - Dependencies: L6, L7 · Files: scripts/docs
 
 ### Checkpoint: Complete (R1 Lifecycle)
-- [ ] Spec success criteria 1–7 met; Human review; ready for `editing`
+- [x] Spec success criteria 1–7 met (reviewer self-check 36/36, axe 0); **Human eyeball pending**; then `editing`
