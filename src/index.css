@@ -37,21 +37,22 @@
 
   --c-obsidian: 246 248 247;
   --c-charcoal: 255 255 255;
-  --c-elevated: 238 240 239;
+  --c-elevated: 255 255 255;
   --c-ivory: 0 0 0;
-  --c-stone: 92 92 92;
+  --c-stone: 74 74 74;
   --c-slate-muted: 90 100 114;
   --c-terracotta: 122 82 0;
+  --c-amber: 240 168 0;
   --c-sage: 47 107 74;
   --c-crimson: 161 61 61;
   --c-link: 0 113 187;
 
   --c-carbon: 15 14 18;
-  --c-band-text: 245 241 235;
+  --c-band-text: 246 248 247;
   --c-band-muted: 178 178 178;
   --c-band-warn: 240 168 0;
   --c-band-ready: 143 194 160;
-  --c-band-progress: 245 241 235;
+  --c-band-progress: 246 248 247;
 
   --c-focus: 0 0 0;
 }
@@ -234,15 +235,17 @@
 }
 
 [data-theme='light'] .hairline {
-  border-color: #e5e5e5;
+  border-color: #d8d8d8;
 }
 
 [data-theme='light'] .hairline-strong {
   border-color: #000000;
 }
 
+/* Ink rule under the header, not a faint stitch */
 [data-theme='light'] .stitch-divider {
-  background-image: linear-gradient(to right, #e5e5e5 55%, rgba(229, 229, 229, 0) 0%);
+  background-image: none;
+  border-bottom: 1px solid #000000;
 }
 
 [data-theme='light'] .ready-glow {
@@ -307,6 +310,14 @@
   outline-offset: 2px;
 }
 
+/* Inputs/selects suppress the global outline; restore the ink ring in light */
+[data-theme='light'] input:focus-visible,
+[data-theme='light'] select:focus-visible,
+[data-theme='light'] textarea:focus-visible {
+  outline: 2px solid #000000;
+  outline-offset: 2px;
+}
+
 /* White-alpha utilities from the dark palette need steel equivalents */
 [data-theme='light'] [class*='border-white'] {
   border-color: #e5e5e5;
@@ -318,6 +329,7 @@
 
 /* R-019: light AA — solid muted text, no alpha muting (dark untouched) */
 [data-theme='light'] .text-stone\/35,
+[data-theme='light'] .text-stone\/40,
 [data-theme='light'] .text-stone\/50,
 [data-theme='light'] .text-stone\/60,
 [data-theme='light'] .text-stone\/70,
@@ -331,9 +343,154 @@
   color: rgb(var(--c-terracotta));
 }
 
+[data-theme='light'] .text-sage\/70,
 [data-theme='light'] .text-sage\/85,
-[data-theme='light'] .text-sage\/70 {
+[data-theme='light'] .text-sage\/90 {
   color: rgb(var(--c-sage));
+}
+
+/* No alpha-muted ink in light; primary content is solid ink */
+[data-theme='light'] .text-ivory\/80,
+[data-theme='light'] .text-ivory\/85,
+[data-theme='light'] .text-ivory\/90 {
+  color: rgb(var(--c-ivory));
+}
+
+/* Graphite is allowed on carbon bands, but never alpha-muted */
+[data-theme='light'] .text-bandMuted\/75 {
+  color: rgb(var(--c-band-muted));
+}
+
+[data-theme='light'] .placeholder\:text-stone\/50::placeholder {
+  color: rgb(var(--c-stone));
+}
+
+/* ---------------------------------------------------------------------------
+   Light-theme punch — decisive contrast while keeping TE: 0 radius, flat,
+   no shadows/gradients, amber rationed. Dark rules above stay untouched.
+--------------------------------------------------------------------------- */
+
+/* White cards on canvas with a deliberate hairline; ink on hover */
+[data-theme='light'] .swimlane-row,
+[data-theme='light'] .order-card {
+  background-color: #ffffff;
+  border-color: #d8d8d8;
+}
+
+/* Lanes read as canvas fields between white cards; ink rules between lanes */
+[data-theme='light'] .lane {
+  background-color: #f6f8f7;
+  border-color: #d8d8d8;
+  border-left-color: #000000;
+}
+
+/* Ink rule under the board header */
+[data-theme='light'] .board-head {
+  border-bottom-color: #000000;
+}
+
+/* Carbon anchor: KPI strip reads as one solid #0f0e12 band */
+[data-theme='light'] .kpi-strip {
+  background-color: rgb(var(--c-carbon));
+  border: 1px solid rgb(var(--c-carbon));
+  gap: 0;
+}
+
+[data-theme='light'] .kpi-strip .kpi-cell {
+  background-color: transparent;
+  border: 0;
+  border-left: 1px solid rgb(246 248 247 / 0.16);
+  border-radius: 0;
+  min-width: 0;
+  padding: 16px 18px;
+}
+
+[data-theme='light'] .kpi-strip .kpi-cell:first-child {
+  border-left: 0;
+}
+
+[data-theme='light'] .kpi-strip .kpi-value {
+  font-size: 40px;
+  line-height: 1.11;
+  font-weight: 300;
+  margin-top: 8px;
+}
+
+/* Solid state badges — signal, never a translucent wash */
+[data-theme='light'] .badge {
+  border-radius: 0;
+}
+
+[data-theme='light'] .badge-due {
+  background-color: rgb(var(--c-amber));
+  border-color: rgb(var(--c-amber));
+  color: #000000;
+}
+
+[data-theme='light'] .badge-overdue {
+  background-color: rgb(var(--c-crimson));
+  border-color: rgb(var(--c-crimson));
+  color: #ffffff;
+}
+
+[data-theme='light'] .badge-ready {
+  background-color: rgb(var(--c-sage));
+  border-color: rgb(var(--c-sage));
+  color: #ffffff;
+}
+
+[data-theme='light'] .badge-neutral {
+  background-color: #f6f8f7;
+  border-color: #d8d8d8;
+  color: #000000;
+}
+
+/* Amber warning surfaces sit solid, not washed */
+[data-theme='light'] .alert-amber {
+  background-color: rgb(var(--c-amber));
+  border-color: #000000;
+  color: #000000;
+}
+
+/* Destructive control and full-screen photo viewer keep readable ink/white */
+[data-theme='light'] .bg-crimson\/90 {
+  background-color: rgb(var(--c-crimson));
+  color: #ffffff;
+}
+
+[data-theme='light'] .photo-preview figcaption {
+  color: #f6f8f7;
+}
+
+/* Solid black primary actions; hover flips to white + ink hairline */
+[data-theme='light'] .btn-primary {
+  background-color: #000000;
+  color: #f6f8f7;
+  border: 1px solid #000000;
+}
+
+[data-theme='light'] .btn-primary:hover {
+  background-color: #ffffff;
+  color: #000000;
+  border-color: #000000;
+}
+
+/* Text links use the TE link blue */
+[data-theme='light'] .action-link {
+  color: rgb(var(--c-link));
+}
+
+[data-theme='light'] .action-link:hover {
+  color: #000000;
+}
+
+/* Hierarchy: 400 allowed for labels ≤13px; hairline 300 stays at 19px+ */
+[data-theme='light'] .text-\[10px\],
+[data-theme='light'] .text-\[11px\],
+[data-theme='light'] .text-\[13px\],
+[data-theme='light'] .text-xs,
+[data-theme='light'] .font-mono {
+  font-weight: 400;
 }
 
 [data-theme='light'] ::selection {

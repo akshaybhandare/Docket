@@ -94,7 +94,7 @@ export function AttachOrderModal({ order, consignments = [], onClose, onAttach, 
             <button
               type="submit"
               disabled={!target || submitting}
-              className="px-5 py-2 rounded-xl bg-ivory text-obsidian text-xs font-semibold hover:bg-ivory/90 transition-colors shadow-lg shadow-black/30 border-0 disabled:opacity-50"
+              className="btn-primary px-5 py-2 rounded-xl bg-ivory text-obsidian text-xs font-semibold hover:bg-ivory/90 transition-colors shadow-lg shadow-black/30 border-0 disabled:opacity-50"
             >
               {submitting ? 'Attaching…' : 'Attach'}
             </button>

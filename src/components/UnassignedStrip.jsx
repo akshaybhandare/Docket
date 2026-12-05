@@ -20,7 +20,7 @@ export function UnassignedStrip({ orders, onAttach }) {
           <button
             type="button"
             onClick={() => onAttach(o)}
-            className="text-terracotta hover:text-terracotta/80 text-[11px] font-mono uppercase tracking-wider bg-transparent border-0 p-0 cursor-pointer"
+            className="action-link text-terracotta hover:text-terracotta/80 text-[11px] font-mono uppercase tracking-wider bg-transparent border-0 p-0 cursor-pointer"
           >
             Attach
           </button>

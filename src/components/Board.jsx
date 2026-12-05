@@ -2,9 +2,9 @@ import { getConsignmentStats } from '../lib/stats'
 import { ConsignmentRow } from './ConsignmentRow'
 
 const columnMeta = [
-  { status: 'YET_TO_START', label: 'Yet to Start', dot: 'bg-slateMuted', headerClass: 'text-stone', badgeClass: 'bg-charcoal border hairline text-stone' },
-  { status: 'IN_PROGRESS', label: 'In Progress', dot: 'bg-terracotta', headerClass: 'text-terracotta/90', badgeClass: 'bg-terracotta/10 border border-terracotta/25 text-terracotta' },
-  { status: 'FINISHED', label: 'Finished', dot: 'bg-sage', headerClass: 'text-sage/90', badgeClass: 'bg-sage/10 border border-sage/25 text-sage' },
+  { status: 'YET_TO_START', label: 'Yet to Start', dot: 'bg-slateMuted', headerClass: 'text-stone', badgeClass: 'badge-neutral bg-charcoal border hairline text-stone' },
+  { status: 'IN_PROGRESS', label: 'In Progress', dot: 'bg-terracotta', headerClass: 'text-terracotta/90', badgeClass: 'badge-due bg-terracotta/10 border border-terracotta/25 text-terracotta' },
+  { status: 'FINISHED', label: 'Finished', dot: 'bg-sage', headerClass: 'text-sage/90', badgeClass: 'badge-ready bg-sage/10 border border-sage/25 text-sage' },
 ]
 
 export function Board({
@@ -32,7 +32,7 @@ export function Board({
   return (
     <div className="overflow-x-auto pb-4">
       <div className="min-w-[960px]">
-        <div className="sticky top-0 z-20 grid grid-cols-[270px_1fr_1fr_1fr] gap-3 py-3 px-2 bg-obsidian/90 backdrop-blur-md border-b hairline mb-3">
+        <div className="board-head sticky top-0 z-20 grid grid-cols-[270px_1fr_1fr_1fr] gap-3 py-3 px-2 bg-obsidian/90 backdrop-blur-md border-b hairline mb-3">
           <div className="flex items-center justify-between px-2">
             <span className="text-[11px] font-mono uppercase tracking-[0.2em] text-stone">
               Consignment

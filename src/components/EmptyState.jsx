@@ -11,7 +11,7 @@ export function EmptyState({ mode, onCreate, onResetFilter }) {
         <button
           type="button"
           onClick={onCreate}
-          className="mt-4 px-4 py-2 rounded-xl bg-ivory text-obsidian text-xs font-semibold hover:bg-ivory/90 transition-colors shadow-lg shadow-black/30 border-0"
+          className="btn-primary mt-4 px-4 py-2 rounded-xl bg-ivory text-obsidian text-xs font-semibold hover:bg-ivory/90 transition-colors shadow-lg shadow-black/30 border-0"
         >
           New Consignment
         </button>

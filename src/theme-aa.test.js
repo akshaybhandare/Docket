@@ -10,7 +10,7 @@ describe('R-019 light AA overrides', () => {
     for (const shade of ['35', '50', '60', '70', '75', '80']) {
       expect(css).toContain(`[data-theme='light'] .text-stone\\/${shade}`)
     }
-    expect(lightBlock).toContain('--c-stone: 92 92 92')
+    expect(lightBlock).toContain('--c-stone: 74 74 74')
   })
 
   it('maps alpha terracotta/sage text utilities to solid colors in light', () => {

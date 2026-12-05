@@ -7,7 +7,7 @@ const kpis = [
 
 export function KpiStrip({ summary }) {
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 lg:gap-3" data-testid="kpi-strip">
+    <div className="kpi-strip grid grid-cols-2 sm:grid-cols-4 gap-2.5 lg:gap-3" data-testid="kpi-strip">
       {kpis.map((k) => {
         const value = summary[k.key]
         const urgent = k.key === 'due48hPieces' && value > 0
@@ -16,7 +16,7 @@ export function KpiStrip({ summary }) {
         return (
           <div
             key={k.key}
-            className="px-3.5 py-2.5 rounded-xl bg-carbon/90 border hairline flex flex-col justify-between min-w-[132px]"
+            className="kpi-cell px-3.5 py-2.5 rounded-xl bg-carbon/90 border hairline flex flex-col justify-between min-w-[132px]"
           >
             <div className="flex items-center gap-1.5">
               <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />
@@ -24,7 +24,7 @@ export function KpiStrip({ summary }) {
                 {k.label}
               </span>
             </div>
-            <div className={`mt-1 font-mono text-xl font-semibold ${accent} tabular-nums`}>{value}</div>
+            <div className={`kpi-value mt-1 font-mono text-xl font-semibold ${accent} tabular-nums`}>{value}</div>
           </div>
         )
       })}

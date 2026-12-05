@@ -1,7 +1,7 @@
 const styles = {
-  YET_TO_START: 'bg-slateMuted/15 border-slateMuted/30 text-slateMuted',
-  IN_PROGRESS: 'bg-terracotta/15 border-terracotta/30 text-terracotta',
-  FINISHED: 'bg-sage/15 border-sage/30 text-sage',
+  YET_TO_START: 'badge-neutral bg-slateMuted/15 border-slateMuted/30 text-slateMuted',
+  IN_PROGRESS: 'badge-due bg-terracotta/15 border-terracotta/30 text-terracotta',
+  FINISHED: 'badge-ready bg-sage/15 border-sage/30 text-sage',
 }
 
 const labels = {

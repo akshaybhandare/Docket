@@ -127,7 +127,7 @@ export function CreateModal({ onClose, onSubmit, allowPhotos = false, submitting
             <div
               role="alert"
               data-testid="deadline-warning"
-              className="px-3.5 py-2.5 rounded-xl bg-terracotta/10 border border-terracotta/30 text-xs text-terracotta flex items-center gap-2"
+              className="alert-amber px-3.5 py-2.5 rounded-xl bg-terracotta/10 border border-terracotta/30 text-xs text-terracotta flex items-center gap-2"
             >
               <AlertTriangle size={16} className="shrink-0" />
               <span>One or more garment deadlines are set after the parent consignment deadline.</span>
@@ -142,7 +142,7 @@ export function CreateModal({ onClose, onSubmit, allowPhotos = false, submitting
               <button
                 type="button"
                 onClick={() => setRows((prev) => [...prev, blankRow()])}
-                className="inline-flex items-center gap-1 text-xs font-medium text-terracotta hover:text-terracotta/80 transition-colors bg-transparent border-0 p-0"
+                className="action-link inline-flex items-center gap-1 text-xs font-medium text-terracotta hover:text-terracotta/80 transition-colors bg-transparent border-0 p-0"
               >
                 <Plus size={14} strokeWidth={2.2} />
                 Add Garment
@@ -218,7 +218,7 @@ export function CreateModal({ onClose, onSubmit, allowPhotos = false, submitting
             <button
               type="submit"
               disabled={submitting}
-              className="px-5 py-2 rounded-xl bg-ivory text-obsidian text-xs font-semibold hover:bg-ivory/90 transition-colors shadow-lg shadow-black/30 border-0 disabled:opacity-60"
+              className="btn-primary px-5 py-2 rounded-xl bg-ivory text-obsidian text-xs font-semibold hover:bg-ivory/90 transition-colors shadow-lg shadow-black/30 border-0 disabled:opacity-60"
             >
               {submitting ? 'Creating…' : 'Create Consignment'}
             </button>

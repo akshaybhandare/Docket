@@ -310,7 +310,7 @@ export default function App() {
           <div
             role="status"
             data-testid="demo-banner"
-            className="mt-4 px-4 py-3 rounded-xl bg-terracotta/10 border border-terracotta/30 text-xs text-terracotta flex items-center gap-2"
+            className="alert-amber mt-4 px-4 py-3 rounded-xl bg-terracotta/10 border border-terracotta/30 text-xs text-terracotta flex items-center gap-2"
           >
             <span className="w-2 h-2 rounded-full bg-terracotta shrink-0" />
             Demo data — PocketBase not connected. Set <code className="font-mono">VITE_POCKETBASE_URL</code> in{' '}
@@ -335,7 +335,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setCreateOpen(true)}
-              className="lg:hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-ivory text-obsidian text-xs font-semibold hover:bg-ivory/90 transition-colors shadow-lg shadow-black/30 border-0"
+              className="btn-primary lg:hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-ivory text-obsidian text-xs font-semibold hover:bg-ivory/90 transition-colors shadow-lg shadow-black/30 border-0"
             >
               + New
             </button>
@@ -371,7 +371,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setCreateOpen(true)}
-                className="hidden lg:inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-ivory text-obsidian text-xs font-semibold tracking-wide hover:bg-ivory/90 active:scale-[0.98] transition-all shadow-lg shadow-black/40 border-0"
+                className="btn-primary hidden lg:inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-ivory text-obsidian text-xs font-semibold tracking-wide hover:bg-ivory/90 active:scale-[0.98] transition-all shadow-lg shadow-black/40 border-0"
               >
                 + New Consignment
               </button>

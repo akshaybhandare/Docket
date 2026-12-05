@@ -20,7 +20,7 @@ function DeadlineBadge({ order, consignment }) {
 
   if (days < 0) {
     return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-crimson/15 border border-crimson/35 text-[11px] font-mono text-crimson">
+      <span className="badge badge-overdue inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-crimson/15 border border-crimson/35 text-[11px] font-mono text-crimson">
         <AlertTriangle size={11} strokeWidth={2.2} />
         Due {formatShortDate(effective)}
       </span>
@@ -29,7 +29,7 @@ function DeadlineBadge({ order, consignment }) {
 
   if (days <= 2 || earlierThanParent) {
     return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-terracotta/15 border border-terracotta/35 text-[11px] font-mono text-terracotta">
+      <span className="badge badge-due inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-terracotta/15 border border-terracotta/35 text-[11px] font-mono text-terracotta">
         <AlertTriangle size={11} strokeWidth={2.2} />
         Due {formatShortDate(effective)}
       </span>

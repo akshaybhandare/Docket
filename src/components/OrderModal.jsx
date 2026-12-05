@@ -163,7 +163,7 @@ export function OrderModal({ onClose, onSubmit, consignments = [], allowPhotos =
             <button
               type="submit"
               disabled={submitting}
-              className="px-5 py-2 rounded-xl bg-ivory text-obsidian text-xs font-semibold hover:bg-ivory/90 transition-colors shadow-lg shadow-black/30 border-0 disabled:opacity-60"
+              className="btn-primary px-5 py-2 rounded-xl bg-ivory text-obsidian text-xs font-semibold hover:bg-ivory/90 transition-colors shadow-lg shadow-black/30 border-0 disabled:opacity-60"
             >
               {submitting ? 'Creating…' : 'Create Order'}
             </button>

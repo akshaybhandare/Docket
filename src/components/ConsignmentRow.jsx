@@ -37,12 +37,12 @@ export function ConsignmentRow({
   const cd = getCountdownMeta(consignment.deadline)
 
   const badgeClass = stats.isReady
-    ? 'bg-sage/12 text-sage border-sage/30'
+    ? 'badge badge-ready bg-sage/12 text-sage border-sage/30'
     : cd.tone === 'crimson'
-      ? 'bg-crimson/15 text-crimson border-crimson/35'
+      ? 'badge badge-overdue bg-crimson/15 text-crimson border-crimson/35'
       : cd.tone === 'terracotta'
-        ? 'bg-terracotta/15 text-terracotta border-terracotta/35'
-        : 'bg-obsidian text-stone border-white/10'
+        ? 'badge badge-due bg-terracotta/15 text-terracotta border-terracotta/35'
+        : 'badge badge-neutral bg-obsidian text-stone border-white/10'
 
   const dimmed = drag && drag.consignmentId !== consignment.id
   const rowMatches = drag && drag.consignmentId === consignment.id
@@ -58,7 +58,7 @@ export function ConsignmentRow({
       : ''
     return (
       <div
-        className={`dropzone rounded-xl p-2 bg-obsidian/35 border hairline space-y-2.5 min-h-[126px] ${rowMatches ? 'valid-target' : ''} ${overClass}`}
+        className={`lane dropzone rounded-xl p-2 bg-obsidian/35 border hairline space-y-2.5 min-h-[126px] ${rowMatches ? 'valid-target' : ''} ${overClass}`}
         data-testid={`zone-${status}`}
         data-drop-consignment={consignment.id}
         data-drop-status={status}
@@ -151,7 +151,7 @@ export function ConsignmentRow({
             <StackedBar stats={stats} />
             {stats.isReady && (
               <div
-                className="mt-2.5 w-full py-2 px-3 rounded-xl bg-sage/15 border border-sage/40 text-sage text-[11px] font-mono uppercase tracking-[0.1em] font-medium text-center"
+                className="badge badge-ready mt-2.5 w-full py-2 px-3 rounded-xl bg-sage/15 border border-sage/40 text-sage text-[11px] font-mono uppercase tracking-[0.1em] font-medium text-center"
                 title="Mark Delivered arrives with the Archive slice"
               >
                 Ready for Pickup

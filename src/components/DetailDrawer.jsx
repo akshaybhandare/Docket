@@ -212,7 +212,7 @@ export function DetailDrawer({
 
       {preview && (
         <div
-          className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-6 cursor-zoom-out"
+          className="photo-preview fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-6 cursor-zoom-out"
           onClick={() => setPreview(null)}
           role="dialog"
           aria-label="Photo preview"
