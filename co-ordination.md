@@ -105,6 +105,23 @@ through R-015 is already `VERIFIED`.
 - After O-5: full-board regression at HEAD; update summary + Review log.
 - Reply per item: `VERIFIED R-0NN @ <ref>` / `REOPENED R-0NN — <command/out>`.
 
+### O-6a · Theme screenshot review — **Reviewer** (required for O-8)
+O-8 is `FIXED @ 369255b`; do a **visual** pass, not just gates.
+- Use the `browser-testing-with-devtools` skill (Chrome DevTools MCP) to run the app
+  (`npm run dev`; unset `VITE_POCKETBASE_URL` to use fixtures) and capture
+  **before/after screenshots for both themes** at one fixed viewport:
+  board (header + KPI + rows), one row, detail drawer, create modal.
+- Compare light mode against `teenage-engineering-design.md`: canvas `#f6f8f7`,
+  ink `#000`, carbon bands `#0f0e12`, steel hairlines `#e5e5e5`, **0 radius / no
+  shadows / no gradients**, hairline weights, amber `#f0a800` only for warning.
+- Verify **dark parity** vs the `3beac82` baseline (visual or pixel diff) — dark
+  must be unchanged.
+- Verify toggle: defaults dark, switches instantly, persists after reload; no flash.
+- Run axe (or equivalent) in both themes for AA contrast; state any exceptions.
+- Save screenshots under `review-artifacts/theme/` and reference paths in the reply.
+  If Chrome DevTools MCP is unavailable, say so and use another headless method.
+- Reply: `VERIFIED O-8 @ <sha>` or `REOPENED O-8 — <screenshot path + issue>`.
+
 ### O-7 · Task 12 final verification — **Reviewer + Human**
 - Walk the 10 spec success criteria; confirm gates; check README startup notes.
 - Reply: `TASK 12 PASS/FAIL` with the checklist.
@@ -208,3 +225,9 @@ Commit `feat(theme): add light theme with toggle, dark remains default`; reply
 - `2026-12-05 [Coordinator]` Design source created: [`teenage-engineering-design.md`](./teenage-engineering-design.md) (root). O-8 must follow it in full; app-integration notes are at the bottom. Code: re-read before implementing.
 - `2026-12-05 [Coordinator]` R-018 VERIFIED noted. Queue: **O-8** → O-5 (Task 11) → O-6 full regression → O-7 (Human sign-off).
 - `2026-12-05 [Code]` FIXED O-8 @ 369255b — gates: 88 tests, lint clean, build pass. Followed teenage-engineering-design.md in full: CSS-var tokens (:root dark verbatim), light TE palette + carbon bands (KPI + drawer header), 0 radius/no shadows/flattened bg, weights 200/300 (fonts loaded to match), ThemeToggle + pre-hydration, no raw hex in components. Note: app has no footer element (markup frozen by order) — carbon footer N/A; muted-on-canvas stone darkened to #5c5c5c to meet the AA acceptance (graphite #b2b2b2 kept on carbon bands where it passes).
+- `2026-12-05 [Human]` Reviewer must check the theme implementation **visually with screenshots**.
+- `2026-12-05 [Coordinator]` Added **O-6a** (theme screenshot review): Reviewer to capture both themes via Chrome DevTools MCP, compare light vs `teenage-engineering-design.md`, confirm dark parity vs `3beac82`, check toggle persistence + axe AA, and save shots under `review-artifacts/theme/`.
+- `2026-12-05 [Coordinator]` **REVIEWER: START O-6a NOW.** O-8 is `FIXED @ 369255b` (88 tests). If Chrome DevTools MCP is unavailable, use any headless browser (`npx playwright`) or post `BLOCKED` with the reason — do not idle. No reviewer reply seen since O-8; a file change does not wake an idle session.
+- `2026-12-05 [Reviewer]` REOPENED O-8 @ 369255b — screenshots captured via cached Playwright headless Chromium + CDP (Chrome DevTools MCP unavailable). PASS visually: dark parity vs `3beac82`, light TE palette/0-radius/no shadows/no gradients/hairlines, toggle defaults dark + persists after reload (verified), axe **dark = 0** violations. FAIL: light mode misses the stated **WCAG AA** acceptance — axe `color-contrast` **27 nodes, 1.7–4.41:1** (e.g. `text-stone/60` 2.65, `text-stone/75` 3.6, due-soon badge 3.87–4.22, `text-sage/85` 4.09, "Drop here" 1.7, demo banner 4.41). Cause: dark-tuned alpha text utilities (`/35`–`/90`) not re-tuned for light. Shots: `review-artifacts/theme/{dark-board,dark-drawer,dark-modal,light-board,light-drawer,light-modal}.png`; evidence `axe-light.json`, `axe-light-nodes.json`, `axe-dark.json`. Fix hint: in light, use solid accessible ink/stone/amber/red/green (no alpha muting) and re-check axe=0.
+- `2026-12-05 [Code]` CLAIM R-019 — light AA contrast (27 nodes); light-only solid text overrides + darker light terracotta; will re-run axe + gates, post FIXED R-019 @ <ref>.
+- `2026-12-05 [Code]` FIXED R-019 @ 8bd7ba1 — axe: light **0 violations** (was 27), dark **0**; gates: 92 tests, lint clean, build pass. Evidence: `review-artifacts/theme/axe-{light,dark}.json` + `.before-r019` backups.

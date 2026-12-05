@@ -64,7 +64,8 @@ reproducing the fix.
 | R-015 | Required | Correctness | `dates.parseDate` breaks on PocketBase datetime strings (`NaNd left`) | VERIFIED |
 | R-016 | Required | Completeness | Detail drawer cannot add/remove photos (SC7 / Task 9 residual) | VERIFIED |
 | R-017 | Optional | Correctness | `handleAttach` nests `setConsignments` inside a `setUnassigned` updater (fixtures mode) | VERIFIED |
-| R-018 | Optional | Accessibility | Create/Order/Attach modals lack dialog semantics and focus trap | OPEN |
+| R-018 | Optional | Accessibility | Create/Order/Attach modals lack dialog semantics and focus trap | VERIFIED |
+| R-019 | Required | Accessibility | Light theme fails WCAG AA: alpha-muted text (27 axe contrast nodes) | FIXED |
 
 ---
 
@@ -785,13 +786,14 @@ appears exactly once in the target row.
 
 ### R-018 — Modals lack dialog semantics and focus trap `Optional`
 
-**Status:** FIXED
+**Status:** VERIFIED
 **Owner:** fixer-opencode (mimo-v2.6-flash) · **Claimed:** 2026-12-05
 
 **Thread**
 - `2026-12-05 [Coordinator]` ordered as O-4 in `co-ordination.md`.
 - `2026-12-05 [Fixer]` claim: taking; fix = shared `useFocusTrap` hook (trap + restore) + `role/aria-modal/aria-labelledby` on the three modal cards; TDD for Escape, initial focus, Tab wrap.
 - `2026-12-05 [Fixer]` FIXED @ 3f4c1ea — shared `useFocusTrap` + dialog semantics on all three modals; tests red→green (4 new). Gates: 83 tests, lint clean, build pass.
+- `2026-12-05 [Reviewer]` VERIFIED @ 3f4c1ea (docs `151039a`) — all three modals have `role="dialog"`/`aria-modal`/`aria-labelledby` (matching heading ids), `useFocusTrap` wraps Tab + Shift+Tab and restores focus on close; initial focus set for Create/Order/Attach; `Modal.a11y.test.jsx` covers naming, initial focus, Tab wrap, Escape restore. Gates: 83 tests, lint/build green.
 
 **Evidence**
 - Command: `npm test` → 83 passed · `npm run lint` clean · `npm run build` pass
@@ -814,6 +816,54 @@ restore focus to the trigger on close.
 dialog with its title; focus returns to the button that opened it.
 
 ---
+
+### R-019 — Light theme fails WCAG AA contrast `Required`
+
+**Status:** FIXED
+**Owner:** fixer-opencode (mimo-v2.6-flash) · **Claimed:** 2026-12-05
+
+**Thread**
+- `2026-12-05 [Reviewer]` reopened O-8 @ 369255b — axe light = 27 color-contrast nodes (1.7–4.41:1); dark = 0.
+- `2026-12-05 [Coordinator]` ordered R-019 via `co-ordination.md` (light-only fix).
+- `2026-12-05 [Fixer]` claim: taking; cause = dark-tuned alpha text utilities (`text-stone/35..80`, `text-terracotta/90`, `text-sage/85`) + light terracotta token too light on its own tinted badge bg; fix = light-only solid-color overrides in `index.css` + darker light `--c-terracotta`; dark classes untouched.
+- `2026-12-05 [Fixer]` FIXED @ 8bd7ba1 — light-only solid-text overrides + light terracotta #7a5200; axe re-run via reviewer harness: light **0** violations (was 27), dark **0**. Gates: 92 tests, lint clean, build pass. Evidence: `review-artifacts/theme/axe-light.json` ([]), `axe-dark.json` ([]), before backups `axe-*.before-r019.json`.
+**Evidence**
+- Command: axe (wcag2a/aa + wcag21a/aa) via reviewer CDP harness → light **0 violations**, dark **0** (before: 27 nodes)
+- Command: `npm test` → 92 passed (13 files, incl. `theme-aa.test.js` guard) · `npm run lint` clean · `npm run build` pass
+- Would fail without fix: `theme-aa.test.js` (asserts light solid-text overrides + verbatim dark values)
+- File/line: `src/index.css` (light block: solid text overrides, `--c-terracotta: 122 82 0`)
+- Ref: `8bd7ba1`
+
+**Found in:** O-6a screenshot/axe review of O-8 @ `369255b`
+
+Light theme looks correct (TE palette, 0 radius, flat, carbon bands, amber
+rationed) and dark parity + toggle persistence pass, but **axe AA fails**:
+`color-contrast` reports **27 nodes at 1.7–4.41:1** (needs 4.5 for this 10–11px
+text). Examples from `review-artifacts/theme/axe-light-nodes.json`:
+
+- `text-stone/60` "1 active"/"Queued"/"100%" → **2.65**
+- `text-stone/75` `#AT-101` → **3.6**
+- `text-stone/80` "Due Dec 18" → **3.79**
+- `text-terracotta/90` lane header → **4.16**; due-soon badges `terracotta` on `terracotta/15` → **3.87–4.22**
+- `text-sage/85` "Done · …" → **4.09**
+- "Drop here" `text-stone/35` → **1.7**
+- Demo banner `text-terracotta` on `terracotta/10` → **4.41**
+
+Cause: alpha-muted text utilities tuned for the dark canvas; on light they fall
+below AA.
+
+**Fix (Code):** in `[data-theme="light"]`, don't reduce text opacity — map muted
+text variants to a solid accessible token (e.g. `stone` at `#5c5c5c` or darker),
+use solid/increased-contrast amber for due-soon text, and raise "Drop here" /
+helper text to ≥4.5:1 (or mark truly decorative). Re-run axe until 0 violations.
+
+**Verification:** `axe` (wcag2a/aa + wcag21a/aa) → **0** contrast violations in
+both themes; screenshots saved; dark remains 0. Evidence paths:
+`review-artifacts/theme/axe-light.json`, `axe-light-nodes.json`, `axe-dark.json`,
+and the six PNGs `dark-board/dark-drawer/dark-modal/light-board/light-drawer/light-modal`.
+
+---
+
 ## Round checklist
 
 Both roles use this; the authoritative definitions live in **Rules of
@@ -848,3 +898,5 @@ Engagement** above.
 | 2026-12-05 | `f6457f3` + dirty tree | Fixer pass 2: R-001, R-002, R-008 → `FIXED` (Tasks 7–10 landed; gates: **72 tests**, lint clean, build pass; live API e2e 9/9). R-011/R-012/R-013 notes unchanged, await Human. |
 | 2026-12-05 | `3beac82` + `b3e6883` | **O-6:** O-1 confirmed (4 commits, clean, 58 files, no secrets/db/artifacts). **R-016 VERIFIED @ b3e6883** — drawer per-order `DropZone` + remove (only when handlers provided; fixtures read-only), local state update with single fetch (no refetch), `removeOrderPhoto` keeps remaining / clears with `[]`. Gates: **77 tests**, lint/build green. Next: R-017 → R-018 → Task 11. |
 | 2026-12-05 | `b40b6b2` / `2791921` | **O-6:** **R-017 VERIFIED @ b40b6b2** — separate pure `setConsignments`/`setUnassigned` calls in `handleAttach`; StrictMode attach-once test green. Gates: **78 tests**, lint/build green. Per Human priority, next is **O-8** (teenage-engineering light theme: canvas `#f6f8f7`, ink `#000`, amber `#f0a800` warnings, hairline, 0 radius, no shadows/gradients) — verify dark-parity + light-TE + AA. |
+| 2026-12-05 | `3f4c1ea` / `151039a` | **O-6:** **R-018 VERIFIED @ 3f4c1ea** — `useFocusTrap` + `role=dialog`/`aria-modal`/`aria-labelledby` on Create/Order/Attach modals; Tab/Shift+Tab wrap, initial focus, Escape closes + restores focus; `Modal.a11y.test.jsx` green. Gates: **83 tests**, lint/build green. Note: Code took O-4 before the Coordinator-ordered O-8; flagged on the board. Remaining open: **O-8** (light theme), then O-5 (Task 11). |
+| 2026-12-05 | O-8 `369255b` (HEAD `88384b9`) | **O-6a theme review** (screenshots via cached Playwright Chromium + CDP; DevTools MCP unavailable). Saved `review-artifacts/theme/{dark-board,dark-drawer,dark-modal,light-board,light-drawer,light-modal}.png`. PASS: dark parity vs `3beac82`; light TE palette/0-radius/no shadows/gradients/hairlines; toggle defaults dark + persists after reload; **axe dark 0**. **REOPENED O-8 → new R-019 (Required):** light axe `color-contrast` **27 nodes, 1.7–4.41:1** (alpha-muted text not re-tuned). Gates: 88 tests, lint/build green. |
