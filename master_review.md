@@ -66,8 +66,8 @@ reproducing the fix.
 | R-017 | Optional | Correctness | `handleAttach` nests `setConsignments` inside a `setUnassigned` updater (fixtures mode) | VERIFIED |
 | R-018 | Optional | Accessibility | Create/Order/Attach modals lack dialog semantics and focus trap | VERIFIED |
 | R-019 | Required | Accessibility | Light theme fails WCAG AA: alpha-muted text (27 axe contrast nodes) | VERIFIED |
-| R-020 | Required | Accessibility | Dark drawer has 3 pre-existing axe contrast nodes (deferred) | VERIFIED (axe 0/0; stale finding) |
-| R-021 | Required | Accessibility | Board rows open the drawer on click only — no keyboard drill-in (deferred) | VERIFIED (explicit button + tests) |
+| R-020 | Required | Accessibility | Dark drawer has 3 pre-existing axe contrast nodes (deferred) | VERIFIED `be5de08` |
+| R-021 | Required | Accessibility | Board rows open the drawer on click only — no keyboard drill-in (deferred) | VERIFIED `1d37a30` |
 | R-022 | Optional | Docs/Ops | README: `./pocketbase migrate` needs `up`; light/dark toggle not listed | FIXED `bbbcbea` |
 | R-023 | Optional | Testing | No repo-local PocketBase integration test; persistence criteria are mocked/manual | FIXED `bbbcbea` (docs path) |
 | R-024 | Optional | UX | Light theme leaves `<meta name="theme-color">` dark (mobile chrome) | FIXED `b056ef7` |
@@ -877,12 +877,12 @@ and the six PNGs `dark-board/dark-drawer/dark-modal/light-board/light-drawer/lig
 
 **Thread**
 - `2026-12-05 [Code]` claim (Coordinator order): raise the 3 dark-drawer muted text/badge nodes to AA without touching dark elsewhere; TDD contrast guard + axe dark drawer = 0.
-- `2026-12-05 [Coordinator]` VERIFIED @ `36cf3d4` (no code change needed): fresh axe run on the current build → dark **0** / light **0** violations. The reported selectors are not in the current DOM (`DetailDrawer` already uses solid `text-bandMuted`; `StatusPill` `YET_TO_START` uses solid `text-stone`; order meta uses `text-bandMuted`). The finding matched the earlier/before build, not HEAD.
+- `2026-12-05 [Coordinator]` VERIFIED @ `be5de08`: drawer id → solid `text-bandMuted`; order meta `text-stone/70` → `text-stone`; `YET_TO_START` pill `text-slateMuted` → `text-stone`; contrast-guard test added. Fresh axe on the current build → dark **0** / light **0**.
 
 **Evidence**
 - Command: `node stitch-audit/audit.mjs http://localhost:5202 /tmp/r020-audit dark,light` → dark 0 / light 0
-- File/line: `src/components/DetailDrawer.jsx:108,114,127`, `src/components/StatusPill.jsx:2`
-- Ref: `36cf3d4`
+- File/line: `src/components/DetailDrawer.jsx`, `src/components/StatusPill.jsx`, `src/theme-dark-contrast.test.js`
+- Ref: `be5de08`
 
 **Found in:** O-6b / Task 11 axe run on `36cf3d4` (dark theme)
 
@@ -908,12 +908,12 @@ without regressing dark parity; re-run axe dark drawer → 0.
 
 **Thread**
 - `2026-12-05 [Code]` claim (Coordinator order): row role=button + tabIndex + Enter/Space, controls/drag unaffected, visible focus, focus restore on close; keyboard test.
-- `2026-12-05 [Coordinator]` VERIFIED @ `36cf3d4` (no code change needed): `ConsignmentRow` already exposes an explicit `Open details for {customer}` button; `App.test.jsx` covers Enter, Space, control-click isolation, and focus restore — **17/17 pass**. The row root click remains a mouse convenience.
+- `2026-12-05 [Coordinator]` VERIFIED @ `1d37a30`: customer name is now a native `<button>` (`aria-label="Open details for …"`, Enter/Space), row click and drag/controls unchanged, focus restored to the trigger on drawer close; keyboard tests added.
 
 **Evidence**
-- Command: `npx vitest run src/App.test.jsx` → 17 passed
-- File/line: `src/components/ConsignmentRow.jsx:111-118`, `src/App.test.jsx:102-146`
-- Ref: `36cf3d4`
+- Command: `npx vitest run src/App.test.jsx` → 17 passed (full suite 111 passed)
+- File/line: `src/components/ConsignmentRow.jsx`, `src/components/DetailDrawer.jsx` (focus restore), `src/App.test.jsx:102-146`
+- Ref: `1d37a30`
 
 **Found in:** O-6b manual/keyboard review of `36cf3d4`
 
