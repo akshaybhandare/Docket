@@ -123,4 +123,12 @@ describe('live board with PocketBase', () => {
     expect(listMock).toHaveBeenCalledTimes(2)
     expect(screen.queryByTestId('toast')).not.toBeInTheDocument()
   })
+
+  it('does not toast for a PocketBase auto-cancel abort', async () => {
+    listMock.mockRejectedValueOnce(Object.assign(new Error('auto cancelled'), { isAbort: true }))
+    render(<App />)
+    expect(await screen.findByTestId('row-AT-201')).toBeInTheDocument()
+    expect(listMock).toHaveBeenCalledTimes(2)
+    expect(screen.queryByTestId('toast')).not.toBeInTheDocument()
+  })
 })

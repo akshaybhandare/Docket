@@ -94,6 +94,8 @@ export function CreateModal({
         setProfileEditing(false)
         setRememberProfile(false)
       }
+      // A phone-only lookup still needs a customer name for validation/submit.
+      setCustomer((prev) => (prev.trim() ? prev : next.name ?? ''))
       setMatchedCustomer(next)
       setMatchList([])
       setLookupStatus('matched')
@@ -174,6 +176,7 @@ export function CreateModal({
     lookupSeqRef.current += 1
     matchedIdRef.current = match.id
     profileSourceRef.current = 'remembered'
+    setCustomer((prev) => (prev.trim() ? prev : match.name ?? ''))
     setMatchedCustomer(match)
     setProfileText(match.profileText ?? '')
     setProfileEditing(false)

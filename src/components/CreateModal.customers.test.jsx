@@ -49,6 +49,8 @@ describe('CreateModal customer lookup + free-text sections (C4)', () => {
     await waitFor(() => expect(lookupCustomer).toHaveBeenCalledWith({ name: '', phone: '9000000000' }))
     await waitForProfile('Bust 36')
     expect(screen.getByText(/Matched Meera Kapoor/)).toBeInTheDocument()
+    // A phone-only lookup must still populate the name so submit validation passes.
+    await waitFor(() => expect(screen.getByLabelText('Customer Name *')).toHaveValue('Meera Kapoor'))
   })
 
   it('never writes consignment text into the profile and leaves Remember off by default', async () => {

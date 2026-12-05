@@ -74,9 +74,13 @@ export default function App() {
     return load()
       .catch(() => new Promise((resolve) => setTimeout(resolve, 350)).then(load))
       .then(apply)
-      .catch(() => {
+      .catch((err) => {
         setLoaded(true)
-        pushToast('Could not load the board. Is PocketBase running?', 'error')
+        // PocketBase auto-cancels duplicate in-flight requests (StrictMode/HMR);
+        // that abort is not a real load failure.
+        if (!err?.isAbort) {
+          pushToast('Could not load the board. Is PocketBase running?', 'error')
+        }
       })
   }, [])
 
