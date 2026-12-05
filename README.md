@@ -66,6 +66,31 @@ npm run lint       # eslint
 npm test           # vitest (watch: npm run test:watch)
 ```
 
+## Docker / Unraid
+
+Docket ships as a **single container**: PocketBase serves the built React UI from
+`pb_public/` and applies `pb_migrations/` automatically on startup.
+
+- **Image:** `ghcr.io/akshaybhandare/docket:latest` (multi-arch amd64 + arm64,
+  built and published by `.github/workflows/docker.yml`)
+- **Port:** `8090` (WebUI at `http://<host>:8090`)
+- **Volume:** `/pb_data` — PocketBase database, uploaded photos, settings
+- **Migrations:** applied automatically when the container starts; no manual
+  `migrate up` step
+- **Frontend:** built with `VITE_POCKETBASE_URL=/` so the UI talks to the same
+  origin as the PocketBase API
+
+Run locally with Docker Compose (data lands in `./pb_data-unraid/`):
+
+```bash
+docker compose up -d --build
+# open http://localhost:8090
+```
+
+On Unraid, install from Community Applications (template: `docket`) or add the
+container manually and map the AppData path to `/mnt/user/appdata/docket:/pb_data`.
+The container is intended for a trusted LAN; see [Security (V1)](#security-v1).
+
 ## Specs & planning
 
 - Spec: `spec/SPEC-active-board.md`

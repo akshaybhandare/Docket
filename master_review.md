@@ -84,6 +84,7 @@ reproducing the fix.
 | O-15 | Required | Branding | Rename product to **Docket** (wordmark default, stages favicon, title, hero label, README, package name) | VERIFIED `b28c197` |
 | O-16A | Required | Responsive | R2 phone board: touch status arrows (R1) + single-column board/KPI/header (R2); `≥768` pixel-identical | FIXED `1f21f3c` |
 | O-16B | Required | Responsive | R2 phone sheets: drawer/modals/palette/lightbox below `md` (R3) + visual/a11y verification (R4); `≥768` pixel-identical | VERIFIED `3cdb6bf` (R3 `d18cd87` + `c61d438`) |
+| O-17 | Required | Ops/Deploy | Unraid deployment: multi-stage Dockerfile (PocketBase v0.40.6 serving the built UI), compose, GHCR workflow, CA template + icon | FIXED `8adbcef` (template `f1f1f1f`) |
 
 ---
 
@@ -1817,6 +1818,81 @@ script. No action in this slice.
   pins `drawer-sheet`/`sheet-overlay`/`sheet-modal`/`garment-row`/
   `search-palette-backdrop`/`lightbox-control` hooks; touch sweep JSON proves
   44px targets; pixel-diff JSON proves 0 desktop change.
+
+### O-17 — Unraid deployment (Dockerfile + compose + GHCR workflow + CA template) `Required`
+
+**Status:** FIXED @ `8adbcef` · **Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-06
+
+**Verification**
+- `Dockerfile`: multi-stage — Node build (`npm ci` + `npm run build` → `dist/`) then
+  `alpine:3.20` with the PocketBase **v0.40.6** release binary selected by
+  `TARGETARCH` (amd64/arm64); `pb_migrations/` → `/app/pb_migrations/`,
+  `dist/` → `/app/pb_public/`; `VOLUME ["/pb_data"]`, `EXPOSE 8090`, healthcheck
+  on `/api/health`.
+- Runtime flags verified against `./pocketbase serve --help` (v0.40.6):
+  `--http`, `--dir`, `--publicDir`, `--migrationsDir`.
+- `.dockerignore` excludes `node_modules/`, `dist/`, `pb_data/`, `.env*`,
+  `review-artifacts/`, `brand/`, `.git/`, the PocketBase binary, `HANDOVER.md`,
+  `.DS_Store`.
+- `docker-compose.yml`: `docket`, `8090:8090`, `./pb_data-unraid:/pb_data` (Unraid
+  appdata comment), `restart: unless-stopped`.
+- `.github/workflows/docker.yml`: PoopiePay workflow verbatim with image
+  `ghcr.io/${{ github.repository_owner }}/docket`; multi-arch amd64+arm64 → GHCR.
+- README has a `## Docker / Unraid` section. No `src/` changes, no `pb_data/`
+  writes, no secrets.
+- `npm test && npm run lint && npm run build` green.
+- Template repo: `docket-icon.png` (512×512) + `templates/docket.xml`; both pushed
+  to `unraid-slip/main`.
+- **No Docker daemon on this macOS host** — image build is validated in CI, not
+  locally; Dockerfile/compose syntax checked statically.
+
+**Thread**
+- `2026-12-06 [Code]` CLAIM O-17 — Unraid deployment: Dockerfile + compose + GHCR
+  workflow (app repo) + CA template + icon (unraid-slip); TDD not applicable to
+  container config, gates + static validation only.
+- `2026-12-06 [Code]` FIXED O-17 @ `8adbcef` — app deploy (Dockerfile, `.dockerignore`,
+  compose, GHCR workflow) + template repo `f1f1f1f` (`templates/docket.xml` +
+  `docket-icon.png`). Gates: **419 tests** (42 files), lint clean, build pass.
+  Static validation only (no Docker daemon on host); image build happens in CI.
+
+**Evidence**
+- **Gates:** `npm test` → **419 passed** (42 files) · `npm run lint` → exit 0 ·
+  `npm run build` → pass (2242 modules). No `src/`, migration, or `pb_data/` changes.
+- **PocketBase flags (host `./pocketbase --version` → `0.40.6`):**
+  `./pocketbase serve --help` confirms `--http`, `--dir` (default `pb_data`),
+  `--publicDir` (default `pb_public`), `--migrationsDir`, and global
+  `--automigrate` (default `true`). The `CMD` uses exactly those flags.
+- **Release assets:** `pocketbase_0.40.6_linux_amd64.zip` and `..._arm64.zip`
+  both return HTTP **200**; the zip root contains the `pocketbase` binary
+  (+ `CHANGELOG.md`/`LICENSE.md`), so `unzip ... -d /app` yields `/app/pocketbase`.
+- **Healthcheck:** local v0.40.6 started on a throwaway `--dir` returned
+  `GET /api/health` → **200** `{"message":"API is healthy.","code":200,"data":{}}`.
+- **Same-origin frontend:** the builder stage sets `ENV VITE_POCKETBASE_URL=/`
+  (overridable `ARG`). Vite env propagation verified with a probe build
+  (`VITE_POCKETBASE_URL=http://env-probe.test:9999` → the string appears in the
+  emitted bundle), then the plain gate build was re-run green. The PocketBase SDK
+  resolves `/` against `window.location.origin`, so the UI hits the same origin.
+- **Static config validation:** no Docker daemon on the host (`docker`, `podman`,
+  `buildah`, `hadolint` all absent) → image **not** built locally; CI
+  (`.github/workflows/docker.yml`, multi-arch amd64+arm64 → GHCR) builds it on
+  push. `docker-compose.yml` + workflow parse as YAML (`ruby -ryaml`).
+- **`.dockerignore`:** excludes `node_modules/`, `dist/`, `pb_data/`, `.env*`,
+  `review-artifacts/`, `brand/`, `.git/`, the local `pocketbase` binary,
+  `HANDOVER.md`, `.DS_Store` (and local docs/scripts).
+- **Template repo** (`unraid-slip` @ `f1f1f1f`): `templates/docket.xml` is
+  `xmllint`-valid with 4 Configs (WebUI `8090`, AppData `/pb_data` →
+  `/mnt/user/appdata/docket`, PUID `99`, PGID `100`); Repository
+  `ghcr.io/akshaybhandare/docket:latest`; Icon/Project/Support/TemplateURL match
+  the brief. `docket-icon.png` = **512×512** 8-bit RGB PNG (1,947 bytes) rendered
+  from `public/favicon.svg` with the cached Playwright headless shell
+  (`chromium_headless_shell-1234`, viewport 512×512, DPR 1). `.DS_Store` left
+  untracked (not committed). `ca_profile.xml` unchanged.
+- **Deviation:** added `ARG/ENV VITE_POCKETBASE_URL=/` to the builder — required
+  for the same-origin UI; without it `src/pocketbase.js` would boot in
+  fixtures/demo mode. Build verification is CI-only (no local Docker daemon).
+- **Files:** `Dockerfile`, `.dockerignore`, `docker-compose.yml`,
+  `.github/workflows/docker.yml`, `README.md`, `co-ordination.md`,
+  `master_review.md`; template repo `templates/docket.xml`, `docket-icon.png`.
 
 ---
 
