@@ -34,7 +34,7 @@ Reviewer/Fixer rules of engagement stay authoritative in
 
 ## Current snapshot
 
-- `HEAD`: `f3fae1d` · working tree **clean** (all fixes + docs committed)
+- `HEAD`: `deb4dc0` · working tree **clean** (all fixes + docs committed)
 - Gates at last check: `npm test` **111 passed** · lint clean · build pass
 - Manual repro: `npm run dev` → http://localhost:5173 (create consignment w/
   photo → click row → preview)
