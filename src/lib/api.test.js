@@ -5,15 +5,21 @@ import {
   countArchivedConsignments,
   createConsignment,
   createCustomer,
+  createOrderForConsignment,
   findCustomer,
+  getConsignmentDetail,
   listActiveConsignments,
   listArchivedConsignments,
   mapConsignment,
   mapOrder,
+  removeOrderFromConsignment,
   removeOrderPhoto,
+  reorderOrders,
   restoreConsignment,
   setConsignmentReadyAt,
+  updateConsignment,
   updateCustomerProfile,
+  updateOrder,
 } from './api'
 
 const state = vi.hoisted(() => ({
@@ -22,6 +28,7 @@ const state = vi.hoisted(() => ({
   consignmentsGetList: vi.fn(),
   consignmentsCreate: vi.fn(),
   consignmentsUpdate: vi.fn(),
+  consignmentsGetOne: vi.fn(),
   customersQuery: vi.fn(),
   customersCreate: vi.fn(),
   customersUpdate: vi.fn(),
@@ -36,6 +43,7 @@ const {
   consignmentsGetList,
   consignmentsCreate,
   consignmentsUpdate,
+  consignmentsGetOne,
   customersQuery,
   customersCreate,
   customersUpdate,
@@ -53,6 +61,7 @@ vi.mock('../pocketbase', () => ({
         return {
           getFullList: consignmentsQuery,
           getList: consignmentsGetList,
+          getOne: consignmentsGetOne,
           create: consignmentsCreate,
           update: consignmentsUpdate,
         }
@@ -165,7 +174,7 @@ describe('listActiveConsignments (query shape)', () => {
     const orderCall = ordersQuery.mock.calls[0][0]
     expect(orderCall.filter).toContain('consignment.id = "c1"')
     expect(orderCall.filter).toContain('consignment.id = "c2"')
-    expect(orderCall.sort).toBe('created')
+    expect(orderCall.sort).toBe('position,created')
     expect(orderCall.requestKey).toBe('orders-for-active')
   })
 
@@ -576,7 +585,7 @@ describe('listArchivedConsignments (L3)', () => {
     const orderCall = ordersQuery.mock.calls[0][0]
     expect(orderCall.filter).toContain('consignment.id = "c2"')
     expect(orderCall.filter).toContain('consignment.id = "c1"')
-    expect(orderCall.sort).toBe('created')
+    expect(orderCall.sort).toBe('position,created')
     expect(orderCall.requestKey).toBe('orders-for-archived')
     expect(result.map((c) => c.id)).toEqual(['c2', 'c1'])
     expect(result[0].archivedAt).toBe('2026-12-05 10:00:00.000Z')
@@ -624,5 +633,270 @@ describe('countArchivedConsignments (L6)', () => {
 
     expect(consignmentsQuery.mock.calls[0][0].requestKey).toBe('consignments-active-list')
     expect(consignmentsGetList.mock.calls[0][2].requestKey).toBe('consignments-archived-count')
+  })
+})
+
+describe('orders.position mapping and sorting (E3)', () => {
+  it('maps position on an order and defaults it to 0 when absent', () => {
+    expect(mapOrder({ id: 'o1', title: 't', status: 's', position: 3 }).position).toBe(3)
+    expect(mapOrder({ id: 'o2', title: 't', status: 's' }).position).toBe(0)
+  })
+
+  it('sorts a consignment order list by position then created', () => {
+    const mapped = mapConsignment(
+      { id: 'c1', customer: 'Meera', deadline: '2026-12-20', archived: false },
+      [
+        { id: 'o1', title: 'A', status: 's', consignment: 'c1', position: 2, created: '2026-01-01 00:00:00.000Z' },
+        { id: 'o2', title: 'B', status: 's', consignment: 'c1', position: 0, created: '2026-01-03 00:00:00.000Z' },
+        { id: 'o3', title: 'C', status: 's', consignment: 'c1', position: 0, created: '2026-01-02 00:00:00.000Z' },
+      ]
+    )
+
+    expect(mapped.orders.map((o) => o.id)).toEqual(['o3', 'o2', 'o1'])
+  })
+
+  it('keeps historical (created) order when positions are tied at 0', () => {
+    const mapped = mapConsignment(
+      { id: 'c1', customer: 'Meera', deadline: '2026-12-20', archived: false },
+      [
+        { id: 'o1', title: 'A', status: 's', consignment: 'c1', created: '2026-01-03 00:00:00.000Z' },
+        { id: 'o2', title: 'B', status: 's', consignment: 'c1', created: '2026-01-01 00:00:00.000Z' },
+      ]
+    )
+
+    expect(mapped.orders.map((o) => o.id)).toEqual(['o2', 'o1'])
+  })
+})
+
+describe('getConsignmentDetail (E3)', () => {
+  it('fetches the detail with distinct request keys and sorts by position, created', async () => {
+    consignmentsGetOne.mockResolvedValue({
+      id: 'c1',
+      customer: 'Meera',
+      deadline: '2026-12-20',
+      archived: false,
+    })
+    ordersQuery.mockResolvedValue([
+      { id: 'o2', title: 'Second', status: 's', consignment: 'c1', position: 1 },
+      { id: 'o1', title: 'First', status: 's', consignment: 'c1', position: 0 },
+    ])
+
+    const detail = await getConsignmentDetail('c1')
+
+    expect(consignmentsGetOne).toHaveBeenCalledWith('c1', { requestKey: 'consignment-detail-c1' })
+    const orderCall = ordersQuery.mock.calls[0][0]
+    expect(orderCall.sort).toBe('position,created')
+    expect(orderCall.requestKey).toBe('orders-detail-c1')
+    expect(detail.orders.map((o) => o.id)).toEqual(['o1', 'o2'])
+  })
+
+  it('does not touch PocketBase in fixtures/dev mode', async () => {
+    state.enabled = false
+    expect(await getConsignmentDetail('c1')).toBeNull()
+    expect(consignmentsGetOne).not.toHaveBeenCalled()
+    expect(ordersQuery).not.toHaveBeenCalled()
+  })
+})
+
+describe('updateConsignment (E3)', () => {
+  it('patches the batch deadline and trimmed consignment text', async () => {
+    consignmentsUpdate.mockResolvedValue({
+      id: 'c1',
+      customer: 'Meera',
+      deadline: '2026-12-21',
+      archived: false,
+      consignmentText: 'Slim fit',
+    })
+
+    const mapped = await updateConsignment('c1', {
+      deadline: '2026-12-21',
+      consignmentText: '  Slim fit  ',
+    })
+
+    expect(consignmentsUpdate).toHaveBeenCalledWith('c1', {
+      deadline: '2026-12-21',
+      consignmentText: 'Slim fit',
+    })
+    expect(mapped.deadline).toBe('2026-12-21')
+    expect(mapped.consignmentText).toBe('Slim fit')
+  })
+
+  it('reassigns the customer and refreshes the profile snapshot', async () => {
+    customersGetOne.mockResolvedValue({ id: 'cu2', name: 'Rhea Malhotra', profileText: 'Bust 34' })
+    consignmentsUpdate.mockResolvedValue({
+      id: 'c1',
+      customer: 'Rhea Malhotra',
+      customerRecord: 'cu2',
+      profileText: 'Bust 34',
+      deadline: '2026-12-20',
+      archived: false,
+    })
+
+    const mapped = await updateConsignment('c1', { customerRecord: 'cu2' })
+
+    expect(customersGetOne).toHaveBeenCalledWith('cu2')
+    expect(consignmentsUpdate).toHaveBeenCalledWith('c1', {
+      customerRecord: 'cu2',
+      customer: 'Rhea Malhotra',
+      profileText: 'Bust 34',
+    })
+    expect(mapped.customerRecord).toBe('cu2')
+    expect(mapped.profileText).toBe('Bust 34')
+  })
+
+  it('does not touch PocketBase in fixtures/dev mode', async () => {
+    state.enabled = false
+    expect(await updateConsignment('c1', { deadline: '2026-12-21' })).toBeNull()
+    expect(consignmentsUpdate).not.toHaveBeenCalled()
+    expect(customersGetOne).not.toHaveBeenCalled()
+  })
+})
+
+describe('updateOrder (E3)', () => {
+  it('patches title, note, status, deadline, and position only', async () => {
+    ordersUpdate.mockResolvedValue({
+      id: 'o1',
+      title: 'Kurta',
+      note: 'pintucks',
+      status: 'FINISHED',
+      deadline: '2026-12-22',
+      position: 3,
+      consignment: 'c1',
+      photos: [],
+    })
+
+    const mapped = await updateOrder('o1', {
+      title: '  Kurta  ',
+      note: '  pintucks  ',
+      status: 'FINISHED',
+      deadline: '2026-12-22',
+      position: 3,
+      consignment: 'ignored',
+      id: 'ignored',
+    })
+
+    expect(ordersUpdate).toHaveBeenCalledWith('o1', {
+      title: 'Kurta',
+      note: 'pintucks',
+      status: 'FINISHED',
+      deadline: '2026-12-22',
+      position: 3,
+    })
+    expect(mapped.position).toBe(3)
+    expect(mapped.status).toBe('FINISHED')
+  })
+
+  it('clears an empty deadline with null', async () => {
+    ordersUpdate.mockResolvedValue({ id: 'o1', title: 't', status: 's', deadline: null })
+
+    await updateOrder('o1', { deadline: '' })
+
+    expect(ordersUpdate).toHaveBeenCalledWith('o1', { deadline: null })
+  })
+
+  it('does not touch PocketBase in fixtures/dev mode', async () => {
+    state.enabled = false
+    expect(await updateOrder('o1', { title: 'Kurta' })).toBeNull()
+    expect(ordersUpdate).not.toHaveBeenCalled()
+  })
+})
+
+describe('createOrderForConsignment (E3)', () => {
+  it('appends at max(position)+1 and defaults status', async () => {
+    ordersQuery.mockResolvedValue([{ position: 5 }])
+    ordersCreate.mockImplementation(async (data) => ({ id: 'new', photos: [], ...data }))
+
+    const mapped = await createOrderForConsignment('c1', {
+      title: '  Dupatta  ',
+      note: '  scallop edge  ',
+      deadline: '2026-12-24',
+    })
+
+    expect(ordersQuery).toHaveBeenCalledWith({
+      filter: 'consignment = "c1"',
+      fields: 'position',
+      sort: '-position',
+      requestKey: 'orders-max-position-c1',
+    })
+    expect(ordersCreate).toHaveBeenCalledWith({
+      title: 'Dupatta',
+      note: 'scallop edge',
+      status: 'YET_TO_START',
+      deadline: '2026-12-24',
+      consignment: 'c1',
+      position: 6,
+    })
+    expect(mapped).toMatchObject({ id: 'new', position: 6, consignment: 'c1' })
+  })
+
+  it('starts the first garment at position 0', async () => {
+    ordersQuery.mockResolvedValue([])
+    ordersCreate.mockImplementation(async (data) => ({ id: 'new', photos: [], ...data }))
+
+    await createOrderForConsignment('c1', { title: 'Blouse' })
+
+    expect(ordersCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Blouse', position: 0, status: 'YET_TO_START', deadline: null })
+    )
+  })
+
+  it('does not touch PocketBase in fixtures/dev mode', async () => {
+    state.enabled = false
+    expect(await createOrderForConsignment('c1', { title: 'Blouse' })).toBeNull()
+    expect(ordersQuery).not.toHaveBeenCalled()
+    expect(ordersCreate).not.toHaveBeenCalled()
+  })
+})
+
+describe('removeOrderFromConsignment (E3)', () => {
+  it('clears the consignment relation instead of deleting the order', async () => {
+    ordersUpdate.mockResolvedValue({
+      id: 'o1',
+      title: 'Kurta',
+      status: 'FINISHED',
+      consignment: null,
+      photos: [],
+    })
+
+    const mapped = await removeOrderFromConsignment('o1')
+
+    expect(ordersUpdate).toHaveBeenCalledWith('o1', { consignment: null })
+    expect(mapped.consignment).toBeNull()
+  })
+
+  it('does not touch PocketBase in fixtures/dev mode', async () => {
+    state.enabled = false
+    expect(await removeOrderFromConsignment('o1')).toBeNull()
+    expect(ordersUpdate).not.toHaveBeenCalled()
+  })
+})
+
+describe('reorderOrders (E3)', () => {
+  it('persists gap-free positions in the given order', async () => {
+    ordersUpdate.mockImplementation(async (id, data) => ({ id, title: 't', status: 's', ...data }))
+
+    const result = await reorderOrders('c1', ['o3', 'o1', 'o2'])
+
+    expect(ordersUpdate).toHaveBeenNthCalledWith(1, 'o3', { position: 0 }, { requestKey: 'reorder-c1-o3' })
+    expect(ordersUpdate).toHaveBeenNthCalledWith(2, 'o1', { position: 1 }, { requestKey: 'reorder-c1-o1' })
+    expect(ordersUpdate).toHaveBeenNthCalledWith(3, 'o2', { position: 2 }, { requestKey: 'reorder-c1-o2' })
+    expect(result.map((o) => o.id)).toEqual(['o3', 'o1', 'o2'])
+    expect(result.map((o) => o.position)).toEqual([0, 1, 2])
+  })
+
+  it('drops duplicate ids so positions never collide', async () => {
+    ordersUpdate.mockImplementation(async (id, data) => ({ id, title: 't', status: 's', ...data }))
+
+    await reorderOrders('c1', ['o1', 'o1', 'o2'])
+
+    expect(ordersUpdate).toHaveBeenCalledTimes(2)
+    expect(ordersUpdate).toHaveBeenNthCalledWith(1, 'o1', { position: 0 }, { requestKey: 'reorder-c1-o1' })
+    expect(ordersUpdate).toHaveBeenNthCalledWith(2, 'o2', { position: 1 }, { requestKey: 'reorder-c1-o2' })
+  })
+
+  it('does not touch PocketBase in fixtures/dev mode', async () => {
+    state.enabled = false
+    expect(await reorderOrders('c1', ['o1'])).toBeNull()
+    expect(ordersUpdate).not.toHaveBeenCalled()
   })
 })

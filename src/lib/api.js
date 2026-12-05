@@ -1,5 +1,6 @@
 import { pb, canUsePocketBase } from '../pocketbase'
 import { keysFor, matchCustomer, normalizeName, normalizePhone } from './customers'
+import { detachOrderPatch, reorderedPositions } from './editing'
 
 function relationId(value) {
   if (Array.isArray(value)) return value[0] ?? null
@@ -8,6 +9,26 @@ function relationId(value) {
 
 function filterValue(value) {
   return String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+}
+
+function orderPosition(value) {
+  const number = Number(value)
+  return Number.isFinite(number) ? number : 0
+}
+
+// Stable `position, created` ordering for every order list.
+function compareOrders(a, b) {
+  const positionDelta = orderPosition(a?.position) - orderPosition(b?.position)
+  if (positionDelta !== 0) return positionDelta
+  const createdA = String(a?.created ?? '')
+  const createdB = String(b?.created ?? '')
+  if (createdA < createdB) return -1
+  if (createdA > createdB) return 1
+  return 0
+}
+
+function sortOrders(orders) {
+  return [...orders].sort(compareOrders)
 }
 
 export function mapCustomer(c) {
@@ -30,6 +51,7 @@ export function mapOrder(o) {
     deadline: o.deadline || null,
     consignment: relationId(o.consignment),
     photos: o.photos ?? [],
+    position: orderPosition(o.position),
   }
 }
 
@@ -44,7 +66,7 @@ export function mapConsignment(c, orders) {
     archived: c.archived,
     readyAt: c.ready_at ?? null,
     archivedAt: c.archived_at ?? null,
-    orders: orders.filter((o) => relationId(o.consignment) === c.id).map(mapOrder),
+    orders: sortOrders(orders.filter((o) => relationId(o.consignment) === c.id)).map(mapOrder),
   }
 }
 
@@ -59,7 +81,7 @@ export async function listActiveConsignments() {
   const orderFilter = `(${consignments.map((c) => `consignment.id = "${c.id}"`).join(' || ')})`
   const orders = await pb
     .collection('orders')
-    .getFullList({ filter: orderFilter, sort: 'created', requestKey: 'orders-for-active' })
+    .getFullList({ filter: orderFilter, sort: 'position,created', requestKey: 'orders-for-active' })
   return consignments.map((c) => mapConsignment(c, orders))
 }
 
@@ -74,7 +96,7 @@ export async function listArchivedConsignments() {
   const orderFilter = `(${consignments.map((c) => `consignment.id = "${c.id}"`).join(' || ')})`
   const orders = await pb
     .collection('orders')
-    .getFullList({ filter: orderFilter, sort: 'created', requestKey: 'orders-for-archived' })
+    .getFullList({ filter: orderFilter, sort: 'position,created', requestKey: 'orders-for-archived' })
   return consignments.map((c) => mapConsignment(c, orders))
 }
 
@@ -115,6 +137,97 @@ export async function restoreConsignment(id) {
 export async function updateOrderStatus(orderId, status) {
   if (!canUsePocketBase()) return
   await pb.collection('orders').update(orderId, { status })
+}
+
+// E3 — in-place editing helpers. All are fixtures-safe (no PocketBase calls
+// when the client is not configured) and only PATCH the fields provided.
+
+export async function updateConsignment(id, patch = {}) {
+  if (!canUsePocketBase()) return null
+  const payload = {}
+
+  if (patch.customer !== undefined) payload.customer = String(patch.customer ?? '').trim()
+  if (patch.deadline !== undefined) payload.deadline = patch.deadline || null
+  if (patch.consignmentText !== undefined) {
+    payload.consignmentText = String(patch.consignmentText ?? '').trim()
+  }
+  if (patch.profileText !== undefined) payload.profileText = String(patch.profileText ?? '').trim()
+
+  const hasCustomerRecord =
+    patch.customerRecord !== undefined || patch.customerId !== undefined
+  if (hasCustomerRecord) {
+    const customerId = patch.customerRecord ?? patch.customerId
+    if (customerId) {
+      // Reassign: refresh the customer text + profile snapshot from the record.
+      const customer = await pb.collection('customers').getOne(customerId)
+      payload.customerRecord = customerId
+      payload.customer = customer.name ?? ''
+      payload.profileText = customer.profileText ?? ''
+    } else {
+      payload.customerRecord = null
+    }
+  }
+
+  const updated = await pb.collection('consignments').update(id, payload)
+  return mapConsignment(updated, [])
+}
+
+export async function updateOrder(id, patch = {}) {
+  if (!canUsePocketBase()) return null
+  const payload = {}
+
+  if (patch.title !== undefined) payload.title = String(patch.title ?? '').trim()
+  if (patch.note !== undefined) payload.note = String(patch.note ?? '').trim()
+  if (patch.status !== undefined) payload.status = patch.status
+  if (patch.deadline !== undefined) payload.deadline = patch.deadline || null
+  if (patch.position !== undefined) payload.position = orderPosition(patch.position)
+
+  const updated = await pb.collection('orders').update(id, payload)
+  return mapOrder(updated)
+}
+
+export async function createOrderForConsignment(consignmentId, fields = {}) {
+  if (!canUsePocketBase()) return null
+
+  const existing = await pb.collection('orders').getFullList({
+    filter: `consignment = "${filterValue(consignmentId)}"`,
+    fields: 'position',
+    sort: '-position',
+    requestKey: `orders-max-position-${consignmentId}`,
+  })
+  const maxPosition = existing.length > 0 ? orderPosition(existing[0].position) : -1
+
+  const created = await pb.collection('orders').create({
+    title: String(fields.title ?? '').trim(),
+    note: String(fields.note ?? '').trim(),
+    status: fields.status ?? 'YET_TO_START',
+    deadline: fields.deadline || null,
+    consignment: consignmentId,
+    position: maxPosition + 1,
+  })
+  return mapOrder(created)
+}
+
+// Detach to unassigned: clear the relation, never delete the order.
+export async function removeOrderFromConsignment(id) {
+  if (!canUsePocketBase()) return null
+  const updated = await pb.collection('orders').update(id, detachOrderPatch())
+  return mapOrder(updated)
+}
+
+export async function reorderOrders(consignmentId, orderedIds) {
+  if (!canUsePocketBase()) return null
+  const positions = reorderedPositions(orderedIds)
+  const updated = await Promise.all(
+    positions.map(({ id, position }) =>
+      pb.collection('orders').update(
+        id,
+        { position },
+        { requestKey: `reorder-${consignmentId}-${id}` }
+      )
+    )
+  )
+  return updated.map(mapOrder)
 }
 
 export async function findCustomer({ name = '', phone = '' } = {}) {
@@ -236,7 +349,7 @@ export async function getConsignmentDetail(id) {
     pb.collection('consignments').getOne(id, { requestKey: `consignment-detail-${id}` }),
     pb
       .collection('orders')
-      .getFullList({ filter: `consignment = "${id}"`, sort: 'created', requestKey: `orders-detail-${id}` }),
+      .getFullList({ filter: `consignment = "${id}"`, sort: 'position,created', requestKey: `orders-detail-${id}` }),
   ])
   return mapConsignment(consignment, orders)
 }
