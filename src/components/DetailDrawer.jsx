@@ -122,6 +122,7 @@ export function DetailDrawer({
   saveEdit,
   lookupCustomer,
   lookupDebounceMs = 250,
+  highlightOrderId = null,
 }) {
   const [detail, setDetail] = useState(null)
   const [error, setError] = useState('')
@@ -893,10 +894,14 @@ export function DetailDrawer({
             detail?.orders.map((order) => {
             const cd = getCountdownMeta(order.deadline || detail.deadline)
             const activePhoto = activePhotoFor(order)
+            const highlighted = highlightOrderId === order.id
             return (
               <article
                 key={order.id}
-                className="drawer-card rounded-xl bg-elevated/95 border hairline p-4"
+                className={`drawer-card rounded-xl bg-elevated/95 border hairline p-4${
+                  highlighted ? ' drawer-card--highlight' : ''
+                }`}
+                data-highlighted={highlighted ? 'true' : undefined}
                 data-testid={`drawer-order-${order.id}`}
               >
                 <div className="flex items-start justify-between gap-2">

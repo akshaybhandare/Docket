@@ -110,6 +110,14 @@ export async function listActiveConsignments() {
   return consignments.map((c) => mapConsignment(c, orders))
 }
 
+export async function listCustomers() {
+  if (!canUsePocketBase()) return null
+  const rows = await pb
+    .collection('customers')
+    .getFullList({ sort: 'name', requestKey: 'customers-search-list' })
+  return rows.map(mapCustomer)
+}
+
 export async function listArchivedConsignments() {
   if (!canUsePocketBase()) return null
   const consignments = await pb

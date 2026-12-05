@@ -106,7 +106,68 @@ describe('SearchPalette (S2)', () => {
     const options = screen.getAllByRole('option')
     expect(options.length).toBeGreaterThan(0)
     expect(input).toHaveAttribute('aria-activedescendant', options[0].id)
-    expect(screen.getByRole('listbox')).toBeInTheDocument()
+    expect(screen.getAllByRole('listbox').length).toBeGreaterThan(0)
+  })
+
+  it('keeps interactive controls outside every listbox (aria-required-children)', () => {
+    const all = Array.from({ length: 10 }, (_, index) => makeItem(`AT-${300 + index}`, `Rhea piece ${index}`))
+    harness({
+      groups: [{ id: 'consignments', label: 'Consignments', items: all, allItems: all, total: 10 }],
+      query: 'rhea',
+    })
+
+    const listboxes = screen.getAllByRole('listbox')
+    expect(listboxes.length).toBeGreaterThan(0)
+    for (const listbox of listboxes) {
+      expect(within(listbox).queryAllByRole('button')).toHaveLength(0)
+      expect(within(listbox).getAllByRole('option').length).toBeGreaterThan(0)
+    }
+    expect(screen.getByRole('button', { name: 'Show all 10' })).toBeInTheDocument()
+  })
+
+  it('collapses expanded groups when the query changes', () => {
+    const all = Array.from({ length: 10 }, (_, index) => makeItem(`AT-${300 + index}`, `Rhea piece ${index}`))
+    const groups = [{ id: 'consignments', label: 'Consignments', items: all, allItems: all, total: 10 }]
+    const props = {
+      open: true,
+      onClose: vi.fn(),
+      groups,
+      activeIndex: 0,
+      onActiveChange: vi.fn(),
+      onSelect: vi.fn(),
+    }
+
+    const { rerender } = render(<SearchPalette {...props} query="rhea" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 10' }))
+    expect(screen.getAllByRole('option')).toHaveLength(10)
+
+    rerender(<SearchPalette {...props} query="rhea m" />)
+
+    expect(screen.getAllByRole('option')).toHaveLength(8)
+    expect(screen.getByRole('button', { name: 'Show all 10' })).toBeInTheDocument()
+  })
+
+  it('collapses expanded groups when the palette is reopened', () => {
+    const all = Array.from({ length: 10 }, (_, index) => makeItem(`AT-${300 + index}`, `Rhea piece ${index}`))
+    const groups = [{ id: 'consignments', label: 'Consignments', items: all, allItems: all, total: 10 }]
+    const props = {
+      onClose: vi.fn(),
+      groups,
+      activeIndex: 0,
+      onActiveChange: vi.fn(),
+      onSelect: vi.fn(),
+      query: 'rhea',
+    }
+
+    const { rerender } = render(<SearchPalette {...props} open />)
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 10' }))
+    expect(screen.getAllByRole('option')).toHaveLength(10)
+
+    rerender(<SearchPalette {...props} open={false} />)
+    rerender(<SearchPalette {...props} open />)
+
+    expect(screen.getAllByRole('option')).toHaveLength(8)
+    expect(screen.getByRole('button', { name: 'Show all 10' })).toBeInTheDocument()
   })
 
   it('renders grouped, highlighted results with an ARCHIVED stamp', () => {

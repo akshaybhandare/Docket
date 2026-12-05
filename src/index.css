@@ -1255,3 +1255,13 @@
   background-color: rgb(var(--c-obsidian));
   border-left-color: rgb(var(--c-ivory));
 }
+
+/* Search deep-link: temporary garment-row highlight (auto-cleared by App). */
+.drawer-card--highlight {
+  outline: 2px solid rgb(var(--c-terracotta));
+  outline-offset: 2px;
+}
+
+[data-theme='light'] .drawer-card--highlight {
+  outline-color: rgb(var(--c-ivory));
+}

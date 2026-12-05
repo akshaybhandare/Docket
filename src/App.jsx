@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Search } from 'lucide-react'
 import { ArchiveScreen } from './components/ArchiveScreen'
 import { Brand } from './components/Brand'
 import { Board } from './components/Board'
@@ -8,14 +9,16 @@ import { EmptyState } from './components/EmptyState'
 import { AttachOrderModal } from './components/AttachOrderModal'
 import { OrderModal } from './components/OrderModal'
 import { KpiStrip } from './components/KpiStrip'
+import { SearchPalette } from './components/SearchPalette'
 import { ThemeToggle } from './components/ThemeToggle'
 import { ToastStack } from './components/Toast'
 import { UnassignedStrip } from './components/UnassignedStrip'
 import { getFixtures } from './fixtures/consignments'
 import * as api from './lib/api'
-import { matchCustomer } from './lib/customers'
+import { matchCustomer, normalizeName } from './lib/customers'
 import { canUsePocketBase } from './pocketbase'
 import { canArchive, nextReadyAt } from './lib/lifecycle'
+import { resolveTarget, searchAll } from './lib/search'
 import { filterAndSort, getConsignmentStats, getKpiSummary } from './lib/stats'
 import { stepStatus } from './lib/status'
 
@@ -42,6 +45,66 @@ function localId(prefix) {
   return `${prefix}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`
 }
 
+// Search runs over whatever the app already holds. Customer records come from
+// loaded PocketBase customers (fetched once on first palette open) plus the
+// fixtures session store; consignments supply a name-only fallback so legacy
+// records without a `customerRecord` still appear.
+function derivedCustomerEntries(consignments, localCustomers = [], records = []) {
+  const map = new Map()
+
+  function add(entry) {
+    if (!entry?.id || !entry.name) return
+    map.set(entry.id, { ...map.get(entry.id), ...entry })
+  }
+
+  for (const consignment of consignments) {
+    if (!consignment?.customer) continue
+    const recordId = consignment.customerRecord || null
+    add({
+      id: recordId || `name:${normalizeName(consignment.customer)}`,
+      recordId,
+      name: consignment.customer,
+      phone: '',
+      profileText: consignment.profileText ?? '',
+      updated: consignment.updated,
+    })
+  }
+
+  for (const customer of [...localCustomers, ...records]) {
+    if (!customer?.name) continue
+    add({
+      id: customer.id || `name:${normalizeName(customer.name)}`,
+      recordId: customer.id ?? null,
+      name: customer.name,
+      phone: customer.phone ?? '',
+      profileText: customer.profileText ?? '',
+      updated: customer.updated,
+    })
+  }
+
+  return [...map.values()]
+}
+
+// Captions live on detail-loaded orders. Merge any cached detail into the board
+// copy so garment search sees them once a drawer has been opened, without
+// refetching per keystroke.
+function mergeSearchConsignments(active, archived, details) {
+  const map = new Map()
+  for (const consignment of active) map.set(consignment.id, consignment)
+  for (const consignment of archived) map.set(consignment.id, consignment)
+
+  return [...map.values()].map((consignment) => {
+    const detail = details.get(consignment.id)
+    if (!detail) return consignment
+    return {
+      ...consignment,
+      profileText: detail.profileText ?? consignment.profileText,
+      consignmentText: detail.consignmentText ?? consignment.consignmentText,
+      orders: detail.orders ?? consignment.orders,
+    }
+  })
+}
+
 export default function App() {
   const [consignments, setConsignments] = useState(() => (useFixtures ? getFixtures() : []))
   const [unassigned, setUnassigned] = useState([])
@@ -59,9 +122,21 @@ export default function App() {
   const [attachTarget, setAttachTarget] = useState(null)
   const [drawerId, setDrawerId] = useState(null)
   const [submitting, setSubmitting] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [searchTerm, setSearchTerm] = useState('')
+  const [searchActive, setSearchActive] = useState(0)
+  const [searchLoading, setSearchLoading] = useState(false)
+  const [searchArchived, setSearchArchived] = useState([])
+  const [searchCustomerRecords, setSearchCustomerRecords] = useState([])
+  const [detailCache, setDetailCache] = useState(() => new Map())
+  const [highlightOrderId, setHighlightOrderId] = useState(null)
+  const [createInitial, setCreateInitial] = useState(null)
   const dragRef = useRef(null)
   const localCustomers = useRef([])
   const archiveCache = useRef([])
+  const searchLoadedRef = useRef(false)
+  const highlightTimerRef = useRef(null)
   const toastId = useRef(0)
   const toastTimers = useRef(new Map())
 
@@ -72,6 +147,66 @@ export default function App() {
       timers.clear()
     }
   }, [])
+
+  useEffect(() => () => {
+    if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current)
+  }, [])
+
+  // 200 ms input debounce; matching itself is client-side and cheap.
+  useEffect(() => {
+    const timer = setTimeout(() => setSearchTerm(searchQuery), 200)
+    return () => clearTimeout(timer)
+  }, [searchQuery])
+
+  // Lazy first-open load: archived consignments + customer records (for phone
+  // matching). Both are reused for subsequent opens; a failure degrades to the
+  // data already in memory rather than blocking search.
+  useEffect(() => {
+    if (!searchOpen || !pbConfigured || searchLoadedRef.current) return
+    searchLoadedRef.current = true
+    setSearchLoading(true)
+
+    const loadArchived =
+      typeof api.listArchivedConsignments === 'function'
+        ? Promise.resolve(api.listArchivedConsignments()).catch(() => [])
+        : Promise.resolve([])
+    const loadCustomers =
+      typeof api.listCustomers === 'function'
+        ? Promise.resolve(api.listCustomers()).catch(() => [])
+        : Promise.resolve([])
+
+    Promise.all([loadArchived, loadCustomers])
+      .then(([archived, customers]) => {
+        setSearchArchived(Array.isArray(archived) ? archived : [])
+        setSearchCustomerRecords(Array.isArray(customers) ? customers : [])
+      })
+      .finally(() => setSearchLoading(false))
+  }, [searchOpen])
+
+  // ⌘K / Ctrl+K toggles the palette even while an input has focus. Repeat
+  // events are ignored so holding the chord does not flicker the dialog.
+  useEffect(() => {
+    function onSearchShortcut(event) {
+      if (event.key !== 'k' && event.key !== 'K') return
+      if (!event.metaKey && !event.ctrlKey) return
+      if (event.repeat) return
+      event.preventDefault()
+      if (searchOpen) {
+        setSearchOpen(false)
+        setSearchQuery('')
+        setSearchTerm('')
+        setSearchActive(0)
+      } else {
+        setSearchOpen(true)
+        setSearchQuery('')
+        setSearchTerm('')
+        setSearchActive(0)
+      }
+    }
+
+    window.addEventListener('keydown', onSearchShortcut)
+    return () => window.removeEventListener('keydown', onSearchShortcut)
+  }, [searchOpen])
 
   const refresh = useCallback(() => {
     if (!pbConfigured) return Promise.resolve()
@@ -141,6 +276,119 @@ export default function App() {
     ? archivedCount
     : consignments.filter((c) => c.archived).length
   const hasAny = consignments.some((c) => !c.archived)
+
+  const searchConsignments = useMemo(
+    () =>
+      mergeSearchConsignments(
+        consignments,
+        pbConfigured ? searchArchived : [],
+        detailCache
+      ),
+    [consignments, searchArchived, detailCache]
+  )
+
+  const searchCustomerEntries = useMemo(
+    () =>
+      derivedCustomerEntries(
+        searchConsignments,
+        pbConfigured ? [] : localCustomers.current,
+        pbConfigured ? searchCustomerRecords : []
+      ),
+    [searchConsignments, searchCustomerRecords]
+  )
+
+  const searchGroups = useMemo(
+    () => searchAll({ customers: searchCustomerEntries, consignments: searchConsignments, query: searchTerm }).groups,
+    [searchCustomerEntries, searchConsignments, searchTerm]
+  )
+
+  function resetSearch() {
+    setSearchQuery('')
+    setSearchTerm('')
+    setSearchActive(0)
+  }
+
+  function openSearch() {
+    resetSearch()
+    setSearchOpen(true)
+  }
+
+  function closeSearch() {
+    setSearchOpen(false)
+    resetSearch()
+  }
+
+  function openCreate(initial = null) {
+    setCreateInitial(initial ?? null)
+    setCreateOpen(true)
+  }
+
+  function clearHighlight() {
+    if (highlightTimerRef.current) {
+      clearTimeout(highlightTimerRef.current)
+      highlightTimerRef.current = null
+    }
+    setHighlightOrderId(null)
+  }
+
+  function openDrawer(id) {
+    clearHighlight()
+    setDrawerId(id)
+  }
+
+  function openDrawerWithHighlight(consignmentId, orderId) {
+    clearHighlight()
+    if (orderId) {
+      setHighlightOrderId(orderId)
+      highlightTimerRef.current = setTimeout(() => {
+        setHighlightOrderId(null)
+        highlightTimerRef.current = null
+      }, 2000)
+    }
+    setDrawerId(consignmentId)
+  }
+
+  function closeDrawer() {
+    clearHighlight()
+    setDrawerId(null)
+  }
+
+  // Deep-links reuse the existing drawer / archive / create-modal state.
+  function handleSearchSelect(item) {
+    const target = item?.target ?? resolveTarget(item)
+    closeSearch()
+    if (!target) return
+
+    if (target.kind === 'create-customer') {
+      const record =
+        searchCustomerEntries.find((customer) => customer.id === target.customer.id) ??
+        searchCustomerEntries.find(
+          (customer) => normalizeName(customer.name) === normalizeName(target.customer.name)
+        )
+      openCreate({
+        id: record?.recordId ?? undefined,
+        name: target.customer.name || record?.name || '',
+        phone: target.customer.phone || record?.phone || '',
+        profileText: record?.profileText ?? '',
+      })
+      return
+    }
+
+    if (target.kind === 'garment') {
+      setView(item.archived ? 'archive' : 'board')
+      openDrawerWithHighlight(target.consignmentId, target.orderId)
+      return
+    }
+
+    if (target.kind === 'archive-detail') {
+      setView('archive')
+      openDrawer(target.consignmentId)
+      return
+    }
+
+    setView('board')
+    openDrawer(target.consignmentId)
+  }
 
   function applyStatus(list, consignmentId, orderId, status) {
     return list.map((c) =>
@@ -225,7 +473,7 @@ export default function App() {
     }
 
     archiveLocal(true)
-    if (drawerId === id) setDrawerId(null)
+    if (drawerId === id) closeDrawer()
 
     const undo = () => {
       archiveLocal(false)
@@ -415,6 +663,7 @@ export default function App() {
         pushToast(`Created consignment #${id} for ${payload.customer} (${payload.orders.length} pieces).`, 'ivory')
       }
       setCreateOpen(false)
+      setCreateInitial(null)
     } catch {
       pushToast('Could not create the consignment.', 'error')
     } finally {
@@ -685,7 +934,16 @@ export default function App() {
 
   const fetchDetail = useCallback(
     (id) => {
-      if (pbConfigured) return api.getConsignmentDetail(id)
+      const remember = (detail) => {
+        setDetailCache((cache) => {
+          const next = new Map(cache)
+          next.set(id, detail)
+          return next
+        })
+        return detail
+      }
+
+      if (pbConfigured) return api.getConsignmentDetail(id).then(remember)
       const found = consignments.find((c) => c.id === id)
       if (!found) return Promise.reject(new Error('not found'))
       // Fixtures keep captions in the in-memory store; merge them the same way
@@ -697,7 +955,7 @@ export default function App() {
           for (const row of rows) photoMeta[row.filename] = row.caption ?? ''
           return { ...order, photoMeta }
         })
-      ).then((orders) => ({ ...found, orders }))
+      ).then((orders) => remember({ ...found, orders }))
     },
     [consignments]
   )
@@ -820,6 +1078,19 @@ export default function App() {
                   {todayLabel()}
                 </span>
                 <ThemeToggle />
+                <button
+                  type="button"
+                  onClick={openSearch}
+                  data-testid="search-trigger"
+                  aria-label="Search"
+                  className="search-trigger inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-elevated border hairline text-[10px] font-mono uppercase tracking-[0.18em] text-stone hover:text-ivory hover:border-ivory/25 transition-colors"
+                >
+                  <Search size={12} aria-hidden="true" />
+                  <span className="hidden sm:inline">Search</span>
+                  <kbd className="hidden md:inline border hairline px-1 py-0.5 text-[9px] tracking-normal">
+                    ⌘K
+                  </kbd>
+                </button>
               </div>
               <p className="mt-1.5 text-[11px] font-mono uppercase tracking-[0.26em] text-stone">
                 Bespoke Stitching Tracker
@@ -828,7 +1099,7 @@ export default function App() {
             {view === 'board' && (
               <button
                 type="button"
-                onClick={() => setCreateOpen(true)}
+                onClick={() => openCreate()}
                 className="btn-primary lg:hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-ivory text-obsidian text-xs font-semibold hover:bg-ivory/90 transition-colors shadow-lg shadow-black/30 border-0"
               >
                 + New
@@ -905,7 +1176,7 @@ export default function App() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setCreateOpen(true)}
+                  onClick={() => openCreate()}
                   className="btn-primary hidden lg:inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-ivory text-obsidian text-xs font-semibold tracking-wide hover:bg-ivory/90 active:scale-[0.98] transition-all shadow-lg shadow-black/40 border-0"
                 >
                   + New Consignment
@@ -919,7 +1190,7 @@ export default function App() {
           {view === 'archive' ? (
             <ArchiveScreen
               loadArchived={loadArchived}
-              onOpen={setDrawerId}
+              onOpen={openDrawer}
               onRestore={handleRestore}
               onLoaded={handleArchiveLoaded}
               reloadToken={archiveReload}
@@ -930,7 +1201,7 @@ export default function App() {
               {!loaded ? null : showEmpty ? (
                 <EmptyState
                   mode={hasAny ? 'filtered' : 'no-data'}
-                  onCreate={() => setCreateOpen(true)}
+                  onCreate={() => openCreate()}
                   onResetFilter={() => setFilter('all')}
                 />
               ) : (
@@ -939,7 +1210,7 @@ export default function App() {
                   collapsedIds={collapsedIds}
                   onToggleCollapse={toggleCollapse}
                   onStep={stepOrder}
-                  onOpenDrawer={setDrawerId}
+                  onOpenDrawer={openDrawer}
                   onArchive={handleArchive}
                   drag={drag}
                   onCardDragStart={cardDragStart}
@@ -955,9 +1226,28 @@ export default function App() {
         </main>
       </div>
 
+      <SearchPalette
+        open={searchOpen}
+        onClose={closeSearch}
+        groups={searchGroups}
+        activeIndex={searchActive}
+        onActiveChange={setSearchActive}
+        onSelect={handleSearchSelect}
+        loading={searchLoading}
+        query={searchQuery}
+        onQueryChange={(next) => {
+          setSearchQuery(next)
+          setSearchActive(0)
+        }}
+      />
+
       {createOpen && (
         <CreateModal
-          onClose={() => setCreateOpen(false)}
+          initialCustomer={createInitial}
+          onClose={() => {
+            setCreateOpen(false)
+            setCreateInitial(null)
+          }}
           onSubmit={handleCreate}
           allowPhotos={pbConfigured}
           submitting={submitting}
@@ -986,7 +1276,8 @@ export default function App() {
         <DetailDrawer
           key={drawerId}
           consignmentId={drawerId}
-          onClose={() => setDrawerId(null)}
+          onClose={closeDrawer}
+          highlightOrderId={highlightOrderId}
           fetchDetail={fetchDetail}
           uploadPhotos={drawerUploadPhotos}
           removePhoto={drawerRemovePhoto}

@@ -26,22 +26,36 @@ export function CreateModal({
   submitting = false,
   lookupCustomer = defaultLookup,
   lookupDebounceMs = 250,
+  initialCustomer = null,
 }) {
-  const [customer, setCustomer] = useState('')
-  const [phone, setPhone] = useState('')
+  const initial = initialCustomer ?? null
+  const [customer, setCustomer] = useState(initial?.name ?? '')
+  const [phone, setPhone] = useState(initial?.phone ?? '')
   const [deadline, setDeadline] = useState(defaultDeadline)
   const [rows, setRows] = useState(() => [blankRow(), blankRow()])
-  const [profileText, setProfileText] = useState('')
+  const [profileText, setProfileText] = useState(initial?.profileText ?? '')
   const [consignmentText, setConsignmentText] = useState('')
-  const [matchedCustomer, setMatchedCustomer] = useState(null)
+  const [matchedCustomer, setMatchedCustomer] = useState(
+    initial?.id
+      ? {
+          id: initial.id,
+          name: initial.name ?? '',
+          phone: initial.phone ?? '',
+          profileText: initial.profileText ?? '',
+        }
+      : null
+  )
   const [matchList, setMatchList] = useState([])
-  const [lookupStatus, setLookupStatus] = useState('idle')
+  const [lookupStatus, setLookupStatus] = useState(initial?.id ? 'matched' : 'idle')
   const [profileEditing, setProfileEditing] = useState(false)
   const [rememberProfile, setRememberProfile] = useState(false)
   const [error, setError] = useState('')
   const customerRef = useRef(null)
-  const matchedIdRef = useRef(null)
-  const profileSourceRef = useRef(null)
+  const matchedIdRef = useRef(initial?.id ?? null)
+  const profileSourceRef = useRef(initial?.profileText ? 'remembered' : null)
+  // A deep-link prefill already knows the customer; skip the first auto-lookup
+  // so it cannot clear that match before the owner edits the field.
+  const skipLookupRef = useRef(Boolean(initial?.id))
   const lookupSeqRef = useRef(0)
   const trapRef = useFocusTrap()
 
@@ -104,6 +118,11 @@ export function CreateModal({
   )
 
   useEffect(() => {
+    if (skipLookupRef.current) {
+      skipLookupRef.current = false
+      return
+    }
+
     const name = customer.trim()
     const phoneValue = phone.trim()
     const phoneDigits = phone.replace(/\D/g, '')

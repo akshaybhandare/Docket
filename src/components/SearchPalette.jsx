@@ -3,6 +3,8 @@ import { Search, X } from 'lucide-react'
 import { GROUP_CAP } from '../lib/search'
 import { useFocusTrap } from '../lib/useFocusTrap'
 
+const NO_GROUPS = new Set()
+
 function groupTotal(group) {
   if (typeof group?.total === 'number') return group.total
   const list = group?.allItems ?? group?.items
@@ -61,9 +63,20 @@ export function SearchPalette({
   const trapRef = useFocusTrap(open)
   const inputRef = useRef(null)
   const [localQuery, setLocalQuery] = useState(query ?? '')
-  const [expandedGroups, setExpandedGroups] = useState(() => new Set())
-
   const value = query === undefined ? localQuery : query
+
+  // Expansions are scoped to a query+open session: changing the query or
+  // reopening the palette derives an empty set without an effect (so every
+  // group collapses back to the 8-cap). Bumping a session counter on reopen
+  // means a previous expansion can never be restored.
+  const [openSession, setOpenSession] = useState({ open, seq: 0 })
+  if (openSession.open !== open) {
+    setOpenSession({ open, seq: open ? openSession.seq + 1 : openSession.seq })
+  }
+  const sessionSeq = openSession.open === open ? openSession.seq : open ? openSession.seq + 1 : openSession.seq
+  const resetKey = `${sessionSeq}:${value}`
+  const [expansionState, setExpansionState] = useState(() => ({ key: resetKey, groups: new Set() }))
+  const expandedGroups = expansionState.key === resetKey ? expansionState.groups : NO_GROUPS
 
   useEffect(() => {
     if (open) inputRef.current?.focus()
@@ -142,6 +155,8 @@ export function SearchPalette({
     }
     if (event.key === 'Escape') {
       event.preventDefault()
+      // Keep the palette's Escape from reaching global drawer/modal handlers.
+      event.stopPropagation()
       onClose?.()
       return
     }
@@ -160,10 +175,10 @@ export function SearchPalette({
   }
 
   function expandGroup(groupId) {
-    setExpandedGroups((current) => {
-      const next = new Set(current)
-      next.add(groupId)
-      return next
+    setExpansionState((current) => {
+      const groups = current.key === resetKey ? new Set(current.groups) : new Set()
+      groups.add(groupId)
+      return { key: resetKey, groups }
     })
   }
 
@@ -173,6 +188,7 @@ export function SearchPalette({
   const statusText = loading
     ? 'Loading archived records…'
     : `${total} result${total === 1 ? '' : 's'} in ${matchedGroupCount} group${matchedGroupCount === 1 ? '' : 's'}`
+  const listboxIds = renderedGroups.map(({ group }) => `search-listbox-${group.id}`)
 
   return (
     <div
@@ -188,6 +204,12 @@ export function SearchPalette({
         aria-modal="true"
         aria-labelledby="search-palette-title"
         className="search-palette modal-animate flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden border hairline-strong rounded-none bg-charcoal"
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape') return
+          event.preventDefault()
+          event.stopPropagation()
+          onClose?.()
+        }}
       >
         <h2 id="search-palette-title" className="sr-only">
           Search
@@ -202,11 +224,11 @@ export function SearchPalette({
             aria-label="Search"
             aria-autocomplete="list"
             aria-expanded={total > 0}
-            aria-controls={total > 0 ? 'search-results' : undefined}
-            aria-activedescendant={activeOptionId}
-            value={value}
-            onChange={handleQueryChange}
-            onKeyDown={handleKeyDown}
+        aria-controls={total > 0 ? listboxIds.join(' ') : undefined}
+        aria-activedescendant={activeOptionId}
+        value={value}
+        onChange={handleQueryChange}
+        onKeyDown={handleKeyDown}
             placeholder="Search customers, consignments, garments…"
             className="min-w-0 flex-1 border-0 bg-transparent font-mono text-sm text-ivory outline-none placeholder:text-stone/50"
           />
@@ -223,7 +245,9 @@ export function SearchPalette({
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        {/* A scrollable region must be reachable by keyboard (axe
+            scrollable-region-focusable); it is not a result option itself. */}
+        <div className="min-h-0 flex-1 overflow-y-auto" tabIndex={0} aria-label="Search results">
           {total === 0 ? (
             <p className="m-0 px-4 py-10 text-center font-mono text-[11px] uppercase tracking-[0.14em] text-stone">
               {trimmedQuery ? (
@@ -235,11 +259,12 @@ export function SearchPalette({
               )}
             </p>
           ) : (
-            <div id="search-results" role="listbox" aria-label="Search results" className="py-1">
+            <div className="py-1">
               {renderedGroups.map(({ group, entries, total: groupCount, expanded, allLength }) => {
                 const labelId = `search-group-${group.id}`
+                const listboxId = `search-listbox-${group.id}`
                 return (
-                  <div key={group.id} role="group" aria-labelledby={labelId}>
+                  <div key={group.id} role="group" aria-labelledby={labelId} className="search-group">
                     <div
                       id={labelId}
                       className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b hairline bg-charcoal/95 px-4 py-2 backdrop-blur-sm"
@@ -252,37 +277,46 @@ export function SearchPalette({
                       </span>
                     </div>
 
-                    {entries.map((entry) => {
-                      const { item } = entry
-                      const selected = entry.index === safeIndex
-                      return (
-                        <div
-                          key={entry.id}
-                          id={entry.id}
-                          role="option"
-                          aria-selected={selected}
-                          className="search-option cursor-pointer border-l-2 border-transparent px-4 py-2.5"
-                          onMouseEnter={() => onActiveChange?.(entry.index)}
-                          onClick={() => onSelect?.(item)}
-                        >
-                          <div className="flex items-baseline justify-between gap-3">
-                            <span className="min-w-0 truncate text-sm text-ivory">
-                              {renderHighlighted(item.primary, item.highlight?.primary)}
-                            </span>
-                            {item.archived && (
-                              <span className="shrink-0 border border-ivory/25 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.18em] text-stone">
-                                ARCHIVED
+                    {/* One listbox per group so "Show all" (a button) stays
+                        outside the owned-option tree — avoids
+                        aria-required-children while keeping visual grouping. */}
+                    <div
+                      id={listboxId}
+                      role="listbox"
+                      aria-label={String(group.label ?? group.id)}
+                    >
+                      {entries.map((entry) => {
+                        const { item } = entry
+                        const selected = entry.index === safeIndex
+                        return (
+                          <div
+                            key={entry.id}
+                            id={entry.id}
+                            role="option"
+                            aria-selected={selected}
+                            className="search-option cursor-pointer border-l-2 border-transparent px-4 py-2.5"
+                            onMouseEnter={() => onActiveChange?.(entry.index)}
+                            onClick={() => onSelect?.(item)}
+                          >
+                            <div className="flex items-baseline justify-between gap-3">
+                              <span className="min-w-0 truncate text-sm text-ivory">
+                                {renderHighlighted(item.primary, item.highlight?.primary)}
                               </span>
-                            )}
+                              {item.archived && (
+                                <span className="shrink-0 border border-ivory/25 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.18em] text-stone">
+                                  ARCHIVED
+                                </span>
+                              )}
+                            </div>
+                            {item.secondary ? (
+                              <span className="mt-0.5 block truncate font-mono text-[11px] text-stone">
+                                {renderHighlighted(item.secondary, item.highlight?.secondary)}
+                              </span>
+                            ) : null}
                           </div>
-                          {item.secondary ? (
-                            <span className="mt-0.5 block truncate font-mono text-[11px] text-stone">
-                              {renderHighlighted(item.secondary, item.highlight?.secondary)}
-                            </span>
-                          ) : null}
-                        </div>
-                      )
-                    })}
+                        )
+                      })}
+                    </div>
 
                     {!expanded && allLength > entries.length ? (
                       <button

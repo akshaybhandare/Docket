@@ -11,6 +11,7 @@ import {
   getConsignmentDetail,
   listActiveConsignments,
   listArchivedConsignments,
+  listCustomers,
   listOrderPhotos,
   mapConsignment,
   mapOrder,
@@ -458,6 +459,37 @@ describe('getConsignmentDetail photo metadata merge (P3)', () => {
 
     expect(detail.orders).toEqual([])
     expect(photosQuery).not.toHaveBeenCalled()
+  })
+})
+
+describe('listCustomers (S3)', () => {
+  it('lists and maps customer records for search', async () => {
+    customersQuery.mockResolvedValueOnce([
+      { id: 'c1', name: 'Rhea Malhotra', phone: '98765 43210', profileText: 'silks' },
+    ])
+
+    const rows = await listCustomers()
+
+    expect(customersQuery).toHaveBeenCalledWith({
+      sort: 'name',
+      requestKey: 'customers-search-list',
+    })
+    expect(rows).toEqual([
+      {
+        id: 'c1',
+        name: 'Rhea Malhotra',
+        phone: '98765 43210',
+        phoneKey: '9876543210',
+        nameKey: 'rhea malhotra',
+        profileText: 'silks',
+      },
+    ])
+  })
+
+  it('does not touch PocketBase in fixtures/dev mode', async () => {
+    state.enabled = false
+    expect(await listCustomers()).toBeNull()
+    expect(customersQuery).not.toHaveBeenCalled()
   })
 })
 
