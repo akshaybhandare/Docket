@@ -32,6 +32,22 @@ For every request:
 3. Follow the skill workflow exactly.
 4. Only proceed to implementation once required steps are complete.
 
+## Project Agents (OpenCode)
+
+Specialist agents live in `.opencode/agents/`:
+
+- **`orchestrator`** (primary) — coordinates: picks items from `co-ordination.md`,
+  delegates, sequences commits. Prefer this for multi-step work.
+- **`implementer`** (subagent) — TDD fixes/features; may edit + run commands;
+  commits with the item id and posts `FIXED`.
+- **`reviewer`** (subagent) — read-only verification: repro, `npm test`/lint/build,
+  axe + screenshots, updates `master_review.md`; posts `VERIFIED`/`REOPENED`.
+
+Invoke with `@implementer` / `@reviewer`, or `task({ subagent_type: "reviewer" | "implementer" })`.
+The shared message board is `co-ordination.md`; findings + evidence live in
+`master_review.md`. Agent files are loaded at startup — restart OpenCode after
+editing them.
+
 ## Project Context
 
 - Stack: React + Vite + PocketBase (self-hosted), single-reference HTML file for visual design.
