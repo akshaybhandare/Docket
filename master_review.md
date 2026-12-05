@@ -74,7 +74,8 @@ reproducing the fix.
 | R-025 | Required | UX/design | Light mode still reads flat/boring — no catalogue character, rhythm, or focal hierarchy | VERIFIED (Human sign-off `f3fae1d`) |
 | R-026 | Optional | Code quality | React missing `key` on `STATUSES.map(lane)` in `ConsignmentRow` | FIXED `c270642` |
 | R-027 | FYI | Ops | `favicon.ico` 404 on every load | FIXED `c270642` |
-| R-028 | Optional | UX | False "Could not load the board" toast on a transient aborted first load | FIXED `c04ed0c` |
+| R-028 | Optional | UX | False "Could not load the board" toast on a transient aborted first load | FIXED `c04ed0c` (+ `d392586` auto-cancel) |
+| R-029 | Required | UX | Create dialog rejects a phone-only customer with the generic required-fields error | FIXED `d392586` |
 
 ---
 
@@ -1123,8 +1124,34 @@ green. **Result: PASS with Human sign-off.**
 - `2026-12-05 [Coordinator]` FIXED @ `c04ed0c`: `refresh` retries once after
   350ms before surfacing the error. Tests: transient rejection → 2 attempts, no
   toast; persistent rejection → toast after 2 attempts.
+- `2026-12-05 [Coordinator]` Refined @ `d392586`: PocketBase auto-cancels the
+  duplicate StrictMode request (`err.isAbort`); that abort now never toasts.
+  Added an abort test. Live repro: zero false toasts on load/create.
 
 **Found in:** O-10B2 live repro @ `c270642`
+
+---
+
+### R-029 — Phone-only customer rejected by create dialog `Required`
+
+**Status:** FIXED @ `d392586`
+**Owner:** coordinator · **Claimed:** 2026-12-05
+
+**Thread**
+- `2026-12-05 [Human]` Create dialog shows "Customer, deadline, and at least one
+  garment title are required." while creating a consignment.
+- `2026-12-05 [Coordinator]` Reproduced the phone-only path: the typeahead
+  matched a customer by phone and filled the remembered profile, but left the
+  **Customer Name** input empty, so submit failed validation even though the
+  deadline and a garment title were present.
+- `2026-12-05 [Coordinator]` FIXED @ `d392586`: a name match (auto or picked from
+  the ambiguous list) now fills an empty Customer Name from the matched
+  customer. Added a regression test. Normal name/phone + deadline + title create
+  succeeds; phone-only now succeeds too.
+
+**Verification:** phone-only create → name becomes "Meera Kapoor", submit creates
+the consignment with no error. `npm test` 169 passed; live repro + harness
+58/58, axe 0.
 
 ---
 
@@ -1170,3 +1197,4 @@ Engagement** above.
 | 2026-12-05 | `21fc3ff` (+`1477210`) | **O-10A customers data foundation VERIFIED.** C1: `pb_migrations/1765000003000_customers.js` adds `customers` (name/phone/phoneKey/nameKey/profileText + created/updated) and consignments `customerRecord` relation + `profileText` + `consignmentText`, keeps `customer` text; non-unique phoneKey/nameKey indexes; guarded backfill; safe down. Independent temp `--dir` run of `scripts/verify-customers-migration.mjs` (exit 0): 4 legacy consignments → 2 deduped customers, 4/4 linked, `customer` text preserved, public rules 200, 2 indexes; down/up removed only new fields + customers collection and preserved 4 rows + text; repo `pb_data/` hashes identical before/after. C2 `src/lib/customers.js` phone-first → normalized-name, ambiguous returns a list (no silent merge), snapshot verbatim. C3 `src/lib/api.js` helpers + backward-compatible `createConsignment` (customerId/profileText/consignmentText), fixtures/dev guards. Free-text only (no measurement form). Gates: **145 tests**, lint clean, build pass. No forbidden files committed. Docs HEAD `517af08`. |
 | 2026-12-05 | `c270642` | **O-10B2 R1 Customers VERIFIED.** Reviewer live repro on a throwaway PB (`:8091`) + Vite (`:5192`): repeat-customer auto-fill, separate free-text sections (exactly 2 textareas, no measurement grid), drawer edit/save + Apply, PB profile/consignment invariants, 58/58 checks. Axe **0** dark board/create/drawer and light create/drawer **including post-edit** after fixing the `hover:text-terracotta/80` 4.49:1 node to solid ink (`c270642`). Also fixed **R-026** (lane key) + **R-027** (favicon 404). Gates **167 tests** / lint / build green. Migration up/down/up re-verified; repo `pb_data/` untouched. Artifacts `review-artifacts/slice2/customers/`. R1 Customers checkpoint ready for Human eyeball. |
 | 2026-12-05 | `c04ed0c` | **R-028 FIXED.** Transient aborted first load no longer shows the false "Could not load the board" toast; one 350ms retry, then a real failure still toasts. Tests: 168 passed (transient → 2 attempts/no toast; persistent → toast). Live harness re-run **58/58, axe 0**; light create-modal screenshot confirms the toast is gone. |
+| 2026-12-05 | `d392586` | **R-029 FIXED + R-028 refined.** Phone-only customer lookup now fills the empty Customer Name, so the create dialog no longer rejects a valid form with the generic required-fields error. Board refresh ignores PocketBase auto-cancel (`isAbort`) so StrictMode no longer shows false load toasts. Gates **169 tests** / lint / build; live phone-only create succeeds; harness 58/58, axe 0. |
