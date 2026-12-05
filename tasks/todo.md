@@ -199,4 +199,4 @@ Source spec: `spec/SPEC-lifecycle.md` · Plan: `tasks/plan.md` § Slice 2 — R1
   - Dependencies: L6, L7 · Files: scripts/docs
 
 ### Checkpoint: Complete (R1 Lifecycle)
-- [x] Spec success criteria 1–7 met (reviewer self-check 36/36, axe 0); **Human eyeball pending**; then `editing`
+- [x] Spec success criteria 1–7 met (36/36, axe 0); **Human sign-off 2026-12-05** ("approve")
