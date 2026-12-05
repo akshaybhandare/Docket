@@ -211,7 +211,7 @@ Decisions (Human-approved defaults): remove = **detach to unassigned**; customer
 edit = **typeahead reassign/create**; reorder = **Move up / Move down**;
 **archived editable**.
 
-- [ ] Task E1: `orders.position` migration + backfill
+- [x] Task E1: `orders.position` migration + backfill
   - Acceptance: fresh + legacy DB up/down/up; positions from `created`; lists keep historical order; repo `pb_data/` untouched
   - Verify: `node scripts/verify-editing-migration.mjs`
   - Dependencies: None · Files: `pb_migrations/`, `scripts/`
