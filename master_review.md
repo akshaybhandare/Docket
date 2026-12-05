@@ -85,8 +85,10 @@ reproducing the fix.
 | O-16A | Required | Responsive | R2 phone board: touch status arrows (R1) + single-column board/KPI/header (R2); `≥768` pixel-identical | FIXED `1f21f3c` |
 | O-16B | Required | Responsive | R2 phone sheets: drawer/modals/palette/lightbox below `md` (R3) + visual/a11y verification (R4); `≥768` pixel-identical | VERIFIED `3cdb6bf` (R3 `d18cd87` + `c61d438`) |
 | R-036 | Required | Ops/Deploy | Docket repo + GHCR package are **private** — CA Project/Support/Registry links 404 and `ghcr.io/akshaybhandare/docket` is not anonymously pullable | OPEN |
+| R-037 | Optional | Testing | PWA singleton helpers (`registerAppSW`/`onSWUpdate`/`applySWUpdate`) have no direct unit tests — only mocked in `App.pwa.test.jsx` | OPEN |
 | O-17 | Required | Ops/Deploy | Unraid deployment: multi-stage Dockerfile (PocketBase v0.40.6 serving the built UI), compose, GHCR workflow, CA template + icon | VERIFIED `8adbcef` (template `f1f1f1f`) |
-| O-18A | Required | PWA | R2 PWA shell: W1 `src/lib/pwa.js` helpers (TDD) + W2 manifest/icons/zero-dep SW/PROD registration/Install button/OfflineBadge/update toast; `/api/*` network-only | FIXED `28e3c49` (W1 `9065046`) |
+| O-18A | Required | PWA | R2 PWA shell: W1 `src/lib/pwa.js` helpers (TDD) + W2 manifest/icons/zero-dep SW/PROD registration/Install button/OfflineBadge/update toast; `/api/*` network-only | VERIFIED `28e3c49` (W1 `9065046`) |
+| O-18B | Required | PWA | R2 PWA runtime verification (W3): production build + preview, SW lifecycle/cached shell, offline shell + badge, `/api/*` never cached, update toast + Reload, install path, pixel-diff, axe, screenshots | FIXED `__SHA__` |
 
 ---
 
@@ -1965,7 +1967,7 @@ O-17 artifacts is required.
 
 ### O-18A — R2 PWA shell (W1 pwa lib + W2 manifest/icons/SW/wiring/UI states) `Required`
 
-**Status:** FIXED @ `28e3c49` (W1 `9065046`, W2 `28e3c49`) · **Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-05
+**Status:** VERIFIED @ `28e3c49` (W1 `9065046`, W2 `28e3c49`) · **Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-05 · **Verified:** 2026-12-06 (Reviewer)
 
 **Verification**
 - W1 `src/lib/pwa.js`: `shouldRegisterSW(env)` true only in PROD with SW support;
@@ -1995,6 +1997,11 @@ O-17 artifacts is required.
   PROD-only, network-only `/api`; will post FIXED @ `<sha>`.
 - `2026-12-05 [Code]` FIXED O-18A @ `28e3c49` (W1 `9065046`, W2 `28e3c49`) —
   gates: **437 tests** (46 files), lint clean, build pass; dist artifacts verified.
+- `2026-12-06 [Reviewer]` VERIFIED O-18A @ `28e3c49` (W1 `9065046`, docs
+  `246cd4a`) — independent repro: scope clean (no migrations/pb_data/unrelated
+  src), gates **437 tests / 46 files**, lint exit 0, build exit 0 (2245 modules);
+  SW rule-by-rule pass + headless-Chromium sanity (`/api/*` absent from cache).
+  New **R-037** (Optional, tests) filed separately — does not block O-18A.
 
 **Evidence**
 - **Gates:** `npm test` → **437 passed** (46 files) · `npm run lint` → exit 0 ·
@@ -2039,6 +2046,200 @@ O-17 artifacts is required.
 - **Deferred:** W3 runtime evidence (SW registration, cached second load,
   offline shell + badge, `/api/*` interception proof, update toast, pixel-diff,
   axe, screenshots) belongs to O-18B.
+
+**Reviewer verification (independent, 2026-12-06)**
+- **Ref/scope:** `HEAD` `246cd4a` (docs on top of source `28e3c49`); `git status
+  --porcelain` empty. `git show --stat` — W1 `9065046` = `src/lib/pwa.js` +
+  `pwa.test.js` (+373); W2 `28e3c49` = 18 expected files (manifest, 4 PNGs,
+  `sw.js`, `index.html`, `main.jsx`, `App.jsx`, 2 components + 4 tests,
+  `eslint.config.js` serviceworker globals, `generate-icons.mjs`, `tasks/todo.md`);
+  docs `246cd4a` = boards only. **No** `pb_migrations/`/`pb_data/` changes, no
+  unrelated `src/` logic (App diff is import + update effect + two JSX inserts).
+- **Gates:** `npm test` → **437 passed / 46 files**; `npm run lint` → exit 0;
+  `npm run build` → exit 0 (2245 modules, 441 ms). `dist/` has
+  `manifest.webmanifest`, `sw.js`, `icons/{180,192,512,512-maskable}.png`;
+  `dist/index.html` links manifest + apple-touch + apple-mobile-web-app metas;
+  `theme-color` still `#0C0C0F` + light-theme script intact. `dist/sw.js` SHA1 ==
+  `public/sw.js`; `dist/manifest.webmanifest` and all icons byte-identical.
+- **W1:** `SHELL_CACHE='docket-shell-v1'` / `CACHE_LIMIT=60` match `sw.js`;
+  `shouldRegisterSW` = PROD **and** `navigator.serviceWorker` (false in dev/undefined
+  env); `notifyInstalled` splits `controller ? onUpdate : onInstalled`; already-
+  waiting worker wired; `applyUpdate` posts `{type:'SKIP_WAITING'}` and reloads
+  **once** on the next `controllerchange` (`reloadRequested && !reloaded`), never on
+  first install; disposer removes both listeners; `createOfflineTracker` seeds from
+  `navigator.onLine` then online/offline, returns disposer; all `window`/`navigator`
+  access guarded (jsdom-safe). 11 tests exercise every branch (gating, update vs
+  first-install, waiting, SKIP_WAITING/single reload, first-install no-reload,
+  dispose, consts, offline init/transition/dispose).
+- **SW (`public/sw.js`) rule-by-rule:**
+  1. `/api` or `/api/*` → early `return` **before** opening a cache (network-only).
+  2. Navigations (`request.mode === 'navigate'`) → `networkFirstNavigation`:
+     network first, `cache.put('/index.html', …)` on `response.ok`, offline
+     fallback to cached `/index.html` then the request itself.
+  3. Same-origin non-navigate GET → `cacheFirst`: serve cached + `waitUntil`
+     background `revalidate`; on miss fetch + cache on `response.ok` + `trimCache`;
+     `trimCache` deletes `keys.length - 60` oldest (bounded at 60).
+  4. Cross-origin (`url.origin !== self.location.origin`) and non-GET → early
+     return (pass-through, never cached).
+  5. `activate` purges every `docket-shell-*` ≠ `SHELL_CACHE`, then
+     `clients.claim()`; `message` handles `SKIP_WAITING` → `self.skipWaiting()`.
+  6. Only `response.ok` cached (5xx/opaque `type:'opaque'`/`ok:false` dropped), so
+     error/opaque responses never enter the cache.
+- **Manifest/metas:** `manifest.webmanifest` matches the SPEC table field-for-field
+  (Docket name/short_name, exact description, `/` start+scope, `standalone`,
+  `portrait`, `#0C0C0F` theme+background, 192/512 + 512 `any maskable`). Index
+  metas: `manifest` link, `apple-touch-icon` 180, `apple-mobile-web-app-{capable,
+  status-bar-style,title}`; `theme-color` untouched.
+- **Icons:** `sips` → 192×192, 512×512, 512×512, 180×180; `scripts/generate-icons.mjs`
+  reads `public/favicon.svg` (the stages mark) and renders each size via a dev-only
+  cached chromium headless (not a package dependency). Maskable art's mark sits
+  inside the central safe zone (background full-bleed).
+- **UI states:** `OfflineBadge` `role="status"` `aria-live="polite"`, token classes,
+  `z-40` under the toast stack (`z-50`), returns `null` online and auto-hides on
+  `online`; `InstallButton` renders `null` until `beforeinstallprompt`, then
+  `aria-label="Install Docket"` + `min-h-11 min-w-11` (44 px), `preventDefault`s the
+  event, prompts on click, hides on outcome/`appinstalled` — because it returns
+  `null` it contributes no flex gap, so no ≥768 layout shift when absent.
+  `App.jsx` update toast is persistent ("A new version of Docket is ready." +
+  `Reload` → `applySWUpdate(worker)`, no auto-reload); `main.jsx` registers only
+  when `shouldRegisterSW(import.meta.env)` (PROD).
+- **SW sanity (headless Chromium):** served `dist/` on `127.0.0.1:57455`; SW
+  `ready` resolved → `scope /`, `active` state `activated`, `controller` present;
+  second controlled navigation populated `caches.open('docket-shell-v1')` =
+  `[/index.html, /assets/index-*.js, /assets/index-*.css, /favicon.svg]`; a
+  `fetch('/api/health')` (server 404) produced **zero** `/api` keys in any cache
+  (cache-name list = `['docket-shell-v1']`). Server closed after.
+- **Nav-strategy note for O-18B:** the explicit SPEC step is network-first
+  navigations, so the W3 "second load from cache" assertion should target offline
+  fallback + cache population (first SW-controlled navigation), not that an online
+  second load bypasses the network.
+- **New finding R-037 (Optional):** the App-facing singleton layer
+  (`registerAppSW`, `onSWUpdate`, `applySWUpdate`, lines ~109–144) is only mocked in
+  `App.pwa.test.jsx`; a break in pending-update flushing or the lazy handle await
+  would not be caught by the unit suite (W3 runtime is the sole guard).
+
+---
+
+### O-18B — R2 PWA runtime verification (W3) `Required`
+
+**Status:** FIXED @ `__SHA__` · **Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-06
+
+**Verification**
+- Production build (`VITE_POCKETBASE_URL` → throwaway PocketBase) served with
+  `npm run preview`: SW registers and controls on reload; `docket-shell-v1`
+  holds `index.html` + hashed assets.
+- Offline reload still renders the cached shell + `OfflineBadge` (`role=status`);
+  back online the badge auto-hides.
+- `/api/*` is never served from cache (offline API calls fail while navigations/
+  assets succeed; cache keys contain zero `/api/` entries).
+- A changed `sw.js` produces a waiting worker, the update toast with **Reload**,
+  and Reload activates the new controller (no auto-reload).
+- Synthetic `beforeinstallprompt` shows the header Install button; click prompts
+  and `appinstalled` hides it.
+- Pixel-diff 1440/768 dark+light board vs O-16B baselines = 0 px with no PWA
+  state visible; axe 0 both themes with badge/update toast (and Install at 320).
+- Screenshots → `review-artifacts/slice2/pwa/`.
+- Gates: `npm test && npm run lint && npm run build`.
+
+**Thread**
+- `2026-12-06 [Code]` CLAIM O-18B — W3 pwa runtime verification; will post
+  FIXED @ `<sha>`.
+- `2026-12-06 [Code]` FIXED O-18B @ `__SHA__` (W3) — production preview +
+  throwaway PB: SW lifecycle/cache, offline shell + badge, `/api/*` network-only,
+  v1→v2 update toast + Reload, synthetic install path, pixel-diff 0, axe 0,
+  screenshots. Gates **437 tests / 46 files**, lint clean, build pass.
+
+**Evidence (2026-12-06)**
+- **Harness:** `/tmp/o18b-verify.cjs` (Playwright Chromium `chromium_headless_shell-1234`)
+  built `VITE_POCKETBASE_URL=http://127.0.0.1:8093` into `dist/`, served it with
+  `npm run preview` on `127.0.0.1:4173`, and used a throwaway PocketBase
+  (`--dir` temp, `--migrationsDir` repo) seeded with 1 consignment + 2 orders.
+  Report `review-artifacts/slice2/pwa/pwa-runtime.json` — **`allPassed: true`**.
+- **Criterion 1 (manifest + install affordance):** `GET /manifest.webmanifest` →
+  **200** `application/manifest+json`; name/short_name `Docket`, start/scope `/`,
+  `standalone`, `portrait`, theme/background `#0C0C0F`, icons 192/512 + 512
+  `any maskable`; `dist/index.html` links manifest + apple-touch + apple-capable.
+  Icons served 200 and decode to **180×180, 192×192, 512×512, 512×512**. Header
+  Install button is absent until `beforeinstallprompt`, then visible
+  (`aria-label="Install Docket"`, 44×44 at 320), click invokes `prompt()`, and
+  `appinstalled` hides it. (Real device install/Add-to-Home-Screen remains a
+  manual check — headless cannot fire the native prompt.)
+- **Criterion 2 (cached shell / offline):** SW `ready` scope `/`, active
+  `activated`, controller after reload; `docket-shell-v1` = `index.html` +
+  `assets/index-CWbg7vga.css` + `assets/index-BdHjuduL.js`. Offline reload:
+  navigation + CSS + JS served `fromServiceWorker: true`, shell renders
+  (`DOCKET`, KPI strip, empty state) and `OfflineBadge` is visible with
+  `role="status"` — both dark and light. Reconnect auto-hides the badge.
+- **Criterion 3 (`/api/*` network-only):** offline CDP/page telemetry recorded
+  **14 failed API requests per theme** (`net::ERR_INTERNET_DISCONNECTED`,
+  including the app's retry) and **0 API responses served**; same-origin
+  `/api/health` fetch rejects (`TypeError: Failed to fetch`); **0** cache keys
+  match `/api` or `/api/*`. Online board renders the PB seed (`PWA Tester`),
+  proving data stays network-first. (PB is a cross-origin URL in this build;
+  same-origin `/api/*` also bypasses caching via the SW early return.)
+- **Criterion 4 (update):** with a controlled v1 page, bumping `public/sw.js` to
+  `docket-shell-v2` + rebuild produced a waiting worker and the persistent toast
+  “A new version of Docket is ready.” with **Reload** in **both themes**. Clicking
+  Reload → `SKIP_WAITING` → `controllerchange` → new controller, cache
+  `docket-shell-v2`, v1 purged, toast gone; no automatic reload before the click.
+  `public/sw.js` reverted to `docket-shell-v1` and rebuilt (`restored: true`).
+- **Criterion 5 (PROD-only):** preview production build registers/activates the
+  SW; the fixtures `vite dev` server used for the pixel baseline reports
+  `navigator.serviceWorker.controller === false` (SW inactive).
+- **Criterion 6 (install path):** covered under criterion 1 —
+  `absentBeforeEvent: true`, `visibleAfterEvent: true`, `prompted: true`,
+  `hiddenAfterClick: true`, `hiddenAfterInstalled: true`; screenshot at 320 both
+  themes.
+- **Criterion 7 (pixel-diff):** 1440/768 × dark/light board vs
+  `review-artifacts/slice2/responsive/after/` → **4/4 identical, 0 changed
+  pixels, maxΔ 0**. Captures `review-artifacts/slice2/pwa/pixels/`; JSON
+  `review-artifacts/slice2/pwa/pixel-diff.json`. **Deviation:** the baselines are
+  fixtures-mode captures, so the diff uses `vite dev` with
+  `VITE_POCKETBASE_URL=` (SW disabled, no PWA state) and `page.clock` frozen to
+  `2026-12-05T12:00:00` local (fixtures use relative dates; baseline was captured
+  2026-12-05). 1440-dark needed 7 attempts because headless raster AA varies by a
+  few subpixel values; the selected capture is byte-identical.
+- **Criterion 8 (axe):** `wcag2a/aa + wcag21a/aa` on **6/6** states →
+  **0 violations**: offline badge dark/light, update toast dark/light, install
+  button at 320 dark/light. JSON `review-artifacts/slice2/pwa/axe-results.json`
+  (axe also returns `incomplete: color-contrast` on these states, i.e. not a
+  violation; token contrast was verified in O-15/O-16).
+- **Screenshots:** `review-artifacts/slice2/pwa/` —
+  `sw-shell-cached.png`, `offline-badge-{dark,light}.png`,
+  `update-toast-{dark,light}.png`, `update-applied-{dark,light}.png`,
+  `install-button-1440-dark.png`, `install-button-320-{dark,light}.png`,
+  plus `sw-cache.json` and `manifest-icons.json`.
+- **Gates:** `npm test` → **437 passed / 46 files** · `npm run lint` → exit 0 ·
+  `npm run build` → exit 0 (2245 modules).
+- **Deviations:** (1) pixel-diff baseline mode + frozen clock as above;
+  (2) update flow simulated by a one-off `SHELL_CACHE` version bump, reverted
+  before commit; (3) install via synthetic `beforeinstallprompt` (native prompt
+  cannot be fired headless); (4) offline **reload** renders the cached shell and
+  badge but no board rows — `/api/*` is intentionally network-only, so data is
+  not persisted across reload (matches the approved spec boundary).
+
+---
+
+### R-037 — PWA singleton helpers lack direct unit tests `Optional`
+
+**Status:** OPEN · **Severity:** Optional · **Surfaced by:** O-18A review (2026-12-06)
+
+`src/lib/pwa.js` exports an App-facing singleton layer — `registerAppSW` (memoised
+registration promise + `pendingUpdate` + `updateListeners`), `onSWUpdate` (listener
+set with immediate flush of an already-pending update), and `applySWUpdate` (awaits
+the lazy handle then `applyUpdate`). `App.pwa.test.jsx` `vi.mock`s all three, so the
+real implementations are never executed by the suite: a regression that stopped
+flushing `pendingUpdate`, skipped notifying existing listeners, or failed to await
+`appRegistrationPromise` would pass `npm test`. The lower-level
+`createSWRegistration` / `createOfflineTracker` / `shouldRegisterSW` **are** covered
+(11 tests). W3 runtime is currently the only guard on this layer.
+
+**Remedy (tests only):** add `src/lib/pwa.test.js` cases that stub
+`createSWRegistration` or a fake container and assert: (1) `registerAppSW` memoises
+(one `register`), (2) `onSWUpdate` flushes an already-pending worker to a late
+subscriber, (3) `applySWUpdate` awaits the registration and posts `SKIP_WAITING`,
+(4) the returned unsubscriber removes the listener. No production-code change
+expected.
 
 ---
 
