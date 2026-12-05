@@ -265,7 +265,7 @@ lightbox = that order's photos.
   - Verify: `node scripts/verify-orderphotos-migration.mjs`
   - Dependencies: None · Files: `pb_migrations/`, `scripts/`
 
-- [ ] Task P2: `src/lib/photos.js` helpers (TDD)
+- [x] Task P2: `src/lib/photos.js` helpers (TDD)
   - Acceptance: `shouldCompress`/`compressImage` (canvas, fallback to original), `validateCaption` (trim ≤500)
   - Verify: `npm test`
   - Dependencies: None · Files: `src/lib/photos.js`, test
