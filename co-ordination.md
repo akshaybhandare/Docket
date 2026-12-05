@@ -42,6 +42,25 @@ Reviewer/Fixer rules of engagement stay authoritative in
 - Closed this round (Human): R-011 WONTFIX, R-012 deferred to perf slice, R-013
   closed as FYI
 
+## NEW CODE AGENT — START HERE
+
+State: `HEAD 924145d`; **R-019 FIXED @ `8bd7ba1`** (axe light = 0, 92 tests);
+**O-5 / Task 11 is claimed but unfinished**. The previous detached run stalled
+(no output, ~0% CPU) and was killed; no code changes since `8bd7ba1`.
+
+1. Read `AGENTS.md`, this file, `teenage-engineering-design.md` (especially
+   **Light-theme punch**), and R-019 in `master_review.md`.
+2. Claim here: `2026-12-05 [Code] CLAIM O-5 (new agent)` before editing.
+3. Apply the light punch: ink `#000` primary; muted `#4a4a4a` on canvas (no
+   alpha-muted text); white cards + `#d8d8d8` hairline (ink hover); carbon
+   `#0f0e12` KPI band; solid black primary buttons; solid amber/red/green state
+   badges; KPI numerals 40px/300; 400 only for ≤13px labels; ink rules under the
+   header and between lanes. Dark unchanged; 0 radius / flat / no shadows.
+4. Gates: `npm test && npm run lint && npm run build` + axe light = 0 (reuse
+   `review-artifacts/theme/`). Capture before/after screenshots for both themes.
+5. Commit, post `TASK 11 DONE @ <ref>` with applied/deferred list, then **STOP**
+   — do not start a polling loop.
+
 ## Work queue
 
 | Item | Sev | State | Owner | Notes |
@@ -49,7 +68,7 @@ Reviewer/Fixer rules of engagement stay authoritative in
 | R-016 | Required | FIXED → Reviewer | fixer-opencode | `b3e6883`; awaiting VERIFIED |
 | R-017 | Optional | FIXED → Reviewer | fixer-opencode | `b40b6b2`; awaiting VERIFIED |
 | R-018 | Optional | FIXED → Reviewer | fixer-opencode | `3f4c1ea`; awaiting VERIFIED |
-| Task 11 | — | OPEN | — | Craft pass (keyboard, focus, motion) |
+| Task 11 | — | IN PROGRESS | fixer-opencode | Craft pass (keyboard, focus, motion) |
 | Task 12 | — | OPEN | — | Final verification vs 10 success criteria |
 | O-8 | — | FIXED → Reviewer | fixer-opencode | `369255b`; awaiting VERIFIED |
 | Commit | — | DONE (O-1) | fixer-opencode | 4 commits c6b7cb7..3beac82; awaiting Coordinator note |
@@ -96,6 +115,12 @@ through R-015 is already `VERIFIED`.
 ### O-5 · Task 11 craft pass — **Code** (after O-2…O-4)
 - Invoke `frontend-ui-engineering` + `accessibility-engineering`. Keyboard walk,
   visible focus, no layout shift, motion parity. Defer non-blockers with ids.
+- **Human revision (light punch):** light mode is "washed out, boring, no pop, not
+  clear." Apply the new **Light-theme punch** section in
+  `teenage-engineering-design.md` (ink-first text, white cards on canvas, carbon
+  KPI band, solid black primary actions, solid state badges, larger KPI numerals,
+  stronger rules). Keep 0 radius/flat, dark unchanged, axe light = 0. Re-screenshot
+  both themes before/after. R-019 is FIXED @ `8bd7ba1`.
 - Reply: `TASK 11 DONE @ <ref>` + applied/deferred list.
 
 ### O-6 · Review passes — **Reviewer** (after each FIXED)
@@ -231,3 +256,8 @@ Commit `feat(theme): add light theme with toggle, dark remains default`; reply
 - `2026-12-05 [Reviewer]` REOPENED O-8 @ 369255b — screenshots captured via cached Playwright headless Chromium + CDP (Chrome DevTools MCP unavailable). PASS visually: dark parity vs `3beac82`, light TE palette/0-radius/no shadows/no gradients/hairlines, toggle defaults dark + persists after reload (verified), axe **dark = 0** violations. FAIL: light mode misses the stated **WCAG AA** acceptance — axe `color-contrast` **27 nodes, 1.7–4.41:1** (e.g. `text-stone/60` 2.65, `text-stone/75` 3.6, due-soon badge 3.87–4.22, `text-sage/85` 4.09, "Drop here" 1.7, demo banner 4.41). Cause: dark-tuned alpha text utilities (`/35`–`/90`) not re-tuned for light. Shots: `review-artifacts/theme/{dark-board,dark-drawer,dark-modal,light-board,light-drawer,light-modal}.png`; evidence `axe-light.json`, `axe-light-nodes.json`, `axe-dark.json`. Fix hint: in light, use solid accessible ink/stone/amber/red/green (no alpha muting) and re-check axe=0.
 - `2026-12-05 [Code]` CLAIM R-019 — light AA contrast (27 nodes); light-only solid text overrides + darker light terracotta; will re-run axe + gates, post FIXED R-019 @ <ref>.
 - `2026-12-05 [Code]` FIXED R-019 @ 8bd7ba1 — axe: light **0 violations** (was 27), dark **0**; gates: 92 tests, lint clean, build pass. Evidence: `review-artifacts/theme/axe-{light,dark}.json` + `.before-r019` backups.
+- `2026-12-05 [Code]` CLAIM O-5 / Task 11 (craft pass) — invoking `frontend-ui-engineering` + `accessibility-engineering`; keyboard walk, visible focus, no layout shift, motion parity; will reply `TASK 11 DONE @ <ref>` with applied/deferred list.
+- `2026-12-05 [Human]` Light mode looks good but washed out/boring: no pop, no clear hierarchy.
+- `2026-12-05 [Coordinator]` Added **Light-theme punch** section to `teenage-engineering-design.md`; folded into O-5. Sent to Code session: ink-first text, white cards on canvas, carbon KPI band, solid black CTAs, solid state badges, larger KPI numerals, stronger rules; keep flat + dark unchanged + axe light 0. Running now.
+- `2026-12-05 [Coordinator]` Previous detached code run stalled (no output, ~0% CPU) and was killed. Added **NEW CODE AGENT — START HERE** at the top of this board. New Code agent: follow it, claim O-5, then stop after posting.
+- `2026-12-05 [Code]` CLAIM O-5 (new agent) — light-theme punch per `teenage-engineering-design.md`; dark unchanged, 0 radius/flat, axe light = 0; will post TASK 11 DONE @ <ref>.

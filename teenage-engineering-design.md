@@ -288,6 +288,33 @@ There is no gradient system. The only tonal transition in the interface is the h
 
 ---
 
+## Light-theme punch (Human revision)
+
+Human feedback on the first light build: correct, but **washed out — no pop, no
+clear focal point, hierarchy unclear**. Keep the TE rules (0 radius, flat, no
+shadows, hairline structure, amber rationed) but add decisive contrast:
+
+- **Ink first.** Primary text `#000` (not softened). Muted text `#4a4a4a` on
+  canvas (not `#b2b2b2`); reserve `#b2b2b2` for carbon bands. No alpha-muted text
+  (`/60`–`/80`) in light.
+- **White cards on canvas.** Cards/rows `#ffffff` with a 1px `#d8d8d8` hairline;
+  hover/focus border `#000`. Separation by border + tone, never shadow.
+- **Carbon anchor.** KPI strip (and drawer header) as a full `#0f0e12` band with
+  `#f6f8f7` text — the one strong dark plane that anchors the page.
+- **Solid actions.** Primary buttons solid `#000` with `#f6f8f7` text, 0 radius;
+  hover flips to white + 1px ink border. Links `#0071bb`.
+- **Amber as signal, not wash.** Due-soon badges solid `#f0a800` with `#000`
+  text; overdue solid muted red with white; ready solid muted green with white.
+  Never translucent badge fills.
+- **Hierarchy.** KPI numerals 40px/300; lane/screen titles 19–26px/300; small
+  labels 10–13px at **400** for legibility (400 allowed ≤13px, 300 for 19px+).
+  Mono uppercase tracking for codes/labels.
+- **Structure.** 1px ink rule under the header and between lanes; the hairline
+  grid must read deliberate, not faint.
+- Keep AA: axe light = 0 after the change; re-screenshot both themes.
+
+---
+
 ## Application notes (StitchTracker)
 
 This file is the **design source of truth for the light theme only**. The current
