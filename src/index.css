@@ -41,7 +41,7 @@
   --c-ivory: 0 0 0;
   --c-stone: 92 92 92;
   --c-slate-muted: 90 100 114;
-  --c-terracotta: 143 98 0;
+  --c-terracotta: 122 82 0;
   --c-sage: 47 107 74;
   --c-crimson: 161 61 61;
   --c-link: 0 113 187;
@@ -314,6 +314,26 @@
 
 [data-theme='light'] [class*='bg-white'] {
   background-color: #e5e5e5;
+}
+
+/* R-019: light AA — solid muted text, no alpha muting (dark untouched) */
+[data-theme='light'] .text-stone\/35,
+[data-theme='light'] .text-stone\/50,
+[data-theme='light'] .text-stone\/60,
+[data-theme='light'] .text-stone\/70,
+[data-theme='light'] .text-stone\/75,
+[data-theme='light'] .text-stone\/80 {
+  color: rgb(var(--c-stone));
+}
+
+[data-theme='light'] .text-terracotta\/80,
+[data-theme='light'] .text-terracotta\/90 {
+  color: rgb(var(--c-terracotta));
+}
+
+[data-theme='light'] .text-sage\/85,
+[data-theme='light'] .text-sage\/70 {
+  color: rgb(var(--c-sage));
 }
 
 [data-theme='light'] ::selection {
