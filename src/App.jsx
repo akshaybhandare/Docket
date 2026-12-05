@@ -482,6 +482,107 @@ export default function App() {
     }
   }
 
+  // E4 — optimistic in-place edit of the batch fields. The drawer passes the
+  // matched customer record (or null); we resolve by phone → name before
+  // creating anyone new. Any failure restores the pre-edit board snapshot.
+  async function handleSaveEdit(consignmentId, edit) {
+    const snapshot = consignments
+    const current = consignments.find((c) => c.id === consignmentId)
+    if (!current) return
+
+    const customerName = (edit.customer ?? '').trim()
+    const phone = (edit.phone ?? '').trim()
+    const deadline = edit.deadline ?? ''
+    const consignmentText = (edit.consignmentText ?? '').trim()
+
+    // Optimistic: the drawer and board agree the moment Save is pressed.
+    setConsignments((prev) =>
+      prev.map((c) =>
+        c.id === consignmentId ? { ...c, customer: customerName, deadline, consignmentText } : c
+      )
+    )
+
+    if (!pbConfigured) {
+      let customerId = edit.customerRecord || null
+      let profileText = current.profileText ?? ''
+      if (!customerId) {
+        const match = matchCustomer(localCustomers.current, { name: customerName, phone })
+        if (match?.status === 'ambiguous') {
+          setConsignments(snapshot)
+          throw new Error('ambiguous customer')
+        }
+        if (match?.customer) {
+          customerId = match.customer.id
+          profileText = match.customer.profileText ?? profileText
+        } else {
+          customerId = localId('cu')
+          localCustomers.current = [
+            ...localCustomers.current,
+            { id: customerId, name: customerName, phone, profileText },
+          ]
+        }
+      } else if (phone) {
+        localCustomers.current = localCustomers.current.map((c) =>
+          c.id === customerId ? { ...c, phone } : c
+        )
+      }
+      const result = {
+        customer: customerName,
+        customerRecord: customerId,
+        profileText,
+        deadline,
+        consignmentText,
+      }
+      setConsignments((prev) =>
+        prev.map((c) => (c.id === consignmentId ? { ...c, ...result } : c))
+      )
+      return result
+    }
+
+    try {
+      let customerId = edit.customerRecord || null
+      if (!customerId) {
+        const result = await api.findCustomer({ name: customerName, phone })
+        if (result?.status === 'ambiguous') throw new Error('ambiguous customer')
+        customerId = result?.customer?.id ?? null
+      }
+
+      if (!customerId) {
+        const created = await api.createCustomer({
+          name: customerName,
+          phone,
+          profileText: current.profileText ?? '',
+        })
+        customerId = created?.id ?? null
+      } else if (phone) {
+        await api.updateCustomer(customerId, { phone })
+      }
+
+      const saved = await api.updateConsignment(consignmentId, {
+        customer: customerName,
+        deadline,
+        consignmentText,
+        customerRecord: customerId,
+      })
+
+      const merged = {
+        customer: saved?.customer ?? customerName,
+        customerRecord: saved?.customerRecord ?? customerId,
+        profileText: saved?.profileText ?? current.profileText ?? '',
+        deadline: saved?.deadline ?? deadline,
+        consignmentText: saved?.consignmentText ?? consignmentText,
+      }
+      setConsignments((prev) =>
+        prev.map((c) => (c.id === consignmentId ? { ...c, ...merged } : c))
+      )
+      return merged
+    } catch (err) {
+      setConsignments(snapshot)
+      pushToast(`Could not save changes to ${current.customer}.`, 'error')
+      throw err
+    }
+  }
+
   const fetchDetail = useCallback(
     (id) => {
       if (pbConfigured) return api.getConsignmentDetail(id)
@@ -768,6 +869,8 @@ export default function App() {
           saveCustomerProfile={saveCustomerProfile}
           applyProfile={applyCustomerProfile}
           onArchive={handleArchive}
+          saveEdit={handleSaveEdit}
+          lookupCustomer={lookupCustomer}
         />
       )}
       <ToastStack toasts={toasts} onDismiss={dismissToast} />

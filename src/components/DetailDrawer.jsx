@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { formatShortDate, getCountdownMeta } from '../lib/dates'
 import { canArchive } from '../lib/lifecycle'
 import { getConsignmentStats } from '../lib/stats'
+import { validateEdit } from '../lib/editing'
 import { photoUrl } from '../lib/api'
 import { StatusPill } from './StatusPill'
 import { DropZone } from './DropZone'
@@ -14,8 +15,38 @@ const actionBtn =
 const ghostBtn =
   'rounded-none border-0 bg-transparent p-0 text-[11px] font-mono uppercase tracking-[0.12em] text-stone hover:text-ivory transition-colors disabled:opacity-60'
 
+const primaryBandBtn =
+  'rounded-none border border-bandText bg-bandText px-3 py-1.5 text-[10px] font-mono uppercase tracking-[0.1em] text-carbon hover:bg-transparent hover:text-bandText transition-colors disabled:opacity-60'
+
 const savedNote =
   'text-[11px] font-mono uppercase tracking-[0.12em] text-sage'
+
+const editLabel =
+  'block text-[10px] font-mono uppercase tracking-[0.14em] text-stone'
+
+const editField =
+  'mt-1 block w-full rounded-none border hairline bg-obsidian px-3 py-2 text-sm text-ivory placeholder:text-stone/50 focus:outline-none focus:border-terracotta/60 transition-colors'
+
+function editPayloadFromDraft(draft) {
+  return {
+    customer: (draft.customer ?? '').trim(),
+    phone: (draft.phone ?? '').trim(),
+    deadline: draft.deadline ?? '',
+    consignmentText: (draft.consignmentText ?? '').trim(),
+    customerRecord: draft.customerRecord || null,
+  }
+}
+
+function draftFromDetail(detail) {
+  return {
+    customer: detail.customer ?? '',
+    phone: '',
+    deadline: detail.deadline ?? '',
+    consignmentText: detail.consignmentText ?? '',
+    customerRecord: detail.customerRecord ?? null,
+    profileText: detail.profileText ?? '',
+  }
+}
 
 function withPhotos(detail, orderId, photos) {
   return {
@@ -38,6 +69,9 @@ export function DetailDrawer({
   saveCustomerProfile,
   applyProfile,
   onArchive,
+  saveEdit,
+  lookupCustomer,
+  lookupDebounceMs = 250,
 }) {
   const [detail, setDetail] = useState(null)
   const [error, setError] = useState('')
@@ -47,16 +81,31 @@ export function DetailDrawer({
   const [profileNote, setProfileNote] = useState('')
   const [savingProfile, setSavingProfile] = useState(false)
   const [applyingProfile, setApplyingProfile] = useState(false)
+  const [editMode, setEditMode] = useState(false)
+  const [draft, setDraft] = useState(null)
+  const [dirty, setDirty] = useState(false)
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
+  const [editError, setEditError] = useState('')
+  const [savingEdit, setSavingEdit] = useState(false)
+  const [lookupStatus, setLookupStatus] = useState('idle')
+  const [matchedName, setMatchedName] = useState('')
+  const [matchList, setMatchList] = useState([])
   const fetchRef = useRef(fetchDetail)
+  const lookupSeqRef = useRef(0)
+  const skipLookupRef = useRef(false)
+  const requestCancelRef = useRef(null)
   const canManage = Boolean(uploadPhotos && removePhoto)
-  const customerRecord = detail?.customerRecord
+  const relativeCustomerRecord = editMode ? draft?.customerRecord : detail?.customerRecord
+  const customerRecord = relativeCustomerRecord
   const detailStats = detail ? getConsignmentStats(detail) : null
   const archivable = Boolean(
     detail && detailStats && onArchive && canArchive({ isReady: detailStats.isReady, archived: detail.archived })
   )
   const canEditProfile = Boolean(saveCustomerProfile && customerRecord)
-  const canApplyProfile = Boolean(applyProfile && customerRecord)
+  const canApplyProfile = Boolean(applyProfile && customerRecord && !editMode)
   const profileEditable = Boolean(editingProfile && canEditProfile)
+  const canEdit = Boolean(detail && saveEdit)
+  const activeProfileText = editMode ? draft?.profileText ?? '' : detail?.profileText ?? ''
 
   useEffect(() => {
     fetchRef.current = fetchDetail
@@ -89,14 +138,99 @@ export function DetailDrawer({
 
   useEffect(() => {
     function onKey(e) {
-      if (e.key === 'Escape') {
-        if (preview) setPreview(null)
-        else onClose()
+      if (e.key !== 'Escape') return
+      if (preview) {
+        setPreview(null)
+        return
       }
+      if (editMode) {
+        if (confirmDiscard) setConfirmDiscard(false)
+        else requestCancelRef.current?.()
+        return
+      }
+      onClose()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose, preview])
+  }, [onClose, preview, editMode, confirmDiscard])
+
+  const applyLookup = useCallback((result) => {
+    if (result?.status === 'ambiguous') {
+      setMatchedName('')
+      setMatchList(result.matches ?? [])
+      setLookupStatus('ambiguous')
+      setDraft((prev) => (prev ? { ...prev, customerRecord: null } : prev))
+      return
+    }
+
+    const next = result?.customer
+    if (!next) {
+      setMatchedName('')
+      setMatchList([])
+      setLookupStatus('none')
+      setDraft((prev) => (prev ? { ...prev, customerRecord: null } : prev))
+      return
+    }
+
+    setDraft((prev) => {
+      if (!prev) return prev
+      const reassigned = prev.customerRecord !== next.id
+      return {
+        ...prev,
+        customerRecord: next.id,
+        customer: prev.customer.trim() ? prev.customer : next.name ?? '',
+        // Reassigning refreshes the snapshot; the same customer never
+        // rewrites the consignment's stored profile on open.
+        profileText: reassigned ? next.profileText ?? '' : prev.profileText,
+      }
+    })
+    setMatchedName(next.name ?? '')
+    setMatchList([])
+    setLookupStatus('matched')
+  }, [])
+
+  // Customer typeahead in edit mode. The first pass is skipped so entering
+  // edit mode never rewrites the consignment's stored profile snapshot.
+  const draftCustomer = draft?.customer
+  const draftPhone = draft?.phone
+  useEffect(() => {
+    if (!editMode || typeof lookupCustomer !== 'function') return
+    if (draftCustomer === undefined && draftPhone === undefined) return
+    if (skipLookupRef.current) {
+      skipLookupRef.current = false
+      return
+    }
+
+    const name = (draftCustomer ?? '').trim()
+    const phone = (draftPhone ?? '').trim()
+    const phoneDigits = (draftPhone ?? '').replace(/\D/g, '')
+
+    if (name.length < 2 && phoneDigits.length < 3) {
+      lookupSeqRef.current += 1
+      const timer = setTimeout(() => {
+        setLookupStatus('idle')
+        setMatchedName('')
+        setMatchList([])
+      }, 0)
+      return () => clearTimeout(timer)
+    }
+
+    const seq = ++lookupSeqRef.current
+    const timer = setTimeout(() => {
+      setLookupStatus('loading')
+      Promise.resolve(lookupCustomer({ name, phone }))
+        .then((result) => {
+          if (seq !== lookupSeqRef.current) return
+          applyLookup(result)
+        })
+        .catch(() => {
+          if (seq !== lookupSeqRef.current) return
+          setLookupStatus('idle')
+        })
+    }, Math.max(0, lookupDebounceMs))
+
+    return () => clearTimeout(timer)
+  }, [editMode, draftCustomer, draftPhone, lookupCustomer, lookupDebounceMs, applyLookup])
 
   async function handleUpload(order, files) {
     setError('')
@@ -123,12 +257,12 @@ export function DetailDrawer({
     if (!detail) return
     setError('')
     setProfileNote('')
-    setProfileDraft(detail.profileText ?? '')
+    setProfileDraft(activeProfileText)
     setEditingProfile(true)
   }
 
   function cancelProfileEdit() {
-    setProfileDraft(detail?.profileText ?? '')
+    setProfileDraft(activeProfileText)
     setEditingProfile(false)
     setProfileNote('')
   }
@@ -140,9 +274,12 @@ export function DetailDrawer({
     setProfileNote('')
     setSavingProfile(true)
     try {
-      const result = await saveCustomerProfile(detail.customerRecord, nextText)
+      const result = await saveCustomerProfile(customerRecord, nextText)
       const savedText = profileTextFrom(result) || nextText
       setDetail((prev) => (prev ? { ...prev, profileText: savedText } : prev))
+      if (editMode) {
+        setDraft((prev) => (prev ? { ...prev, profileText: savedText } : prev))
+      }
       setProfileDraft(savedText)
       setEditingProfile(false)
       setProfileNote('Profile saved')
@@ -169,6 +306,118 @@ export function DetailDrawer({
       setError('Could not apply the profile.')
     } finally {
       setApplyingProfile(false)
+    }
+  }
+
+  function startEdit() {
+    if (!detail || !saveEdit) return
+    skipLookupRef.current = typeof lookupCustomer === 'function'
+    setError('')
+    setEditError('')
+    setConfirmDiscard(false)
+    setDraft(draftFromDetail(detail))
+    setDirty(false)
+    setLookupStatus('idle')
+    setMatchedName('')
+    setMatchList([])
+    setEditMode(true)
+  }
+
+  function exitEdit() {
+    setEditMode(false)
+    setDraft(null)
+    setDirty(false)
+    setConfirmDiscard(false)
+    setEditError('')
+    setLookupStatus('idle')
+    setMatchedName('')
+    setMatchList([])
+  }
+
+  function updateDraft(patch) {
+    setDirty(true)
+    setEditError('')
+    setConfirmDiscard(false)
+    setDraft((prev) => (prev ? { ...prev, ...patch } : prev))
+  }
+
+  function handleCustomerChange(value) {
+    updateDraft({ customer: value, customerRecord: null })
+  }
+
+  function handlePhoneChange(value) {
+    updateDraft({ phone: value, customerRecord: null })
+  }
+
+  function chooseMatch(match) {
+    setDirty(true)
+    setMatchedName(match.name ?? '')
+    setMatchList([])
+    setLookupStatus('matched')
+    setDraft((prev) =>
+      prev
+        ? {
+            ...prev,
+            customerRecord: match.id,
+            customer: prev.customer.trim() ? prev.customer : match.name ?? '',
+            profileText: match.profileText ?? '',
+          }
+        : prev
+    )
+  }
+
+  function useNewCustomer() {
+    setDirty(true)
+    setMatchedName('')
+    setMatchList([])
+    setLookupStatus('none')
+    setDraft((prev) => (prev ? { ...prev, customerRecord: null } : prev))
+  }
+
+  function requestCancel() {
+    if (savingEdit) return
+    if (dirty) setConfirmDiscard(true)
+    else exitEdit()
+  }
+
+  useEffect(() => {
+    requestCancelRef.current = requestCancel
+  })
+
+  async function handleSaveEdit() {
+    if (!draft || !saveEdit || savingEdit) return
+    const validationError = validateEdit({
+      customer: draft.customer,
+      batchDeadline: draft.deadline,
+      orders: draft.orders ?? detail?.orders ?? [],
+    })
+    if (validationError) {
+      setEditError(validationError)
+      return
+    }
+
+    setSavingEdit(true)
+    setEditError('')
+    try {
+      const payload = editPayloadFromDraft(draft)
+      const result = await saveEdit(detail.id, payload)
+      setDetail((prev) => {
+        if (!prev) return prev
+        if (result && typeof result === 'object') return { ...prev, ...result }
+        const local = editPayloadFromDraft(draft)
+        return {
+          ...prev,
+          customer: local.customer,
+          customerRecord: local.customerRecord,
+          deadline: local.deadline,
+          consignmentText: local.consignmentText,
+        }
+      })
+      exitEdit()
+    } catch {
+      setEditError('Could not save the changes.')
+    } finally {
+      setSavingEdit(false)
     }
   }
 
@@ -207,7 +456,33 @@ export function DetailDrawer({
             )}
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            {archivable && (
+            {editMode ? (
+              <>
+                <button
+                  type="button"
+                  onClick={handleSaveEdit}
+                  disabled={savingEdit}
+                  className={primaryBandBtn}
+                >
+                  {savingEdit ? 'Saving…' : 'Save'}
+                </button>
+                <button
+                  type="button"
+                  onClick={requestCancel}
+                  disabled={savingEdit}
+                  className={ghostBtn}
+                >
+                  Cancel
+                </button>
+              </>
+            ) : (
+              canEdit && (
+                <button type="button" onClick={startEdit} className={actionBtn}>
+                  Edit
+                </button>
+              )
+            )}
+            {!editMode && archivable && (
               <button
                 type="button"
                 onClick={() => onArchive(detail.id)}
@@ -219,8 +494,9 @@ export function DetailDrawer({
             <button
               type="button"
               onClick={onClose}
+              disabled={editMode}
               aria-label="Close drawer"
-              className="p-2 rounded-lg text-bandMuted hover:text-bandText hover:bg-white/5 transition-colors border-0 bg-transparent shrink-0"
+              className="p-2 rounded-lg text-bandMuted hover:text-bandText hover:bg-white/5 transition-colors border-0 bg-transparent shrink-0 disabled:opacity-40"
             >
               <X size={18} />
             </button>
@@ -242,12 +518,137 @@ export function DetailDrawer({
             </div>
           )}
 
+          {editError && (
+            <p role="alert" className="text-xs text-crimson m-0" data-testid="edit-error">
+              {editError}
+            </p>
+          )}
+
+          {editMode && confirmDiscard && (
+            <div
+              role="alert"
+              data-testid="discard-confirm"
+              className="border hairline border-crimson/40 bg-crimson/5 px-4 py-3 rounded-none space-y-2"
+            >
+              <p className="m-0 text-xs text-ivory">Discard unsaved changes?</p>
+              <p className="m-0 text-[11px] text-stone">This cannot be undone.</p>
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={exitEdit}
+                  className="rounded-none border border-crimson bg-crimson px-3 py-1.5 text-[10px] font-mono uppercase tracking-[0.1em] text-ivory hover:bg-transparent hover:text-crimson transition-colors"
+                >
+                  Discard changes
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDiscard(false)}
+                  className={ghostBtn}
+                >
+                  Keep editing
+                </button>
+              </div>
+            </div>
+          )}
+
+          {editMode && draft && (
+            <div className="space-y-4" data-testid="drawer-edit-fields">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label htmlFor={`drawer-edit-${detail.id}-customer`} className={editLabel}>
+                  Customer
+                  <input
+                    id={`drawer-edit-${detail.id}-customer`}
+                    type="text"
+                    value={draft.customer}
+                    onChange={(e) => handleCustomerChange(e.target.value)}
+                    placeholder="e.g., Rhea Malhotra"
+                    className={editField}
+                  />
+                </label>
+                <label htmlFor={`drawer-edit-${detail.id}-deadline`} className={editLabel}>
+                  Consignment deadline
+                  <input
+                    id={`drawer-edit-${detail.id}-deadline`}
+                    type="date"
+                    value={draft.deadline}
+                    onChange={(e) => updateDraft({ deadline: e.target.value })}
+                    className={`${editField} font-mono`}
+                  />
+                </label>
+                <label
+                  htmlFor={`drawer-edit-${detail.id}-phone`}
+                  className={`${editLabel} sm:col-span-2`}
+                >
+                  Phone
+                  <input
+                    id={`drawer-edit-${detail.id}-phone`}
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    value={draft.phone}
+                    onChange={(e) => handlePhoneChange(e.target.value)}
+                    placeholder="Add or update the customer phone (optional)"
+                    className={`${editField} font-mono`}
+                  />
+                </label>
+              </div>
+
+              {lookupStatus === 'loading' && (
+                <p role="status" className="m-0 text-[11px] font-mono uppercase tracking-[0.14em] text-stone">
+                  Looking up customer…
+                </p>
+              )}
+              {lookupStatus === 'matched' && matchedName && (
+                <p role="status" className="m-0 text-[11px] font-mono uppercase tracking-[0.14em] text-sage">
+                  Matched {matchedName}
+                </p>
+              )}
+              {lookupStatus === 'none' && (
+                <p role="status" className="m-0 text-[11px] font-mono uppercase tracking-[0.14em] text-stone">
+                  New customer — a record will be created on save.
+                </p>
+              )}
+              {lookupStatus === 'ambiguous' && (
+                <div
+                  role="group"
+                  aria-label="Ambiguous customer matches"
+                  data-testid="drawer-customer-picker"
+                  className="border hairline bg-obsidian/70 p-3.5 space-y-2 rounded-none"
+                >
+                  <p className="m-0 text-[11px] font-mono uppercase tracking-[0.14em] text-ivory">
+                    Multiple customers match — choose one
+                  </p>
+                  <ul className="m-0 p-0 list-none space-y-1.5">
+                    {matchList.map((match) => (
+                      <li key={match.id}>
+                        <button
+                          type="button"
+                          onClick={() => chooseMatch(match)}
+                          className="w-full rounded-none border hairline bg-charcoal px-3 py-2 text-left text-xs text-ivory hover:border-terracotta/60 transition-colors"
+                        >
+                          {match.name}
+                          {match.phone ? ` · ${match.phone}` : ''}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  <button type="button" onClick={useNewCustomer} className={ghostBtn}>
+                    None of these — new customer
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
           {detail && (
             <CustomerSections
               idPrefix={`drawer-${detail.id}`}
-              profileText={profileEditable ? profileDraft : detail.profileText ?? ''}
-              consignmentText={detail.consignmentText ?? ''}
+              profileText={profileEditable ? profileDraft : activeProfileText}
+              consignmentText={editMode ? draft?.consignmentText ?? '' : detail.consignmentText ?? ''}
               onProfileChange={profileEditable ? setProfileDraft : undefined}
+              onConsignmentChange={
+                editMode ? (value) => updateDraft({ consignmentText: value }) : undefined
+              }
               profileReadOnly={!profileEditable}
               onEditProfile={canEditProfile && !profileEditable ? startProfileEdit : undefined}
               profileActions={

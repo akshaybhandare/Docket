@@ -270,6 +270,24 @@ export async function createCustomer({ name, phone = '', profileText = '' } = {}
   return mapCustomer(created)
 }
 
+export async function updateCustomer(id, patch = {}) {
+  if (!canUsePocketBase()) return null
+  const payload = {}
+  if (patch.name !== undefined) {
+    payload.name = String(patch.name ?? '').trim()
+    payload.nameKey = normalizeName(payload.name)
+  }
+  if (patch.phone !== undefined) {
+    payload.phone = String(patch.phone ?? '').trim()
+    payload.phoneKey = normalizePhone(payload.phone)
+  }
+  if (patch.profileText !== undefined) {
+    payload.profileText = String(patch.profileText ?? '').trim()
+  }
+  const updated = await pb.collection('customers').update(id, payload)
+  return mapCustomer(updated)
+}
+
 export async function updateCustomerProfile(id, profileText) {
   if (!canUsePocketBase()) return null
   const updated = await pb.collection('customers').update(id, {

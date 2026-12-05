@@ -18,6 +18,7 @@ import {
   restoreConsignment,
   setConsignmentReadyAt,
   updateConsignment,
+  updateCustomer,
   updateCustomerProfile,
   updateOrder,
 } from './api'
@@ -326,6 +327,37 @@ describe('updateCustomerProfile (C3)', () => {
   it('does not touch PocketBase in fixtures/dev mode', async () => {
     state.enabled = false
     expect(await updateCustomerProfile('c1', 'text')).toBeNull()
+    expect(customersUpdate).not.toHaveBeenCalled()
+  })
+})
+
+describe('updateCustomer (E4)', () => {
+  it('patches the phone and normalizes its key', async () => {
+    customersUpdate.mockImplementation(async (id, data) => ({ id, name: 'Meera', ...data }))
+
+    const updated = await updateCustomer('c1', { phone: ' +91 98765 43210 ' })
+
+    expect(customersUpdate).toHaveBeenCalledWith('c1', {
+      phone: '+91 98765 43210',
+      phoneKey: '919876543210',
+    })
+    expect(updated.phone).toBe('+91 98765 43210')
+  })
+
+  it('patches a name and normalizes its key', async () => {
+    customersUpdate.mockImplementation(async (id, data) => ({ id, phone: '', ...data }))
+
+    await updateCustomer('c1', { name: '  Meera   Kapoor  ' })
+
+    expect(customersUpdate).toHaveBeenCalledWith('c1', {
+      name: 'Meera   Kapoor',
+      nameKey: 'meera kapoor',
+    })
+  })
+
+  it('does not touch PocketBase in fixtures/dev mode', async () => {
+    state.enabled = false
+    expect(await updateCustomer('c1', { phone: '123' })).toBeNull()
     expect(customersUpdate).not.toHaveBeenCalled()
   })
 })
