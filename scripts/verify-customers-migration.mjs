@@ -143,6 +143,18 @@ async function waitForHealth() {
   throw new Error('timed out waiting for PocketBase at ' + base)
 }
 
+async function stopServer() {
+  if (server.exitCode !== null) return
+  await new Promise((resolve) => {
+    const timer = setTimeout(resolve, 3000)
+    server.once('exit', () => {
+      clearTimeout(timer)
+      resolve()
+    })
+    server.kill('SIGTERM')
+  })
+}
+
 try {
   await waitForHealth()
 
@@ -166,5 +178,55 @@ try {
     `VERIFY_OK temp=${temp} consignments=${consignments.totalItems} customers=${customers.totalItems} publicRules=200`
   )
 } finally {
-  server.kill('SIGTERM')
+  await stopServer()
 }
+
+// Down migration must remove only the new fields/collection and preserve data.
+execFileSync(pbBin, ['migrate', 'down', '2', '--dir', data, '--migrationsDir', migrations], {
+  cwd: root,
+  input: 'y\n',
+  stdio: ['pipe', 'inherit', 'inherit'],
+})
+
+writeFileSync(
+  join(migrations, '1765000002501_verify_down.js'),
+  `migrate(
+  (app) => {
+    const failures = []
+
+    let customers = null
+    try {
+      customers = app.findCollectionByNameOrId('customers')
+    } catch {
+      // expected after down
+    }
+    if (customers) failures.push('customers collection still exists after down')
+
+    const consignments = app.findCollectionByNameOrId('consignments')
+    const fieldNames = consignments.fields.map((field) => field.name)
+    for (const field of ['customerRecord', 'profileText', 'consignmentText']) {
+      if (fieldNames.indexOf(field) >= 0) failures.push('consignments.' + field + ' still exists after down')
+    }
+    for (const field of ['customer', 'deadline', 'archived']) {
+      if (fieldNames.indexOf(field) < 0) failures.push('consignments.' + field + ' was removed by down')
+    }
+
+    const records = app.findAllRecords('consignments')
+    if (records.length !== 4) failures.push('expected 4 consignments after down, got ' + records.length)
+    const names = records.map((record) => record.getString('customer')).sort().join('|')
+    const expected = 'Meera  Kapoor|Meera Kapoor|Meera Kapoor|Rhea Malhotra'
+    if (names !== expected) failures.push('customer text changed by down: ' + names)
+
+    if (failures.length > 0) {
+      console.log('VERIFY_DOWN_FAIL ' + JSON.stringify(failures))
+      throw new Error(failures.join('; '))
+    }
+    console.log('VERIFY_DOWN_OK consignments=4 oldFields=present newFields=absent customersCollection=absent')
+  },
+  () => {}
+)`
+)
+
+migrateUp()
+console.log(`VERIFY_DOWN_UP_OK temp=${temp}`)
+
