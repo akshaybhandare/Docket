@@ -89,7 +89,7 @@ reproducing the fix.
 | O-17 | Required | Ops/Deploy | Unraid deployment: multi-stage Dockerfile (PocketBase v0.40.6 serving the built UI), compose, GHCR workflow, CA template + icon | VERIFIED `8adbcef` (template `f1f1f1f`) |
 | O-18A | Required | PWA | R2 PWA shell: W1 `src/lib/pwa.js` helpers (TDD) + W2 manifest/icons/zero-dep SW/PROD registration/Install button/OfflineBadge/update toast; `/api/*` network-only | VERIFIED `28e3c49` (W1 `9065046`) |
 | O-18B | Required | PWA | R2 PWA runtime verification (W3): production build + preview, SW lifecycle/cached shell, offline shell + badge, `/api/*` never cached, update toast + Reload, install path, pixel-diff, axe, screenshots | FIXED `981a026` |
-| O-19A | Required | Perf | R2 Perf budgets (T1 `scripts/check-bundles.mjs` + `npm run check:budgets`) + lazy chunks (T2 drawer/modals/archive/palette) | FIXED `801e813` (T1 `498fd76`) |
+| O-19A | Required | Perf | R2 Perf budgets (T1 `scripts/check-bundles.mjs` + `npm run check:budgets`) + lazy chunks (T2 drawer/modals/archive/palette) | VERIFIED `801e813` (T1 `498fd76` + T2) |
 
 ---
 
@@ -2264,7 +2264,7 @@ O-17 artifacts is required.
 
 ### O-19A — R2 Perf budgets (T1) + lazy chunks (T2) `Required`
 
-**Status:** FIXED @ `801e813` (T1 `498fd76`, T2 `801e813`) · **Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-05
+**Status:** VERIFIED @ `801e813`
 
 **Verification**
 - Measure first, then enforce: T1 records the pre-split single-bundle baseline
