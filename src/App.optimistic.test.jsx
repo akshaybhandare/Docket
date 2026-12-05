@@ -1,9 +1,11 @@
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { updateMock, listMock } = vi.hoisted(() => ({
+const { updateMock, listMock, createCustomerMock, createConsignmentMock } = vi.hoisted(() => ({
   updateMock: vi.fn(),
   listMock: vi.fn(),
+  createCustomerMock: vi.fn(),
+  createConsignmentMock: vi.fn(),
 }))
 
 vi.mock('./pocketbase', () => ({
@@ -15,6 +17,9 @@ vi.mock('./lib/api', () => ({
   listActiveConsignments: listMock,
   updateOrderStatus: updateMock,
   listUnassignedOrders: vi.fn(() => Promise.resolve([])),
+  createCustomer: createCustomerMock,
+  createConsignment: createConsignmentMock,
+  updateCustomerProfile: vi.fn(() => Promise.resolve({})),
 }))
 
 import App from './App'
@@ -36,6 +41,8 @@ beforeEach(() => {
   vi.clearAllMocks()
   listMock.mockResolvedValue(boardData)
   updateMock.mockResolvedValue({})
+  createCustomerMock.mockResolvedValue({ id: 'cust-1' })
+  createConsignmentMock.mockResolvedValue({ id: 'AT-999' })
 })
 
 describe('live board with PocketBase', () => {
@@ -122,6 +129,24 @@ describe('live board with PocketBase', () => {
     expect(await screen.findByTestId('row-AT-201')).toBeInTheDocument()
     expect(listMock).toHaveBeenCalledTimes(2)
     expect(screen.queryByTestId('toast')).not.toBeInTheDocument()
+  })
+
+  it('saves a consignment without profile memory if the customers migration is missing', async () => {
+    createCustomerMock.mockRejectedValueOnce(Object.assign(new Error('missing collection'), { status: 404 }))
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: '+ New Consignment' }))
+    fireEvent.change(screen.getByLabelText('Customer Name *'), { target: { value: 'No Profile Co' } })
+    fireEvent.change(screen.getAllByLabelText('Garment title')[0], { target: { value: 'Shirt' } })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create Consignment' }))
+
+    await waitFor(() => expect(createConsignmentMock).toHaveBeenCalledTimes(1))
+    const sent = createConsignmentMock.mock.calls[0][0]
+    expect(sent.customerId).toBeUndefined()
+    expect(sent.profileText).toBeUndefined()
+    expect(sent.consignmentText).toBeUndefined()
+    const toasts = screen.getAllByTestId('toast').map((t) => t.textContent).join(' | ')
+    expect(toasts).toContain('saved without profile memory')
   })
 
   it('does not toast for a PocketBase auto-cancel abort', async () => {

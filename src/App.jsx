@@ -164,15 +164,28 @@ export default function App() {
       const consignmentText = payload.consignmentText ?? ''
       if (pbConfigured) {
         let customerId = payload.customerId
-        if (!customerId) {
-          const createdCustomer = await api.createCustomer({
-            name: payload.customer,
-            phone: payload.phone ?? '',
-            profileText,
-          })
-          customerId = createdCustomer?.id
-        } else if (payload.rememberProfile) {
-          await api.updateCustomerProfile(customerId, profileText)
+        let profilesAvailable = true
+        try {
+          if (!customerId) {
+            const createdCustomer = await api.createCustomer({
+              name: payload.customer,
+              phone: payload.phone ?? '',
+              profileText,
+            })
+            customerId = createdCustomer?.id
+          } else if (payload.rememberProfile) {
+            await api.updateCustomerProfile(customerId, profileText)
+          }
+        } catch {
+          // The deployment may not have the customers migration yet. Never block
+          // consignment creation on profile memory — fall back to the Slice 1
+          // payload and tell the owner to apply the migration.
+          profilesAvailable = false
+          customerId = null
+          pushToast(
+            'Customer profiles need the latest PocketBase migration. This consignment was saved without profile memory — restart PocketBase to enable profiles.',
+            'error'
+          )
         }
 
         const created = await api.createConsignment({
@@ -180,9 +193,7 @@ export default function App() {
           deadline: payload.deadline,
           orders: payload.orders,
           photos: payload.photos,
-          customerId,
-          profileText,
-          consignmentText,
+          ...(profilesAvailable ? { customerId, profileText, consignmentText } : {}),
         })
         await refresh()
         pushToast(
