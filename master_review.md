@@ -62,7 +62,7 @@ reproducing the fix.
 | R-013 | FYI | Ops | Google Fonts CDN conflicts with self-hosted/offline goal | CLOSED (FYI; Human) |
 | R-014 | Optional | Architecture | `stepOrder` re-derives consignment id; orders fetched unbounded | VERIFIED |
 | R-015 | Required | Correctness | `dates.parseDate` breaks on PocketBase datetime strings (`NaNd left`) | VERIFIED |
-| R-016 | Required | Completeness | Detail drawer cannot add/remove photos (SC7 / Task 9 residual) | OPEN (assigned → Code) |
+| R-016 | Required | Completeness | Detail drawer cannot add/remove photos (SC7 / Task 9 residual) | FIXED |
 | R-017 | Optional | Correctness | `handleAttach` nests `setConsignments` inside a `setUnassigned` updater (fixtures mode) | OPEN |
 | R-018 | Optional | Accessibility | Create/Order/Attach modals lack dialog semantics and focus trap | OPEN |
 
@@ -718,12 +718,20 @@ query only returns active-consignment orders.
 
 ### R-016 — Detail drawer cannot add/remove photos `Required`
 
-**Status:** IN PROGRESS
+**Status:** FIXED
 **Owner:** fixer-opencode (mimo-v2.6-flash) · **Claimed:** 2026-12-05
 
 **Thread**
 - `2026-12-05 [Coordinator]` assigned via `co-ordination.md`: implement drawer DropZone + upload/remove via props, TDD per Fixer pass; post `FIXED @ <ref>` on the board.
 - `2026-12-05 [Fixer]` claim: taking; cause = DetailDrawer renders photos read-only, no DropZone/remove; fix = per-order DropZone + remove action via props, drawer refetches detail after change, board refreshes for thumb/count.
+- `2026-12-05 [Fixer]` FIXED @ b3e6883 — implemented per O-2 (supersedes claim note: local detail update, NO refetch; `removeOrderPhoto(orderId, filename, existing)`; PB file-field behavior verified live: subset keeps files, `[]` clears). Gates: 77 tests, lint clean, build pass.
+
+**Evidence**
+- Command: `npm test` → 77 passed · `npm run lint` clean · `npm run build` pass
+- Would fail without fix: `DetailDrawer.test.jsx` upload-appends / remove-drops / no-refetch cases; `api.test.js` remove-keeps-remaining
+- Live PB verification: subset update keeps file, `photos: []` clears field, re-upload works (5/5 PASS)
+- File/line: `src/lib/api.js` (`removeOrderPhoto`), `src/components/DetailDrawer.jsx`, `src/App.jsx`
+- Ref: `b3e6883`
 
 **Location:** `src/components/DetailDrawer.jsx` (photo block ~L120-140; imports),
 `src/App.jsx:420` (drawer mount)

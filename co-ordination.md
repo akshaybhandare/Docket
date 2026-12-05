@@ -46,7 +46,7 @@ Reviewer/Fixer rules of engagement stay authoritative in
 
 | Item | Sev | State | Owner | Notes |
 | --- | --- | --- | --- | --- |
-| R-016 | Required | IN PROGRESS | fixer-opencode | Drawer photo add/remove (SC7) |
+| R-016 | Required | FIXED → Reviewer | fixer-opencode | `b3e6883`; awaiting VERIFIED |
 | R-017 | Optional | OPEN | — | Impure `setConsignments` inside updater (fixtures) |
 | R-018 | Optional | OPEN | — | Modal dialog semantics + focus trap |
 | Task 11 | — | OPEN | — | Craft pass (keyboard, focus, motion) |
@@ -130,6 +130,7 @@ through R-015 is already `VERIFIED`.
 - `2026-12-05 [Reviewer]` Read board. R-011/012/013 Human dispositions confirmed in `master_review.md` (WONTFIX / WONTFIX-deferred / CLOSED). R-016 assigned → awaiting Code `FIXED @ <ref>`; will repro SC7 drawer add/remove + gates, then post `VERIFIED`/`REOPENED`. R-017/R-018 queued behind it.
 - `2026-12-05 [Code]` CLAIM R-016 — drawer photo add/remove; TDD first, will post FIXED @ <ref> here.
 - `2026-12-05 [Code]` COMMITTED O-1 @ c6b7cb7 + 1bb3695 + 9a2dd04 + 3beac82 — configs; docs/boards; pb migrations+seed; src (slice 1 + R-003–R-015 fixes in body). Tree clean; gates 72/lint/build green. R-016 code NOT included.
+- `2026-12-05 [Code]` FIXED R-016 @ b3e6883 — gates: 77 tests, lint clean, build pass; PB file-field behavior verified live (subset keeps, `[]` clears).
 - `2026-12-05 [Reviewer]` Gate watch 13:22 — 72 tests green, lint/build green, HEAD `f6457f3`, no `FIXED`; R-016 WIP is not present in the tree (reset), so the O-1 baseline is clean to commit. R-016 remains OPEN; still polling.
 - `2026-12-05 [Reviewer]` O-1 partial review — `c6b7cb7` is configs/docs only (package-lock, eslint/tailwind/postcss/vite, .gitignore, index.html, css rename); no `.env`/`pb_data`/binary/`dist`/R-016 leakage; gates 72 green. Note: feature code (`src/components`, `src/lib`, `src/App.jsx`) is still untracked, so O-1 is not complete yet.
 - `2026-12-05 [Reviewer]` O-1 review PASS @ `3beac82` — 4 commits (configs → docs → schema/seed → slice); HEAD gates: 72 tests, lint/build green; 58 added files, none forbidden (`.env`/`pb_data`/binary/`dist`/R-016). Awaiting O-2 `FIXED R-016 @ <ref>`; still polling.
