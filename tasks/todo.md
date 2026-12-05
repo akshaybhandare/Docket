@@ -122,7 +122,7 @@ Source spec: `spec/SPEC-customers.md` · Plan: `tasks/plan.md` § Slice 2 — R1
 ### Checkpoint: Data foundation
 - [ ] Migration verified on legacy data; libs/API tests green; build passes
 
-- [ ] Task C4: Create-modal typeahead + two free-text sections
+- [x] Task C4: Create-modal typeahead + two free-text sections
   - Acceptance: repeat customer auto-fills profile; new customer creates profile; consignment text never writes profile; Remember off leaves profile unchanged; ambiguous name prompts
   - Verify: component tests + manual repeat-customer create; axe both themes
   - Dependencies: C2, C3

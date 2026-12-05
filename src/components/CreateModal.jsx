@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertTriangle, Plus, X } from 'lucide-react'
 import { diffDays, todayIso } from '../lib/dates'
+import { findCustomer } from '../lib/api'
 import { useFocusTrap } from '../lib/useFocusTrap'
+import { CustomerSections } from './CustomerSections'
 import { DropZone } from './DropZone'
 
 function defaultDeadline() {
@@ -10,17 +12,37 @@ function defaultDeadline() {
   return todayIso(d)
 }
 
+const defaultLookup = (query) => findCustomer(query)
+
 let rowKey = 0
 function blankRow() {
   return { key: ++rowKey, title: '', note: '', deadline: '', files: [] }
 }
 
-export function CreateModal({ onClose, onSubmit, allowPhotos = false, submitting = false }) {
+export function CreateModal({
+  onClose,
+  onSubmit,
+  allowPhotos = false,
+  submitting = false,
+  lookupCustomer = defaultLookup,
+  lookupDebounceMs = 250,
+}) {
   const [customer, setCustomer] = useState('')
+  const [phone, setPhone] = useState('')
   const [deadline, setDeadline] = useState(defaultDeadline)
   const [rows, setRows] = useState(() => [blankRow(), blankRow()])
+  const [profileText, setProfileText] = useState('')
+  const [consignmentText, setConsignmentText] = useState('')
+  const [matchedCustomer, setMatchedCustomer] = useState(null)
+  const [matchList, setMatchList] = useState([])
+  const [lookupStatus, setLookupStatus] = useState('idle')
+  const [profileEditing, setProfileEditing] = useState(false)
+  const [rememberProfile, setRememberProfile] = useState(false)
   const [error, setError] = useState('')
   const customerRef = useRef(null)
+  const matchedIdRef = useRef(null)
+  const profileSourceRef = useRef(null)
+  const lookupSeqRef = useRef(0)
   const trapRef = useFocusTrap()
 
   useEffect(() => {
@@ -36,12 +58,140 @@ export function CreateModal({ onClose, onSubmit, allowPhotos = false, submitting
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose, submitting])
 
+  const clearRememberedProfile = useCallback(() => {
+    if (profileSourceRef.current !== 'remembered') return
+    setProfileText('')
+    setProfileEditing(false)
+    setRememberProfile(false)
+    profileSourceRef.current = null
+  }, [])
+
+  const applyLookup = useCallback(
+    (result) => {
+      if (result?.status === 'ambiguous') {
+        matchedIdRef.current = null
+        setMatchedCustomer(null)
+        setMatchList(result.matches ?? [])
+        setLookupStatus('ambiguous')
+        clearRememberedProfile()
+        return
+      }
+
+      const next = result?.customer
+      if (!next) {
+        matchedIdRef.current = null
+        setMatchedCustomer(null)
+        setMatchList([])
+        setLookupStatus('none')
+        clearRememberedProfile()
+        return
+      }
+
+      if (matchedIdRef.current !== next.id) {
+        matchedIdRef.current = next.id
+        profileSourceRef.current = 'remembered'
+        setProfileText(next.profileText ?? '')
+        setProfileEditing(false)
+        setRememberProfile(false)
+      }
+      setMatchedCustomer(next)
+      setMatchList([])
+      setLookupStatus('matched')
+    },
+    [clearRememberedProfile]
+  )
+
+  useEffect(() => {
+    const name = customer.trim()
+    const phoneValue = phone.trim()
+    const phoneDigits = phone.replace(/\D/g, '')
+
+    if (name.length < 2 && phoneDigits.length < 3) {
+      lookupSeqRef.current += 1
+      const idleTimer = setTimeout(() => {
+        if (matchedIdRef.current) {
+          matchedIdRef.current = null
+          setMatchedCustomer(null)
+          setMatchList([])
+          clearRememberedProfile()
+        }
+        setLookupStatus('idle')
+      }, 0)
+      return () => clearTimeout(idleTimer)
+    }
+
+    const seq = ++lookupSeqRef.current
+    const timer = setTimeout(() => {
+      setLookupStatus('loading')
+      Promise.resolve(lookupCustomer({ name, phone: phoneValue }))
+        .then((result) => {
+          if (seq !== lookupSeqRef.current) return
+          applyLookup(result)
+        })
+        .catch(() => {
+          if (seq !== lookupSeqRef.current) return
+          setLookupStatus('idle')
+        })
+    }, Math.max(0, lookupDebounceMs))
+
+    return () => clearTimeout(timer)
+  }, [customer, phone, lookupCustomer, lookupDebounceMs, applyLookup, clearRememberedProfile])
+
   const hasLaterOrder = rows.some(
     (r) => r.deadline && deadline && diffDays(r.deadline, deadline) > 0
   )
 
   function update(key, patch) {
     setRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch } : r)))
+  }
+
+  function resetMatchOnQueryChange() {
+    if (!matchedIdRef.current && matchList.length === 0) return
+    lookupSeqRef.current += 1
+    matchedIdRef.current = null
+    setMatchedCustomer(null)
+    setMatchList([])
+    setLookupStatus('idle')
+    clearRememberedProfile()
+  }
+
+  function handleCustomerChange(value) {
+    setCustomer(value)
+    resetMatchOnQueryChange()
+  }
+
+  function handlePhoneChange(value) {
+    setPhone(value)
+    resetMatchOnQueryChange()
+  }
+
+  function handleProfileChange(value) {
+    profileSourceRef.current = 'manual'
+    setProfileText(value)
+  }
+
+  function chooseMatch(match) {
+    lookupSeqRef.current += 1
+    matchedIdRef.current = match.id
+    profileSourceRef.current = 'remembered'
+    setMatchedCustomer(match)
+    setProfileText(match.profileText ?? '')
+    setProfileEditing(false)
+    setRememberProfile(false)
+    setMatchList([])
+    setLookupStatus('matched')
+  }
+
+  function useNewCustomer() {
+    lookupSeqRef.current += 1
+    matchedIdRef.current = null
+    profileSourceRef.current = null
+    setMatchedCustomer(null)
+    setProfileText('')
+    setProfileEditing(false)
+    setRememberProfile(false)
+    setMatchList([])
+    setLookupStatus('none')
   }
 
   function submit(e) {
@@ -53,9 +203,14 @@ export function CreateModal({ onClose, onSubmit, allowPhotos = false, submitting
     }
     onSubmit({
       customer: customer.trim(),
+      phone: phone.trim(),
       deadline,
       orders: clean.map((r) => ({ title: r.title.trim(), note: r.note.trim(), deadline: r.deadline || deadline })),
       photos: clean.map((r) => r.files),
+      profileText: profileText.trim(),
+      consignmentText: consignmentText.trim(),
+      rememberProfile: Boolean(matchedCustomer && rememberProfile),
+      ...(matchedCustomer ? { customerId: matchedCustomer.id } : {}),
     })
   }
 
@@ -96,7 +251,7 @@ export function CreateModal({ onClose, onSubmit, allowPhotos = false, submitting
         </div>
 
         <form onSubmit={submit} className="p-6 overflow-y-auto space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <label className="block">
               <span className="block text-[11px] font-mono uppercase tracking-[0.15em] text-stone mb-1.5">
                 Customer Name *
@@ -105,9 +260,23 @@ export function CreateModal({ onClose, onSubmit, allowPhotos = false, submitting
                 ref={customerRef}
                 type="text"
                 value={customer}
-                onChange={(e) => setCustomer(e.target.value)}
+                onChange={(e) => handleCustomerChange(e.target.value)}
                 placeholder="e.g., Rhea Malhotra"
                 className={inputClass}
+              />
+            </label>
+            <label className="block">
+              <span className="block text-[11px] font-mono uppercase tracking-[0.15em] text-stone mb-1.5">
+                Phone (optional)
+              </span>
+              <input
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                value={phone}
+                onChange={(e) => handlePhoneChange(e.target.value)}
+                placeholder="e.g., +91 98765 43210"
+                className={`${inputClass} font-mono`}
               />
             </label>
             <label className="block">
@@ -122,6 +291,66 @@ export function CreateModal({ onClose, onSubmit, allowPhotos = false, submitting
               />
             </label>
           </div>
+
+          {lookupStatus === 'loading' && (
+            <p role="status" className="text-[11px] font-mono uppercase tracking-[0.14em] text-stone m-0">
+              Looking up customer…
+            </p>
+          )}
+          {lookupStatus === 'matched' && matchedCustomer && (
+            <p role="status" className="text-[11px] font-mono uppercase tracking-[0.14em] text-sage m-0">
+              Matched {matchedCustomer.name}
+              {matchedCustomer.phone ? ` · ${matchedCustomer.phone}` : ''}
+            </p>
+          )}
+          {lookupStatus === 'ambiguous' && (
+            <div
+              data-testid="customer-picker"
+              role="group"
+              aria-label="Ambiguous customer matches"
+              className="border hairline bg-obsidian/70 p-3.5 space-y-2"
+            >
+              <p className="text-[11px] font-mono uppercase tracking-[0.14em] text-ivory m-0">
+                Multiple customers match — choose one
+              </p>
+              <ul className="space-y-1.5 list-none m-0 p-0">
+                {matchList.map((match) => (
+                  <li key={match.id}>
+                    <button
+                      type="button"
+                      onClick={() => chooseMatch(match)}
+                      className="w-full rounded-none border hairline bg-charcoal px-3 py-2 text-left text-xs text-ivory hover:border-terracotta/60 transition-colors"
+                    >
+                      {match.name}
+                      {match.phone ? ` · ${match.phone}` : ''}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                onClick={useNewCustomer}
+                className="rounded-none border-0 bg-transparent p-0 text-[11px] font-mono uppercase tracking-[0.12em] text-stone hover:text-ivory transition-colors"
+              >
+                None of these — new customer
+              </button>
+            </div>
+          )}
+
+          <CustomerSections
+            idPrefix="create-customer"
+            profileText={profileText}
+            consignmentText={consignmentText}
+            onProfileChange={handleProfileChange}
+            onConsignmentChange={setConsignmentText}
+            profileReadOnly={Boolean(matchedCustomer) && !profileEditing}
+            onEditProfile={() => setProfileEditing(true)}
+            showRemember={Boolean(matchedCustomer)}
+            rememberProfile={rememberProfile}
+            onRememberChange={setRememberProfile}
+            customerName={matchedCustomer?.name ?? ''}
+            disabled={submitting}
+          />
 
           {hasLaterOrder && (
             <div

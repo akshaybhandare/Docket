@@ -12,6 +12,7 @@ import { ToastStack } from './components/Toast'
 import { UnassignedStrip } from './components/UnassignedStrip'
 import { getFixtures } from './fixtures/consignments'
 import * as api from './lib/api'
+import { matchCustomer } from './lib/customers'
 import { canUsePocketBase } from './pocketbase'
 import { filterAndSort, getConsignmentStats, getKpiSummary } from './lib/stats'
 import { stepStatus } from './lib/status'
@@ -54,6 +55,7 @@ export default function App() {
   const [drawerId, setDrawerId] = useState(null)
   const [submitting, setSubmitting] = useState(false)
   const dragRef = useRef(null)
+  const localCustomers = useRef([])
   const toastId = useRef(0)
   const toastTimers = useRef([])
 
@@ -87,6 +89,14 @@ export default function App() {
     }, 4200)
     toastTimers.current.push(timer)
   }
+
+  const lookupCustomer = useCallback(
+    (query) => {
+      if (pbConfigured) return api.findCustomer(query)
+      return Promise.resolve(matchCustomer(localCustomers.current, query))
+    },
+    []
+  )
 
   const visible = useMemo(() => filterAndSort(consignments, filter), [consignments, filter])
   const summary = useMemo(() => getKpiSummary(consignments), [consignments])
@@ -141,18 +151,61 @@ export default function App() {
   async function handleCreate(payload) {
     setSubmitting(true)
     try {
+      const profileText = payload.profileText ?? ''
+      const consignmentText = payload.consignmentText ?? ''
       if (pbConfigured) {
-        const created = await api.createConsignment(payload)
+        let customerId = payload.customerId
+        if (!customerId) {
+          const createdCustomer = await api.createCustomer({
+            name: payload.customer,
+            phone: payload.phone ?? '',
+            profileText,
+          })
+          customerId = createdCustomer?.id
+        } else if (payload.rememberProfile) {
+          await api.updateCustomerProfile(customerId, profileText)
+        }
+
+        const created = await api.createConsignment({
+          customer: payload.customer,
+          deadline: payload.deadline,
+          orders: payload.orders,
+          photos: payload.photos,
+          customerId,
+          profileText,
+          consignmentText,
+        })
         await refresh()
         pushToast(
           `Created consignment #${created.id} for ${payload.customer} (${payload.orders.length} pieces).`,
           'ivory'
         )
       } else {
+        let customerId = payload.customerId
+        if (!customerId) {
+          customerId = localId('cu')
+          localCustomers.current = [
+            ...localCustomers.current,
+            {
+              id: customerId,
+              name: payload.customer,
+              phone: payload.phone ?? '',
+              profileText,
+            },
+          ]
+        } else if (payload.rememberProfile) {
+          localCustomers.current = localCustomers.current.map((c) =>
+            c.id === customerId ? { ...c, profileText } : c
+          )
+        }
+
         const id = localId('AT')
         const created = {
           id,
           customer: payload.customer,
+          customerRecord: customerId,
+          profileText,
+          consignmentText,
           deadline: payload.deadline,
           archived: false,
           orders: payload.orders.map((o) => ({
@@ -415,6 +468,7 @@ export default function App() {
           onSubmit={handleCreate}
           allowPhotos={pbConfigured}
           submitting={submitting}
+          lookupCustomer={lookupCustomer}
         />
       )}
       {orderOpen && (
