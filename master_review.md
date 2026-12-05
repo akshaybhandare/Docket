@@ -75,7 +75,7 @@ reproducing the fix.
 | R-026 | Optional | Code quality | React missing `key` on `STATUSES.map(lane)` in `ConsignmentRow` | FIXED `c270642` |
 | R-027 | FYI | Ops | `favicon.ico` 404 on every load | FIXED `c270642` |
 | R-028 | Optional | UX | False "Could not load the board" toast on a transient aborted first load | FIXED `c04ed0c` (+ `d392586` auto-cancel) |
-| R-029 | Required | UX | Create dialog rejects a phone-only customer with the generic required-fields error | FIXED `d392586` |
+| R-029 | Required | UX | Create dialog rejects valid forms with the generic required-fields error (phone-only; cleared batch deadline with a garment deadline) | FIXED `d392586` + `9cf711c` |
 
 ---
 
@@ -1134,7 +1134,7 @@ green. **Result: PASS with Human sign-off.**
 
 ### R-029 — Phone-only customer rejected by create dialog `Required`
 
-**Status:** FIXED @ `d392586`
+**Status:** FIXED @ `d392586` + `9cf711c`
 **Owner:** coordinator · **Claimed:** 2026-12-05
 
 **Thread**
@@ -1148,10 +1148,19 @@ green. **Result: PASS with Human sign-off.**
   the ambiguous list) now fills an empty Customer Name from the matched
   customer. Added a regression test. Normal name/phone + deadline + title create
   succeeds; phone-only now succeeds too.
+- `2026-12-05 [Human]` Still failing with customer name, remembered text,
+  consignment text, garment title "Shirt", and a deadline.
+- `2026-12-05 [Coordinator]` Second root cause: the **consignment deadline** was
+  empty while a **garment deadline** was set, and the generic message did not
+  identify the missing field.
+- `2026-12-05 [Coordinator]` FIXED @ `9cf711c`: setting a garment deadline fills
+  an empty batch deadline; submit derives the batch deadline from the first
+  garment deadline if still empty; validation names only the actually-missing
+  fields (e.g. "Consignment deadline is required.").
 
-**Verification:** phone-only create → name becomes "Meera Kapoor", submit creates
-the consignment with no error. `npm test` 169 passed; live repro + harness
-58/58, axe 0.
+**Verification:** phone-only create, and the cleared-batch-deadline + garment
+deadline flow, both create successfully. Name+profile+consignment+garment+
+deadline creates. `npm test` 171 passed; live repro 58/58, axe 0.
 
 ---
 
@@ -1198,3 +1207,4 @@ Engagement** above.
 | 2026-12-05 | `c270642` | **O-10B2 R1 Customers VERIFIED.** Reviewer live repro on a throwaway PB (`:8091`) + Vite (`:5192`): repeat-customer auto-fill, separate free-text sections (exactly 2 textareas, no measurement grid), drawer edit/save + Apply, PB profile/consignment invariants, 58/58 checks. Axe **0** dark board/create/drawer and light create/drawer **including post-edit** after fixing the `hover:text-terracotta/80` 4.49:1 node to solid ink (`c270642`). Also fixed **R-026** (lane key) + **R-027** (favicon 404). Gates **167 tests** / lint / build green. Migration up/down/up re-verified; repo `pb_data/` untouched. Artifacts `review-artifacts/slice2/customers/`. R1 Customers checkpoint ready for Human eyeball. |
 | 2026-12-05 | `c04ed0c` | **R-028 FIXED.** Transient aborted first load no longer shows the false "Could not load the board" toast; one 350ms retry, then a real failure still toasts. Tests: 168 passed (transient → 2 attempts/no toast; persistent → toast). Live harness re-run **58/58, axe 0**; light create-modal screenshot confirms the toast is gone. |
 | 2026-12-05 | `d392586` | **R-029 FIXED + R-028 refined.** Phone-only customer lookup now fills the empty Customer Name, so the create dialog no longer rejects a valid form with the generic required-fields error. Board refresh ignores PocketBase auto-cancel (`isAbort`) so StrictMode no longer shows false load toasts. Gates **169 tests** / lint / build; live phone-only create succeeds; harness 58/58, axe 0. |
+| 2026-12-05 | `9cf711c` | **R-029 second root cause fixed.** The generic required-fields error also fired when the batch deadline was empty but a garment deadline was set. Now a garment deadline fills an empty batch deadline; submit derives the batch deadline from the first garment deadline; validation names only the missing fields. Tests **171 passed**; live cleared-batch-deadline create succeeds; harness 58/58, axe 0. |
