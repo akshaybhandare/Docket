@@ -366,3 +366,29 @@ Source spec: `spec/SPEC-responsive.md` (approved 2026-12-05, **phone only**; ≥
 ### Checkpoint: Complete (R2 Responsive)
 - [x] Spec success criteria 1–7 met (pixel-diff 0, axe 0, keyboard/touch verified; R3 `d18cd87` + `c61d438`); **Human sign-off 2026-12-05** ("approve")
 - [ ] Human review; then `pwa`
+
+---
+
+# Slice 2 — R2 PWA
+
+Source spec: `spec/SPEC-pwa.md` (approved 2026-12-05) · Plan: `tasks/plan.md` § Slice 2 — R2 PWA
+
+Decisions (Human-approved defaults): hand-rolled zero-dep SW; user-initiated update toast; conditional header Install button; read-only offline shell + badge.
+
+- [ ] Task W1: `src/lib/pwa.js` helpers (TDD)
+  - Acceptance: PROD-only registration gate; SW update-event handler; online/offline transitions; cache constants
+  - Verify: `npm test` · Files: `src/lib/pwa.js`, test
+
+- [ ] Task W2: Shell — manifest, icons, SW, wiring, UI states
+  - Acceptance: manifest + generated icons + apple-touch; zero-dep SW (cache-first shell, network-only /api/*); PROD-only registration; Install button; OfflineBadge; update toast; ≥768 pixel-diff clean; axe 0 new states
+  - Verify: component tests + gates · Files: `public/*`, `index.html`, `main.jsx`, `OfflineBadge.jsx`, header, tests
+
+### Checkpoint: PWA shell works
+- [ ] Gates green; manifest/SW/assets correct (reviewer gate before runtime evidence)
+
+- [ ] Task W3: Runtime + visual/a11y verification
+  - Acceptance: preview build: SW registers, cached second load, offline shell + badge, /api/* never cached (interception proof), update toast; pixel-diff clean; axe 0; screenshots `review-artifacts/slice2/pwa/`
+  - Verify: runtime script + screenshots · Files: docs
+
+### Checkpoint: Complete (R2 PWA)
+- [ ] Spec success criteria 1–8 met; Human review; then `perf` closes R2

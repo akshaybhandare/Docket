@@ -908,3 +908,96 @@ schema changes.
 ## Open Questions
 
 - None blocking — phone-only scope recorded.
+
+---
+
+# Implementation Plan: Slice 2 — R2 PWA
+
+Source spec: `spec/SPEC-pwa.md` (V1, **approved 2026-12-05**, all four open
+questions accepted with recommended defaults) · Map: `spec/capability-map.md`
+
+## Overview
+
+Installable Docket: web manifest + generated icons (stages mark), hand-rolled
+zero-dependency service worker (cache-first app shell w/ revalidate,
+network-first navigations, **network-only `/api/*`**), user-initiated update
+toast, offline badge, conditional header Install button. SW PROD-only. No
+schema changes; no new runtime dependencies.
+
+## Architecture Decisions
+
+- **Zero-dep SW** in `public/sw.js` (plain JS, no build step): versioned cache
+  (`docket-shell-v1`), cache-first same-origin static assets w/ background
+  revalidate, network-first navigations w/ cached-shell fallback, network-only
+  `/api/*` (never cached), pass-through cross-origin, LRU trim (60 entries).
+- **Registration in `src/lib/pwa.js`** (PROD-only gate) — small pure/testable
+  functions; `main.jsx` wires events (update found → toast action reload;
+  online/offline → badge state).
+- **Icons** generated dev-only from `public/favicon.svg` via a Playwright
+  screenshot script (`scripts/generate-icons.mjs`) — 192/512/maskable-512/
+  apple-180 PNGs into `public/icons/`. No new runtime deps.
+- **Update UX:** user-initiated reload via the existing Toast action button.
+- **No-regression guard:** pixel-diff 1440/768/320 vs pre-change HEAD clean
+  when no install/update/offline state is visible; new states axe 0 both
+  themes.
+
+## Task List
+
+### Phase 1: PWA lib + shell
+
+- [ ] Task W1: `src/lib/pwa.js` helpers (TDD)
+  - Description: PROD-gated registration, SW update-event handler (waiting
+    worker → callback), online/offline transition detector, cache-version
+    constants.
+  - Acceptance: unit tests for gating/events/transitions; no window access in
+    tests without jsdom guards.
+  - Verify: `npm test` · Files: `src/lib/pwa.js`, test · Scope: S
+
+- [ ] Task W2: Shell — manifest, icons, SW, wiring, UI states
+  - Description: `public/manifest.webmanifest` + generated PNG icons +
+    `apple-touch-icon` + meta tags (index.html); `public/sw.js` per strategy;
+    `main.jsx` registration + event wiring; header Install button
+    (`beforeinstallprompt`-gated); OfflineBadge (`role=status`); update toast
+    via existing Toast action.
+  - Acceptance: SW inactive in dev; manifest valid; icons present; `/api/*`
+    never cached; update toast user-initiated; badge auto-dismisses on
+    reconnect; ≥768 pixel-diff clean with no state visible; axe 0 for the new
+    states.
+  - Verify: component tests + gates · Files: `public/*`, `index.html`,
+    `src/main.jsx`, `src/lib/pwa.js`, `src/components/OfflineBadge.jsx`,
+    header (App.jsx), tests · Scope: L
+
+### Checkpoint: PWA shell works
+- [ ] Gates green; manifest/SW/assets correct (reviewer gate before runtime evidence)
+
+### Phase 2: Runtime verification
+
+- [ ] Task W3: Runtime + visual/a11y verification
+  - Description: Playwright against production build + `vite preview`: SW
+    registers; second load served from cache; offline → cached shell + badge;
+    `/api/*` request-interception proof (network-only); update toast on SW
+    change; install event path. Pixel-diff 1440/768/320; axe both themes with
+    badge/toast/install visible; screenshots `review-artifacts/slice2/pwa/`.
+  - Acceptance: spec success criteria 1–8 met.
+  - Verify: runtime script + screenshots · Files: docs · Scope: S/M
+
+### Checkpoint: Complete (R2 PWA)
+- [ ] Spec success criteria 1–8 met; Human review; then `perf` closes R2
+
+## Risks and Mitigations
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| SW caches `/api/*` or realtime | High | Explicit network-only allowlist for `/api/*`; request-interception test |
+| Stale shell after deploys (no update prompt) | High | `updatefound` → Reload toast; versioned caches purged on activate |
+| PocketBase file URLs cached wrongly | Med | Cross-origin pass-through, never cached |
+| Install button layout shift on desktop | Low | Conditional + reserved-free header slot; pixel-diff guard |
+| Icon generation drifts from mark | Low | Script renders `public/favicon.svg` directly (single source) |
+
+## Parallelization
+
+- W1 → W2 → W3 sequential; reviewer gate after W2 (code) and at W3 (runtime).
+
+## Open Questions
+
+- None blocking — spec approved with all four defaults.

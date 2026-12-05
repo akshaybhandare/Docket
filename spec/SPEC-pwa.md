@@ -1,6 +1,6 @@
 # Spec: PWA (Slice 2, R2) — V1
 
-Status: **proposed** (awaiting Human review)
+Status: **approved** (Human, 2026-12-05 — all four open questions accepted with recommended defaults)
 Module id: `pwa` · Capability map: `spec/capability-map.md` (approved)
 Builds on: R1 + R2 Search + R2 Responsive (`6c0d0b1`) · Product: **Docket**
 
@@ -180,13 +180,11 @@ index.html                        → manifest/apple-touch links
 - Custom offline fallback pages beyond the cached shell.
 - Workbox / vite-plugin-pwa (adds a dependency — ask first).
 
-## Open questions (recommended defaults)
+## Open questions (resolved 2026-12-05, Human approved recommended defaults)
 
-1. **SW strategy:** hand-rolled zero-dep worker (recommended) vs
-   `vite-plugin-pwa` (new dependency)?
-2. **Update UX:** toast with explicit Reload action, user-initiated
-   (recommended) vs silent auto-reload on idle?
-3. **Install affordance:** header Install button only when
-   `beforeinstallprompt` fires (recommended) vs always-visible hint?
-4. **Offline scope:** read-only cached shell + badge, API errors as today
-   (recommended) vs any offline write attempt?
+1. **SW strategy:** **hand-rolled zero-dep worker** (no `vite-plugin-pwa`).
+2. **Update UX:** **toast with explicit Reload action**, user-initiated.
+3. **Install affordance:** **header Install button only when
+   `beforeinstallprompt` fires**.
+4. **Offline scope:** **read-only cached shell + badge**; API errors behave
+   exactly as today (optimistic rollback); no write queue.
