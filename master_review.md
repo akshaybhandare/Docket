@@ -86,11 +86,12 @@ reproducing the fix.
 | O-16B | Required | Responsive | R2 phone sheets: drawer/modals/palette/lightbox below `md` (R3) + visual/a11y verification (R4); `≥768` pixel-identical | VERIFIED `3cdb6bf` (R3 `d18cd87` + `c61d438`) |
 | R-036 | Required | Ops/Deploy | Docket repo + GHCR package are **private** — CA Project/Support/Registry links 404 and `ghcr.io/akshaybhandare/docket` is not anonymously pullable | OPEN |
 | R-037 | Optional | Testing | PWA singleton helpers (`registerAppSW`/`onSWUpdate`/`applySWUpdate`) have no direct unit tests — only mocked in `App.pwa.test.jsx` | OPEN |
+| R-038 | Required | Realtime | Scoped realtime stops after an Archive→Board view swap: same-topic resubscribe never reattaches the listener (PB SDK key-set check) | FIXED `c25d286` |
 | O-17 | Required | Ops/Deploy | Unraid deployment: multi-stage Dockerfile (PocketBase v0.40.6 serving the built UI), compose, GHCR workflow, CA template + icon | VERIFIED `8adbcef` (template `f1f1f1f`) |
 | O-18A | Required | PWA | R2 PWA shell: W1 `src/lib/pwa.js` helpers (TDD) + W2 manifest/icons/zero-dep SW/PROD registration/Install button/OfflineBadge/update toast; `/api/*` network-only | VERIFIED `28e3c49` (W1 `9065046`) |
 | O-18B | Required | PWA | R2 PWA runtime verification (W3): production build + preview, SW lifecycle/cached shell, offline shell + badge, `/api/*` never cached, update toast + Reload, install path, pixel-diff, axe, screenshots | FIXED `981a026` |
 | O-19A | Required | Perf | R2 Perf budgets (T1 `scripts/check-bundles.mjs` + `npm run check:budgets`) + lazy chunks (T2 drawer/modals/archive/palette) | VERIFIED `801e813` (T1 `498fd76` + T2) |
-| O-19B | Required | Perf | R2 Perf paging (T3 archive 50/Load more + page-aware search deep-links) + scoped realtime (T4 view-bound subscriptions, drawer orders, echo suppression, reconnect refresh) | T3 `87680c4` + T4 `ee6d6ee` + reopen fix `4417773`; 502 tests; budgets PASS |
+| O-19B | Required | Perf | R2 Perf paging (T3 archive 50/Load more + page-aware search deep-links) + scoped realtime (T4 view-bound subscriptions, drawer orders, echo suppression, reconnect refresh) | **REOPENED** `4417773` — T3 + deep-link PASS; realtime fails after view swap (R-038) |
 
 ---
 
@@ -2317,7 +2318,7 @@ O-17 artifacts is required.
 
 ### O-19B — R2 Perf paging (T3) + scoped realtime (T4) `Required`
 
-**Status:** FIXED @ `4417773` (reopen fix; T3 `87680c4`, T4 `ee6d6ee`)
+**Status:** REOPENED @ `4417773` (T3 paging + page-aware deep-link PASS; T4 realtime **fails after a view swap**) — see **R-038**
 **Owner:** fixer-opencode (deepseek-v4.1-flash) · **Claimed:** 2026-12-06
 
 **Verification**
@@ -2354,11 +2355,55 @@ O-17 artifacts is required.
   initial CSS **10.2 KB** / 40 KB, 9 lazy chunks 0.5–6.9 KB (all ≤150 KB).
 - **Scope:** no schema or `pb_data/` changes.
 
+**Reviewer evidence (2026-12-06, T5 — independent)**
+
+Gates at `4417773`: `npm test` **502 passed / 50 files** · `npm run lint` clean ·
+`npm run build` pass · `npm run check:budgets` **PASS** (initial JS **100.4 KB** /
+250, CSS **10.2 KB** / 40, 9 lazy chunks max **6.9 KB** / 150).
+
+Harness `/tmp/o19b-t5.cjs`: throwaway PocketBase `:8097` (60 archived + 4 active),
+Vite `:5198` (PB) + `:5199` (fixtures), Chromium headless, axe-core. Artifacts in
+`review-artifacts/slice2/perf/` (`t5-evidence.json`, `harness-run.log`, JSON +
+shots). Temp servers cleaned up; `:5173`/`:8090` untouched.
+
+| Check | Result |
+| --- | --- |
+| Archive paging | **PASS** — 50 rows → Load more → 60, no duplicates, total header 60, filter matches page-2 row only after Load more, no h-scroll |
+| Restore decrement | **PASS** — archive total 60→59, one row removed |
+| **Page-aware deep-link (reopen fix)** | **PASS** — no manual Load more; type `PageAware Garment 05` → **page-2 request fires at 345 ms** (one page) → palette shows `1 result` / `ARCHIVED` → Enter → **fetch-by-id** (by-id requests 0→3; 1 resolve + StrictMode drawer effect) → drawer opens with `Archive Client 05` |
+| Pixel-diff vs O-16B | **PASS** — 1440 dark **0 px**, 1440 light **0 px**, 320 dark **50 px (0.0174%)**, 320 light **0 px** (max 0.0174% ≤ 0.04% date-stamp/pulse) |
+| axe | **PASS** — archive-320-light **0**, board-1440-light **0** violations (wcag2a/aa + 21a/aa) |
+| Realtime cross-client create/update | **PASS** — 21 ms / 25 ms |
+| Realtime own-action echo | **PASS** — lane counts stable over 20 samples, one order mention, row count unchanged |
+| Realtime drawer `orders` subscription | **PASS** — cross-client order flip rendered in drawer in 48 ms |
+| **Realtime after Archive→Board swap** | **FAIL** — cross-client create never appears over **8.1 s** (16/16 samples false); recovered only after a manual `online` refresh; opening a drawer (adds an `orders/*` topic) then **revives consignments events in 506 ms** |
+
+**Root cause (R-038):** PocketBase JS SDK `0.29.0` `RealtimeService.subscribe()`
+only calls `addAllSubscriptionListeners()` via `sendSubscriptions()` when
+`hasUnsentSubscriptions()` is true, and that compares **topic keys** only. On a
+view swap the key stays `consignments/*`: the old listener is removed with
+`removeEventListener`, the new listener is pushed, but the key set is unchanged,
+so the new listener is **never attached** to the EventSource. Because a listener
+exists during the queued microtask, `sendSubscriptions()` does not
+`disconnect()`, so no reconnect repairs it. Realtime stays dead until another
+topic (e.g. `orders/*`) is added or the socket reconnects — which is why the
+drawer test and the revival probe pass while the bare board swap fails.
+
 **Thread**
 - `2026-12-06 [Code]` CLAIM O-19B — archive paging (T3) + scoped realtime (T4);
   TDD; will post FIXED @ `<sha>`.
 - `2026-12-06 [Code]` FIXED O-19B @ `ee6d6ee` (T3 `87680c4`, T4 `ee6d6ee`) —
   gates: 495 tests, lint clean, build pass; check:budgets PASS.
+- `2026-12-06 [Code]` FIXED O-19B (reopen) @ `4417773` — palette searches all
+  loaded archive pages + on-demand page extension; fetch-by-id deep-link live.
+  502 tests; budgets PASS.
+- `2026-12-06 [Reviewer]` **REOPENED O-19B @ `4417773`** — T3 paging + page-aware
+  deep-link independently reproduced PASS (page-2 fetch 345 ms → 1 result →
+  Enter → fetch-by-id → drawer). Gates/budgets/pixel/axe green. **T4 fails after
+  Archive→Board swap:** cross-client create not seen for 8.1 s, only an explicit
+  `online` refresh updates the board; a following `orders/*` subscribe revives
+  consignments events in 506 ms. Cause = SDK same-topic resubscribe never
+  reattaches the listener. Opened **R-038** with remedy. T5 left unticked.
 
 ---
 
@@ -2382,6 +2427,106 @@ flushing `pendingUpdate`, skipped notifying existing listeners, or failed to awa
 subscriber, (3) `applySWUpdate` awaits the registration and posts `SKIP_WAITING`,
 (4) the returned unsubscriber removes the listener. No production-code change
 expected.
+
+---
+
+### R-038 — Scoped realtime stops after a view swap (same-topic resubscribe never reattaches) `Required`
+
+**Status:** FIXED @ `c25d286` · **Severity:** Required · **Surfaced by:** O-19B T5 review (2026-12-06)
+**Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-06
+**Blocks:** O-19B success criterion 5 ("a second client's changes appear on the
+open view without reload ... subscriptions scoped to mounted views").
+
+**Repro (independent, live).** Throwaway PB `:8097` seeded with 60 archived + 4
+active; Vite dev pointed at it; one Chromium client.
+1. A cross-client create/update on the initial Board view appears in 21 ms / 25 ms.
+2. Click **Archive**, then **Board** (one view swap each; board rows present,
+   2 s settle). Create a new active consignment + order via PB REST.
+3. The board never shows it for **8.1 s** (16/16 500 ms samples false). A manual
+   `window` `online` event refreshes it immediately → the record exists and the
+   board refresh works; only realtime missed it.
+4. Open any drawer (adds an `orders/*` subscription) and then create another
+   consignment → it appears in **506 ms**.
+
+Artifacts: `review-artifacts/slice2/perf/realtime.json`
+(`viewReentry.samples`, `recoveredOnlyAfterOnlineRefresh: true`,
+`revivalProbe.revivedAfterNewTopic: true`,
+`revivalProbe.appearedMs: 506`), `t5-evidence.json`, `harness-run.log`.
+
+**Root cause.** PocketBase JS SDK `0.29.0` `RealtimeService`:
+- `subscribe(topic, cb)` pushes `cb` into `subscriptions[topic]`; when already
+  connected and `subscriptions[topic].length === 1` it awaits
+  `submitSubscriptions()`.
+- `sendSubscriptions()` only calls `addAllSubscriptionListeners()` when
+  `hasUnsentSubscriptions()` is true, which compares the **set of topic keys**
+  against `lastSentSubscriptions` (`getNonEmptySubscriptionKeys`).
+- A view swap unsubscribes `consignments/*` (removing its `EventListener`) then
+  subscribes the new handler to the **same** `consignments/*` key. The key set
+  is unchanged (`['consignments/*']`), so `addAllSubscriptionListeners()` is
+  skipped and the new handler is never attached. A listener is present in the
+  microtask, so no `disconnect()`/reconnect repairs it.
+- Any later **new** topic (e.g. `orders/*`) changes the key set, forcing
+  `addAllSubscriptionListeners()`, which re-attaches the stale consignments
+  handler — hence the revival probe at 506 ms.
+
+The existing unit test (`App.realtime.test.jsx`) mocks the SDK and only asserts
+`subscribe`/`unsubscribe` call counts, so it cannot catch the attach failure.
+
+**Remedy (propose, not implemented by Reviewer).** Make the view-scoped swap
+re-attach deterministically. Options, in preference order:
+1. **Clean re-subscribe per view:** in `src/lib/realtime.js` `subscribeCollection`,
+   before subscribing, `await` the SDK's collection/topic unsubscribe
+   (`pb.realtime.unsubscribe(topic)` or `collection.unsubscribe(topic)`) so the
+   SDK drops listeners, `lastSent` resets and the subsequent subscribe reconnects
+   and attaches. Make the App effect async-safe (`cancelled` guard) so a stale
+   resolve cannot resurrect an old subscription.
+2. **Single gated subscription:** subscribe `consignments/*` once for the App's
+   lifetime and gate `handleConsignmentEvent` on `viewRef.current`
+   (board/archive) so only the mounted view applies events. Simplest and robust,
+   but is an App-lifetime subscription rather than strictly per-view — call out
+   the spec tradeoff.
+3. **Distinct subscription key:** pass a per-mount option/`requestKey` to
+   `subscribe` so the topic key changes and the SDK reattaches. Works, but relies
+   on SDK topic-key internals.
+
+Add a regression test at the SDK-integration boundary (fake EventSource / real
+`RealtimeService`) proving a second cross-client event arrives **after** a view
+swap, not just that `subscribe` was called.
+
+**Fix (Option A — clean, serialized re-subscribe).** `subscribeConsignments` now
+subscribes through a per-client promise chain (`swapChains`): before adding the
+new handler it `await`s `collection('consignments').unsubscribe('*')`, which
+drops the topic key and resets the SDK's `lastSentSubscriptions` (disconnecting
+when it was the only topic), so the following `subscribe` reconnects and
+`addAllSubscriptionListeners()` re-attaches the listener. The returned
+unsubscribe is async-aware: it queues its SDK teardown behind any in-flight
+install, awaits the listener unsubscribe, and resolves only once the SDK
+unsubscribe has settled. `App.jsx` sequences the next view's subscribe behind the
+tracked teardown promise, so an overlapping swap can never attach the new handler
+before the old topic is dropped. `orders/*` (drawer) is unchanged.
+
+**Evidence (red→green).** New SDK-integration regression
+`src/lib/realtime.sdk.test.js` drives the real `RealtimeService` with a fake
+`EventSource` (PB_CONNECT handshake + topic event delivery) and asserts a second
+cross-client event reaches the NEW handler after a same-topic Board→Archive
+swap. It fails on the old code (`expected vi.fn to be called ... Number of calls:
+0`, no second EventSource) and passes with the fix. Added two unit tests for
+teardown ordering (next subscribe held until SDK teardown resolves; returned
+unsubscribe resolves only after the SDK unsubscribe). Gates at `c25d286`:
+**505 tests / 51 files**, lint clean, build pass, `check:budgets` **PASS**
+(initial JS 100.6 KB / 250, CSS 10.2 KB / 40, 9 lazy ≤6.9 KB / 150). No schema,
+migration, or `pb_data/` changes; no new deps.
+
+**Thread**
+- `2026-12-06 [Code]` CLAIM R-038 — implement Option A (clean, serialized
+  same-topic re-subscribe) in `src/lib/realtime.js`; add fake-EventSource +
+  real-`RealtimeService` regression test (red→green); TDD.
+- `2026-12-06 [Code]` **FIXED R-038 @ `c25d286`** — await SDK
+  `consignments` unsubscribe before resubscribe (serialized per client) so the
+  topic-key set changes and listeners reattach after a view swap; App sequences
+  the next subscribe behind the teardown promise. Fake-EventSource +
+  real-`RealtimeService` regression (red→green) + 2 ordering tests. Gates: 505
+  tests, lint clean, build pass, budgets PASS.
 
 ---
 
