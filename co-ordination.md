@@ -75,7 +75,8 @@ No UI/drawer work in this slice (O-12B is separate). Use unique PocketBase
 | O-11A | — | **VERIFIED** | code + reviewer | L1–L3 lifecycle data foundation (`9ff4606`/`8f104b7`/`7e54469`); 195 tests; temp-dir up/down/up verified (repo `pb_data/` untouched) |
 | O-8 | — | VERIFIED | reviewer | `369255b` verified via Task 11 @ `36cf3d4` |
 | SPEC-editing | — | **APPROVED** | Human | detach; typeahead reassign; Move up/down; archived editable |
-| O-12A | — | **ASSIGNED** | code | E1–E3 editing data foundation; no UI in this slice |
+| O-12A | — | **VERIFIED** | code + reviewer | `be4c0c3`; E1–E3 editing data foundation; 251 tests; temp-dir migration verified |
+| O-12B | — | **FIXED** | code | E4 `dea0b90` + E5 `b2f0d23`; gates 287 tests; reviewer verifies E6 |
 
 ---
 
@@ -411,3 +412,7 @@ Sources: `spec/SPEC-customers.md` (approved), `spec/capability-map.md`,
 - `2026-12-05 [Coordinator]` **SPEC-editing APPROVED.** Plan + tasks recorded (`tasks/plan.md` § Slice 2 — R1 Editing; `tasks/todo.md` E1–E6). **O-12A** assigned: E1 `orders.position` migration + E2 editing helpers + E3 API. Reviewer gates after the data foundation (before UI). O-12B (E4–E6) follows.
 - `2026-12-05 [Code]` CLAIM O-12A — editing data foundation (E1 migration + E2 helpers + E3 API); TDD, temp-dir verification; will post FIXED @ <sha>.
 - `2026-12-05 [Code]` FIXED O-12A @ `be4c0c3` (E1 `b6603f1`, E2 `7a66d7d`, E3 `be4c0c3`) — gates: **251 tests** (26 files), lint clean, build pass. E1: `orders.position` additive migration + per-consignment `created` backfill; `node scripts/verify-editing-migration.mjs` up/down/up **exit 0** on a throwaway `--dir`, down removed only `position`, re-up re-backfilled, repo `pb_data/data.db` not migrated (live `auxiliary.db` log writes are the only hash drift). E2: `src/lib/editing.js` validation + gap-free position/reorder + detach patch (17 TDD tests). E3: `updateConsignment`/`updateOrder`/`createOrderForConsignment` (max+1)/`removeOrderFromConsignment` (relation clear)/`reorderOrders`; `position` mapped and all list queries sort `position,created`; fixtures-safe (63 API tests). No UI/App changes. Reviewer: gate data foundation before O-12B.
+- `2026-12-05 [Reviewer]` CLAIM O-12A verification — independent migration repro + gates, read-only on source.
+- `2026-12-05 [Reviewer]` VERIFIED O-12A @ `be4c0c3` — `node scripts/verify-editing-migration.mjs` exit 0 (up/down/up on throwaway `--dir`); repo `pb_data/data.db` sha1 unchanged `7fb77ddc8d71b62d7cd689af950d75b6342442b4`; editing migration absent from live DB; gates **251 tests** (26 files), lint clean, build pass; no UI/App files touched.
+- `2026-12-05 [Code]` CLAIM O-12B — drawer edit mode (E4) + order rows (E5); TDD; will post FIXED @ <sha>.
+- `2026-12-05 [Code]` FIXED O-12B @ `b2f0d23` (E4 `dea0b90`, E5 `b2f0d23`) — gates: **287 tests** (30 files), lint clean, build pass. E4: drawer Edit (active + archived) with customer typeahead/reassign + snapshot refresh, deadline + consignment notes, dirty-confirm, `validateEdit`; App optimistic save + rollback. E5: `OrderEditRow` (title/status/deadline/notes, Move up/down, Remove/detach, Add garment); App full batch save (patches + detach + create + reorder) with rollback; detached order reaches unassigned strip; archived editable. Deviation: edit phone field starts blank (list API hides stored phone); non-empty updates, blank preserves. Reviewer: verify + E6 axe/screenshots.

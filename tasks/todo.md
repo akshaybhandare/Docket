@@ -229,15 +229,17 @@ edit = **typeahead reassign/create**; reorder = **Move up / Move down**;
 ### Checkpoint: Data foundation
 - [x] Migration verified on temp data; libs/API green; build passes (reviewer gate before UI)
 
-- [ ] Task E4: Drawer edit mode — consignment fields
+- [x] Task E4: Drawer edit mode — consignment fields
   - Acceptance: Edit action → inputs for customer (typeahead)/deadline/notes; Save/Cancel; dirty-confirm; validation; keyboard + both themes
   - Verify: component tests + manual
   - Dependencies: E3 · Files: `src/components/DetailDrawer.jsx`, tests
+  - Note: committed `dea0b90`; also added `updateCustomer` (name/phone + keys) to `api.js`.
 
-- [ ] Task E5: Order rows — edit/add/detach/reorder
+- [x] Task E5: Order rows — edit/add/detach/reorder
   - Acceptance: per-garment fields + Move up/Down/Remove/Add garment; optimistic save + rollback; detached order in unassigned strip; archived editable
   - Verify: component/App tests + manual
   - Dependencies: E4 · Files: `DetailDrawer.jsx`, `OrderEditRow.jsx`, `App.jsx`, tests
+  - Note: committed `b2f0d23`; ArchiveScreen `reloadToken` refreshes archived list after an archived edit. Known deviation: edit phone field starts blank (list API does not expose stored customer phone); non-empty phone updates the matched customer, blank preserves it.
 
 - [ ] Task E6: Migration + visual/a11y verification
   - Acceptance: no data loss; axe 0 light+dark (drawer edit/board/archive); gates green

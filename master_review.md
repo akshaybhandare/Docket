@@ -1268,7 +1268,7 @@ script. No action in this slice.
 
 ### O-12A — R1 Editing data foundation (E1 migration + E2 helpers + E3 API) `Required`
 
-**Status:** FIXED @ `be4c0c3`
+**Status:** VERIFIED @ `be4c0c3`
 **Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-05
 
 **Verification**
@@ -1282,6 +1282,8 @@ script. No action in this slice.
 **Thread**
 - `2026-12-05 [Code]` claim: taking O-12A; TDD for E2/E3, temp-dir migration verify for E1.
 - `2026-12-05 [Code]` FIXED @ `be4c0c3` (E1 `b6603f1`, E2 `7a66d7d`, E3 `be4c0c3`).
+- `2026-12-05 [Reviewer]` CLAIM O-12A verification — independent repro + gates.
+- `2026-12-05 [Reviewer]` VERIFIED @ `be4c0c3` — independent repro: `node scripts/verify-editing-migration.mjs` **exit 0** on a throwaway `mkdtemp --dir` (`up` → `VERIFY_UP_OK consignments=2 orders=6 positions=per-created unassigned=0`; `down` → `VERIFY_DOWN_OK … position=absent relations=preserved`; re-`up` re-backfills → `VERIFY_EDITING_OK`). Repo `pb_data/data.db` sha1 **identical before/after** = `7fb77ddc8d71b62d7cd689af950d75b6342442b4`. Gates: `npm test` **251 passed** (26 files), `npm run lint` exit 0 clean, `npm run build` exit 0. `7dd3964..be4c0c3` touched no `src/components/*` / `App.jsx` / css / html; working tree clean. Repo `pb_data/` has no `_migrations/` dir; applied-migrations table in `data.db` ends at `1765000004000_lifecycle.js`, so the editing migration is **not** in the live DB. Scope read: `validateEdit` customer→deadline→≥1 title (first-missing); `assignPositions`/`moveOrder`/`reorderedPositions` gap-free, deduped, non-mutating; detach = `{ consignment: null }`; `updateConsignment` reassign refreshes customer text + `profileText` snapshot; `updateOrder` whitelists fields; `createOrderForConsignment` max+1; `removeOrderFromConsignment` PATCH-clears only; `reorderOrders` unique request keys; `position` mapped; active/archived/detail sort `position,created`, unassigned stays `created`; all helpers fixtures-safe; existing callers unchanged. No blocking findings.
 
 **Evidence**
 - E1 `b6603f1`: `pb_migrations/1765000005000_editing.js` adds `orders.position`
@@ -1309,6 +1311,40 @@ script. No action in this slice.
   used a temp `--dir`. A live `pocketbase serve` on `:8090` rewrites
   `auxiliary.db`/WAL continuously, so the directory aggregate hash drifts from
   the pre-work snapshot; app `data.db` was not mutated by this work.
+
+---
+
+### O-12B — R1 Editing UI slice (E4 drawer edit mode + E5 order rows) `Required`
+
+**Status:** FIXED @ `b2f0d23` (E4 `dea0b90`, E5 `b2f0d23`)
+**Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-05
+
+**Verification**
+- `DetailDrawer` edit mode: header **Edit** (active + archived), customer
+  typeahead / batch deadline / consignment notes inputs, Save/Cancel,
+  dirty-discard confirm, `validateEdit` first-missing field.
+- Order rows: title/status/deadline/notes editing, **Move up / Move down**,
+  **Remove** (detach), **Add garment**; save batch (consignment + order patches
+  + reorder + create + detach); optimistic App update + snapshot rollback +
+  error toast; detached order reaches the unassigned strip.
+- Archived consignments editable from the Archive screen drawer; restore stays
+  separate.
+- Component tests (enter/exit, edits, validation, dirty confirm,
+  add/remove/move, save/cancel, archived, keyboard) + App tests (optimistic save
+  + rollback + fixtures-safe). Keyboard accessible, TE tokens / 0 radius / both
+  themes (axe owned by E6).
+- `npm test && npm run lint && npm run build` green.
+
+**Thread**
+- `2026-12-05 [Code]` CLAIM O-12B — drawer edit mode (E4) + order rows (E5); TDD.
+- `2026-12-05 [Code]` FIXED O-12B @ `b2f0d23` (E4 `dea0b90`, E5 `b2f0d23`) — gates: **287 tests** (30 files), lint clean, build pass.
+
+**Evidence**
+- E4 (`dea0b90`): header **Edit** (active + archived), customer/phone typeahead (debounced, phone → normalized name, ambiguous picker, profile-snapshot refresh), batch deadline + `THIS CONSIGNMENT` notes, Save/Cancel, dirty-discard confirm, Escape, `validateEdit` first-missing-field, inline save error, keyboard accessible; `updateCustomer` API helper; App optimistic consignment save + snapshot rollback + error toast (PB + fixtures).
+- E5 (`b2f0d23`): `OrderEditRow.jsx` (title/status select/per-order deadline/notes, Move up/Move down/Remove, unique aria labels, TE tokens/0 radius); drawer draft carries orders; **Add garment** appends; App `handleSaveEdit` full batch — `updateConsignment`, `updateOrder` patches, `removeOrderFromConsignment` detach via `Promise.allSettled`, `createOrderForConsignment`, `reorderOrders` final sequence, detail + archive `reloadToken` refresh, full snapshot rollback + error toast; detached order reaches unassigned strip; archived consignments editable from Archive screen.
+- Tests: 6 OrderEditRow, 13 E4 drawer + 7 E5 drawer, 4 PB App optimistic/batch/rollback, 3 fixtures App. Gates 287/287, lint clean, build pass.
+- Deviation (non-blocking): edit phone field starts blank — the list API does not expose stored customer phone; non-empty phone updates the matched customer, blank preserves the existing number.
+- E6 verification (axe/screenshots/live smoke) owned by the Reviewer pass.
 
 ---
 
