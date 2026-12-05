@@ -77,6 +77,7 @@ reproducing the fix.
 | R-028 | Optional | UX | False "Could not load the board" toast on a transient aborted first load | FIXED `c04ed0c` (+ `d392586` auto-cancel) |
 | R-029 | Required | UX | Create dialog rejects valid forms with the generic required-fields error (phone-only; cleared batch deadline with a garment deadline) | FIXED `d392586` + `9cf711c` |
 | R-030 | Required | Ops/robustness | Creation fails with "Could not create the consignment" when PocketBase hasn't loaded the customers migration | FIXED `b464579` (migration applied to live PB) |
+| R-031 | Required | Layout | Garment title input collapses to ~30px in the create modal (date input takes the row) | FIXED `80fd566` |
 
 ---
 
@@ -1191,6 +1192,27 @@ lint/build green.
 
 ---
 
+### R-031 — Garment title input collapses in the create modal `Required`
+
+**Status:** FIXED @ `80fd566`
+**Owner:** coordinator · **Claimed:** 2026-12-05
+
+**Thread**
+- `2026-12-05 [Human]` "At least one garment title is required." — where is the
+  input text box for it?
+- `2026-12-05 [Coordinator]` Reproduced in the live modal: the garment title
+  input measured **29.6px wide**; the date input had expanded to **516px** and
+  squeezed it to a tiny sliver. The row reused `inputClass`, which includes
+  `w-full`, so both inputs competed for 100% width.
+- `2026-12-05 [Coordinator]` FIXED @ `80fd566`: split `inputBaseClass` from
+  `inputClass`; title = `min-w-0 flex-1`, garment deadline = `w-36 shrink-0`.
+  Live measurement now ~397px wide; the field is clearly visible.
+
+**Verification:** `light-create-modal-fixed.png`; title input ~397px; create
+flow still works; `npm test` 172 passed, lint/build green.
+
+---
+
 ## Round checklist
 
 Both roles use this; the authoritative definitions live in **Rules of
@@ -1236,3 +1258,4 @@ Engagement** above.
 | 2026-12-05 | `d392586` | **R-029 FIXED + R-028 refined.** Phone-only customer lookup now fills the empty Customer Name, so the create dialog no longer rejects a valid form with the generic required-fields error. Board refresh ignores PocketBase auto-cancel (`isAbort`) so StrictMode no longer shows false load toasts. Gates **169 tests** / lint / build; live phone-only create succeeds; harness 58/58, axe 0. |
 | 2026-12-05 | `9cf711c` | **R-029 second root cause fixed.** The generic required-fields error also fired when the batch deadline was empty but a garment deadline was set. Now a garment deadline fills an empty batch deadline; submit derives the batch deadline from the first garment deadline; validation names only the missing fields. Tests **171 passed**; live cleared-batch-deadline create succeeds; harness 58/58, axe 0. |
 | 2026-12-05 | `b464579` | **R-030 FIXED.** Live PB `:8090` was missing the customers collection (migration not loaded); `createCustomer` 404 caused the generic "Could not create the consignment." Applied `migrate up` to `pb_data` (6 customers backfilled, 6 consignments linked). App now falls back to the Slice 1 payload and warns if profiles are unavailable, so creation always succeeds. Live repro: create succeeds + warning; test data cleaned. Gates **172 tests** / lint / build. **Restart `./pocketbase serve` to load profiles in the running server.** |
+| 2026-12-05 | `80fd566` | **R-031 FIXED.** Garment title input was 29.6px wide (the date input took 516px) because the row reused `w-full`. Split the base input class; title is `min-w-0 flex-1`, deadline fixed `w-36`. Live title width ~397px and visible. Gates **172 tests** / lint / build. Screenshot `review-artifacts/slice2/customers/light-create-modal-fixed.png`. |
