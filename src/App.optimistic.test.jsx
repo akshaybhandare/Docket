@@ -20,6 +20,7 @@ vi.mock('./lib/api', () => ({
   createCustomer: createCustomerMock,
   createConsignment: createConsignmentMock,
   updateCustomerProfile: vi.fn(() => Promise.resolve({})),
+  setConsignmentReadyAt: vi.fn(() => Promise.resolve({})),
 }))
 
 import App from './App'

@@ -14,6 +14,7 @@ import { getFixtures } from './fixtures/consignments'
 import * as api from './lib/api'
 import { matchCustomer } from './lib/customers'
 import { canUsePocketBase } from './pocketbase'
+import { canArchive, nextReadyAt } from './lib/lifecycle'
 import { filterAndSort, getConsignmentStats, getKpiSummary } from './lib/stats'
 import { stepStatus } from './lib/status'
 
@@ -57,9 +58,15 @@ export default function App() {
   const dragRef = useRef(null)
   const localCustomers = useRef([])
   const toastId = useRef(0)
-  const toastTimers = useRef([])
+  const toastTimers = useRef(new Map())
 
-  useEffect(() => () => toastTimers.current.forEach(clearTimeout), [])
+  useEffect(() => {
+    const timers = toastTimers.current
+    return () => {
+      timers.forEach(clearTimeout)
+      timers.clear()
+    }
+  }, [])
 
   const refresh = useCallback(() => {
     if (!pbConfigured) return Promise.resolve()
@@ -89,14 +96,24 @@ export default function App() {
     refresh()
   }, [refresh])
 
-  function pushToast(message, tone = 'ivory') {
+  function dismissToast(id) {
+    const timer = toastTimers.current.get(id)
+    if (timer) {
+      clearTimeout(timer)
+      toastTimers.current.delete(id)
+    }
+    setToasts((prev) => prev.filter((t) => t.id !== id))
+  }
+
+  function pushToast(message, tone = 'ivory', options = {}) {
+    const { actionLabel, onAction, durationMs = 4200 } = options
     const id = ++toastId.current
-    setToasts((prev) => [...prev, { id, message, tone }])
+    setToasts((prev) => [...prev, { id, message, tone, actionLabel, onAction }])
     const timer = setTimeout(() => {
+      toastTimers.current.delete(id)
       setToasts((prev) => prev.filter((t) => t.id !== id))
-      toastTimers.current = toastTimers.current.filter((t) => t !== timer)
-    }, 4200)
-    toastTimers.current.push(timer)
+    }, durationMs)
+    toastTimers.current.set(id, timer)
   }
 
   const lookupCustomer = useCallback(
@@ -122,22 +139,46 @@ export default function App() {
     )
   }
 
+  function persistReadyAt(consignmentId, readyAt) {
+    if (!pbConfigured) return
+    // Metadata must never block or fail the status move.
+    Promise.resolve(api.setConsignmentReadyAt?.(consignmentId, readyAt)).catch(() => {})
+  }
+
   function setStatus(consignmentId, orderId, status) {
     const current = consignments.find((c) => c.id === consignmentId)
     const order = current?.orders.find((o) => o.id === orderId)
     if (!order || order.status === status) return
 
     const next = applyStatus(consignments, consignmentId, orderId, status)
-    setConsignments(next)
-
     const nextStats = getConsignmentStats(next.find((c) => c.id === consignmentId))
+    const readyAt = nextReadyAt(nextStats, current.readyAt, new Date().toISOString())
+    const readyChanged = (readyAt ?? null) !== (current.readyAt ?? null)
+    const withReadyAt = readyChanged
+      ? next.map((c) => (c.id === consignmentId ? { ...c, readyAt } : c))
+      : next
+    setConsignments(withReadyAt)
+
+    if (readyChanged) persistReadyAt(consignmentId, readyAt)
     if (nextStats.isReady) {
       pushToast(`${current.customer} (#${current.id}) is now Ready for Pickup.`, 'sage')
     }
 
     if (pbConfigured) {
       api.updateOrderStatus(orderId, status).catch(() => {
-        setConsignments((prev) => applyStatus(prev, consignmentId, orderId, order.status))
+        setConsignments((prev) =>
+          prev.map((c) => {
+            if (c.id !== consignmentId) return c
+            const orders = c.orders.map((o) =>
+              o.id === orderId ? { ...o, status: order.status } : o
+            )
+            const reverted = { ...c, orders }
+            return {
+              ...reverted,
+              readyAt: nextReadyAt(getConsignmentStats(reverted), c.readyAt, new Date().toISOString()),
+            }
+          })
+        )
         pushToast(`Could not save the status for ${order.title}.`, 'error')
       })
     }
@@ -146,6 +187,51 @@ export default function App() {
   function stepOrder(order, delta, consignmentId) {
     const next = stepStatus(order.status, delta)
     if (next) setStatus(consignmentId, order.id, next)
+  }
+
+  function handleArchive(id) {
+    const current = consignments.find((c) => c.id === id)
+    if (!current) return
+    if (!canArchive({ isReady: getConsignmentStats(current).isReady, archived: current.archived })) {
+      return
+    }
+
+    const archivedAt = new Date().toISOString()
+    const archiveLocal = (archived) =>
+      setConsignments((prev) =>
+        prev.map((c) =>
+          c.id === id ? { ...c, archived, archivedAt: archived ? archivedAt : null } : c
+        )
+      )
+
+    archiveLocal(true)
+
+    const undo = () => {
+      archiveLocal(false)
+      if (!pbConfigured) return
+      Promise.resolve(api.restoreConsignment?.(id)).catch(() => {
+        archiveLocal(true)
+        pushToast(`Could not restore ${current.customer}.`, 'error')
+      })
+    }
+
+    const announce = () =>
+      pushToast(`Archived ${current.customer}.`, 'ivory', {
+        actionLabel: 'Undo',
+        onAction: undo,
+        durationMs: 8000,
+      })
+
+    if (pbConfigured) {
+      Promise.resolve(api.archiveConsignment?.(id, archivedAt))
+        .then(announce)
+        .catch(() => {
+          archiveLocal(false)
+          pushToast(`Could not archive ${current.customer}.`, 'error')
+        })
+    } else {
+      announce()
+    }
   }
 
   function toggleCollapse(id) {
@@ -490,6 +576,7 @@ export default function App() {
               onToggleCollapse={toggleCollapse}
               onStep={stepOrder}
               onOpenDrawer={setDrawerId}
+              onArchive={handleArchive}
               drag={drag}
               onCardDragStart={cardDragStart}
               onCardDragEnd={clearDrag}
@@ -541,7 +628,7 @@ export default function App() {
           applyProfile={applyCustomerProfile}
         />
       )}
-      <ToastStack toasts={toasts} />
+      <ToastStack toasts={toasts} onDismiss={dismissToast} />
     </div>
   )
 }

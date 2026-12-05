@@ -26,6 +26,9 @@ vi.mock('./lib/api', () => ({
   getConsignmentDetail: vi.fn(),
   createOrder: vi.fn(),
   attachOrder: vi.fn(),
+  setConsignmentReadyAt: vi.fn(async () => ({})),
+  archiveConsignment: vi.fn(async () => ({})),
+  restoreConsignment: vi.fn(async () => ({})),
 }))
 
 import App from './App'

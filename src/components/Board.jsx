@@ -13,6 +13,7 @@ export function Board({
   onToggleCollapse,
   onStep,
   onOpenDrawer,
+  onArchive,
   drag,
   onCardDragStart,
   onCardDragEnd,
@@ -66,6 +67,7 @@ export function Board({
               onToggleCollapse={() => onToggleCollapse(c.id)}
               onStep={onStep}
               onOpenDrawer={onOpenDrawer}
+              onArchive={onArchive}
               drag={drag}
               onCardDragStart={onCardDragStart}
               onCardDragEnd={onCardDragEnd}

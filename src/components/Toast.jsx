@@ -10,7 +10,7 @@ const dotClasses = {
   ivory: 'bg-terracotta',
 }
 
-export function ToastStack({ toasts }) {
+export function ToastStack({ toasts, onDismiss }) {
   if (toasts.length === 0) return null
   return (
     <div
@@ -27,6 +27,18 @@ export function ToastStack({ toasts }) {
         >
           <span className={`w-2 h-2 rounded-full shrink-0 ${dotClasses[t.tone] ?? dotClasses.ivory}`} />
           <span>{t.message}</span>
+          {t.actionLabel && (
+            <button
+              type="button"
+              onClick={() => {
+                t.onAction?.()
+                onDismiss?.(t.id)
+              }}
+              className="ml-1 inline-flex items-center justify-center px-2.5 py-1 rounded-none border border-ivory bg-ivory text-obsidian text-[11px] font-mono uppercase tracking-[0.08em] font-medium hover:bg-transparent hover:text-ivory transition-colors"
+            >
+              {t.actionLabel}
+            </button>
+          )}
         </div>
       ))}
     </div>

@@ -170,18 +170,18 @@ Source spec: `spec/SPEC-lifecycle.md` · Plan: `tasks/plan.md` § Slice 2 — R1
 ### Checkpoint: Data foundation
 - [x] Migration verified; libs/API green; build passes
 
-- [ ] Task L4: Toast action support (Undo)
+- [x] Task L4: Toast action support (Undo)
   - Acceptance: optional action button runs callback + dismisses; existing toasts unchanged
   - Verify: component test
   - Dependencies: None · Files: `src/components/Toast.jsx`, test
 
-- [ ] Task L5: Ready-row Archive + 8s Undo + `ready_at`
+- [x] Task L5: Ready-row Archive + 8s Undo + `ready_at`
   - Acceptance: Archive only when ready; leaves board; Undo restores; ready_at set/clear; rollback on failure
   - Verify: component/App tests + manual
   - Dependencies: L2–L4 · Files: `ConsignmentRow.jsx`, `Board.jsx`, `App.jsx`, tests
 
 ### Checkpoint: Board archive works
-- [ ] Archive + Undo round-trip; active board excludes archived; gates green
+- [x] Archive + Undo round-trip; active board excludes archived; gates green
 
 - [ ] Task L6: Archive screen + header link
   - Acceptance: lazy list, text/date/customer filters, Open + Restore; archived excluded from active; keyboard + axe

@@ -1,5 +1,6 @@
 import { ChevronDown } from 'lucide-react'
 import { formatShortDate, getCountdownMeta } from '../lib/dates'
+import { canArchive } from '../lib/lifecycle'
 import { getConsignmentStats } from '../lib/stats'
 import { STATUSES } from '../lib/status'
 import { OrderCard } from './OrderCard'
@@ -25,6 +26,7 @@ export function ConsignmentRow({
   onToggleCollapse,
   onStep,
   onOpenDrawer,
+  onArchive,
   drag,
   onCardDragStart,
   onCardDragEnd,
@@ -35,6 +37,7 @@ export function ConsignmentRow({
 }) {
   const stats = getConsignmentStats(consignment)
   const cd = getCountdownMeta(consignment.deadline)
+  const archivable = canArchive({ isReady: stats.isReady, archived: consignment.archived })
 
   const badgeClass = stats.isReady
     ? 'badge badge-ready bg-sage/12 text-sage border-sage/30'
@@ -161,11 +164,19 @@ export function ConsignmentRow({
             </div>
             <StackedBar stats={stats} />
             {stats.isReady && (
-              <div
-                className="ready-stamp badge badge-ready mt-2.5 w-full py-2 px-3 rounded-xl bg-sage/15 border border-sage/40 text-sage text-[11px] font-mono uppercase tracking-[0.1em] font-medium text-center"
-                title="Mark Delivered arrives with the Archive slice"
-              >
-                Ready for Pickup
+              <div className="mt-2.5 flex items-stretch gap-2">
+                <div className="ready-stamp badge badge-ready flex-1 py-2 px-3 rounded-xl bg-sage/15 border border-sage/40 text-sage text-[11px] font-mono uppercase tracking-[0.1em] font-medium text-center">
+                  Ready for Pickup
+                </div>
+                {archivable && (
+                  <button
+                    type="button"
+                    onClick={() => onArchive?.(consignment.id)}
+                    className="archive-action inline-flex items-center justify-center px-3 rounded-none border border-ivory bg-ivory text-obsidian text-[11px] font-mono uppercase tracking-[0.1em] font-medium hover:bg-transparent hover:text-ivory transition-colors"
+                  >
+                    Archive
+                  </button>
+                )}
               </div>
             )}
           </div>
