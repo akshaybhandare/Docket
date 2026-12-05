@@ -113,7 +113,7 @@ Source spec: `spec/SPEC-customers.md` · Plan: `tasks/plan.md` § Slice 2 — R1
   - Dependencies: None
   - Files: `src/lib/customers.js`, `src/lib/customers.test.js`
 
-- [ ] Task C3: Customer API helpers
+- [x] Task C3: Customer API helpers
   - Acceptance: customer find/create/update-profile/apply; consignment create writes link + both text blocks; existing creation path green
   - Verify: `npm test`
   - Dependencies: C1, C2

@@ -1,8 +1,24 @@
 import { pb, canUsePocketBase } from '../pocketbase'
+import { keysFor, matchCustomer, normalizeName, normalizePhone } from './customers'
 
 function relationId(value) {
   if (Array.isArray(value)) return value[0] ?? null
   return value ?? null
+}
+
+function filterValue(value) {
+  return String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+}
+
+export function mapCustomer(c) {
+  return {
+    id: c.id,
+    name: c.name ?? '',
+    phone: c.phone ?? '',
+    phoneKey: c.phoneKey ?? normalizePhone(c.phone),
+    nameKey: c.nameKey ?? normalizeName(c.name),
+    profileText: c.profileText ?? '',
+  }
 }
 
 export function mapOrder(o) {
@@ -21,6 +37,9 @@ export function mapConsignment(c, orders) {
   return {
     id: c.id,
     customer: c.customer,
+    customerRecord: relationId(c.customerRecord),
+    profileText: c.profileText ?? '',
+    consignmentText: c.consignmentText ?? '',
     deadline: c.deadline,
     archived: c.archived,
     orders: orders.filter((o) => relationId(o.consignment) === c.id).map(mapOrder),
@@ -45,9 +64,79 @@ export async function updateOrderStatus(orderId, status) {
   await pb.collection('orders').update(orderId, { status })
 }
 
-export async function createConsignment({ customer, deadline, orders, photos = [] }) {
+export async function findCustomer({ name = '', phone = '' } = {}) {
+  if (!canUsePocketBase()) return { status: 'none', customer: undefined, matches: [] }
+
+  const { nameKey, phoneKey } = keysFor({ name, phone })
+  if (!phoneKey && !nameKey) return { status: 'none', customer: undefined, matches: [] }
+
+  const found = new Map()
+  if (phoneKey) {
+    const byPhone = await pb
+      .collection('customers')
+      .getFullList({ filter: `phoneKey = "${filterValue(phoneKey)}"` })
+    for (const customer of byPhone) found.set(customer.id, mapCustomer(customer))
+  }
+
+  const hasPhoneMatch = [...found.values()].some(
+    (customer) => normalizePhone(customer.phoneKey || customer.phone) === phoneKey
+  )
+  if (!hasPhoneMatch && nameKey) {
+    const byName = await pb
+      .collection('customers')
+      .getFullList({ filter: `nameKey = "${filterValue(nameKey)}"` })
+    for (const customer of byName) found.set(customer.id, mapCustomer(customer))
+  }
+
+  return matchCustomer([...found.values()], { name, phone })
+}
+
+export async function createCustomer({ name, phone = '', profileText = '' } = {}) {
   if (!canUsePocketBase()) return null
-  const consignment = await pb.collection('consignments').create({ customer, deadline, archived: false })
+  const { nameKey, phoneKey } = keysFor({ name, phone })
+  const created = await pb.collection('customers').create({
+    name: String(name == null ? '' : name).trim(),
+    phone: String(phone == null ? '' : phone).trim(),
+    phoneKey,
+    nameKey,
+    profileText: String(profileText == null ? '' : profileText).trim(),
+  })
+  return mapCustomer(created)
+}
+
+export async function updateCustomerProfile(id, profileText) {
+  if (!canUsePocketBase()) return null
+  const updated = await pb.collection('customers').update(id, {
+    profileText: String(profileText == null ? '' : profileText).trim(),
+  })
+  return mapCustomer(updated)
+}
+
+export async function applyProfileToConsignment(consignmentId, customerId) {
+  if (!canUsePocketBase()) return null
+  const customer = await pb.collection('customers').getOne(customerId)
+  const updated = await pb.collection('consignments').update(consignmentId, {
+    customerRecord: customerId,
+    profileText: customer.profileText ?? '',
+  })
+  return mapConsignment(updated, [])
+}
+
+export async function createConsignment({
+  customer,
+  deadline,
+  orders,
+  photos = [],
+  customerId,
+  profileText,
+  consignmentText,
+}) {
+  if (!canUsePocketBase()) return null
+  const payload = { customer, deadline, archived: false }
+  if (customerId) payload.customerRecord = customerId
+  if (profileText !== undefined) payload.profileText = profileText
+  if (consignmentText !== undefined) payload.consignmentText = consignmentText
+  const consignment = await pb.collection('consignments').create(payload)
   for (const [i, o] of orders.entries()) {
     const created = await pb.collection('orders').create({
       title: o.title,
