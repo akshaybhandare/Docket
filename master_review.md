@@ -89,6 +89,7 @@ reproducing the fix.
 | O-17 | Required | Ops/Deploy | Unraid deployment: multi-stage Dockerfile (PocketBase v0.40.6 serving the built UI), compose, GHCR workflow, CA template + icon | VERIFIED `8adbcef` (template `f1f1f1f`) |
 | O-18A | Required | PWA | R2 PWA shell: W1 `src/lib/pwa.js` helpers (TDD) + W2 manifest/icons/zero-dep SW/PROD registration/Install button/OfflineBadge/update toast; `/api/*` network-only | VERIFIED `28e3c49` (W1 `9065046`) |
 | O-18B | Required | PWA | R2 PWA runtime verification (W3): production build + preview, SW lifecycle/cached shell, offline shell + badge, `/api/*` never cached, update toast + Reload, install path, pixel-diff, axe, screenshots | FIXED `981a026` |
+| O-19A | Required | Perf | R2 Perf budgets (T1 `scripts/check-bundles.mjs` + `npm run check:budgets`) + lazy chunks (T2 drawer/modals/archive/palette) | FIXED `801e813` (T1 `498fd76`) |
 
 ---
 
@@ -2258,6 +2259,58 @@ O-17 artifacts is required.
   5 PASS (preview registers; dev controller false) · 6 PASS (synthetic
   `beforeinstallprompt` shows → prompts → hides) · 7 PASS (pixel-diff 4/4 = 0;
   axe 6/6 = 0 violations) · 8 PASS (gates green; dark default).
+
+---
+
+### O-19A — R2 Perf budgets (T1) + lazy chunks (T2) `Required`
+
+**Status:** FIXED @ `801e813` (T1 `498fd76`, T2 `801e813`) · **Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-05
+
+**Verification**
+- Measure first, then enforce: T1 records the pre-split single-bundle baseline
+  and adds `scripts/check-bundles.mjs` + `npm run check:budgets`; README documents
+  the three budgets and `npm run build && npm run check:budgets`.
+- T2 splits the drawer tree (`DetailDrawer` + `PhotoLightbox` + `OrderEditRow`),
+  the three modals, `ArchiveScreen`, and `SearchPalette` behind `React.lazy` +
+  `Suspense`. Overlays mount only on user action with `fallback={null}` (all are
+  fixed-position, so no board layout shift); Archive keeps a `min-h-[60vh]`
+  fallback area.
+- Initial JS shrinks; every lazy chunk is ≤ 150 KB gzip; no new deps, fixtures
+  mode unchanged, tokens untouched.
+- Gates: `npm test && npm run lint && npm run build && npm run check:budgets`.
+
+**Evidence (2026-12-05)**
+
+| Bundle | Before T2 (gzip) | After T2 (gzip) | Budget |
+| --- | ---: | ---: | ---: |
+| Initial JS (`index-*.js`) | 111.4 KB | **98.4 KB** | ≤ 250 KB |
+| Initial CSS (`index-*.css`) | 10.2 KB | **10.2 KB** | ≤ 40 KB |
+| `DetailDrawer-*.js` | — | 6.8 KB | ≤ 150 KB |
+| `CreateModal-*.js` | — | 3.5 KB | ≤ 150 KB |
+| `SearchPalette-*.js` | — | 2.7 KB | ≤ 150 KB |
+| `ArchiveScreen-*.js` | — | 2.5 KB | ≤ 150 KB |
+| `OrderModal-*.js` | — | 1.7 KB | ≤ 150 KB |
+| `DropZone-*.js` | — | 1.5 KB | ≤ 150 KB |
+| `AttachOrderModal-*.js` | — | 1.3 KB | ≤ 150 KB |
+| `CustomerSections-*.js` | — | 1.1 KB | ≤ 150 KB |
+| `useFocusTrap-*.js` | — | 0.5 KB | ≤ 150 KB |
+
+- **check:budgets:** PASS — initial JS 98.4 KB, initial CSS 10.2 KB, 9 lazy chunks
+  within budget. Vite's own gzip column: entry **101.68 KB**, CSS **10.49 KB**
+  (script uses Node `zlib` default level; both under budget).
+- **Tests:** 450 passed / 47 files (adds `scripts/check-bundles.test.js` 12 cases
+  and an App lazy-mount regression test). Lint clean, build pass.
+- **No layout shift:** drawer/modals/palette are fixed overlays with a null
+  fallback; board markup is unchanged. Archive uses a stable `min-h-[60vh]`
+  fallback before the lazy screen paints.
+- **Scope:** no migrations, no `pb_data/` writes, no new dependencies.
+
+**Thread**
+- `2026-12-05 [Code]` CLAIM O-19A — perf budgets (T1) + lazy chunks (T2);
+  measure first; will post FIXED @ `<sha>`.
+- `2026-12-05 [Code]` FIXED O-19A @ `801e813` (T1 `498fd76`, T2 `801e813`) —
+  gates: 450 tests, lint clean, build pass; check:budgets PASS; initial JS
+  111.4→98.4 KB gzip, CSS 10.2 KB, lazy chunks 0.5–6.8 KB (all ≤150).
 
 ---
 
