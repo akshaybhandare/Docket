@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Moon, Sun } from 'lucide-react'
 
 const STORAGE_KEY = 'stitch-theme'
+const THEME_COLOR = { dark: '#0C0C0F', light: '#F6F8F7' }
 
 function readTheme() {
   try {
@@ -14,6 +15,10 @@ function readTheme() {
 function applyTheme(theme) {
   if (theme === 'light') document.documentElement.setAttribute('data-theme', 'light')
   else document.documentElement.removeAttribute('data-theme')
+
+  const meta = document.querySelector('meta[name="theme-color"]')
+  if (meta) meta.setAttribute('content', THEME_COLOR[theme] ?? THEME_COLOR.dark)
+
   try {
     localStorage.setItem(STORAGE_KEY, theme)
   } catch {

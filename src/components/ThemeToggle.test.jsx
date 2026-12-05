@@ -5,6 +5,7 @@ import { ThemeToggle } from './ThemeToggle'
 beforeEach(() => {
   localStorage.clear()
   document.documentElement.removeAttribute('data-theme')
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.remove())
 })
 
 describe('ThemeToggle (O-8)', () => {
@@ -44,6 +45,22 @@ describe('ThemeToggle (O-8)', () => {
       expect(screen.getByTestId('theme-toggle')).toHaveAttribute('aria-pressed', 'true')
     })
     expect(document.documentElement.getAttribute('data-theme')).toBe('light')
+  })
+
+  it('syncs the theme-color meta with the active theme (R-024)', () => {
+    const meta = document.createElement('meta')
+    meta.setAttribute('name', 'theme-color')
+    meta.setAttribute('content', '#0C0C0F')
+    document.head.appendChild(meta)
+
+    render(<ThemeToggle />)
+    const toggle = screen.getByTestId('theme-toggle')
+
+    fireEvent.click(toggle)
+    expect(meta.getAttribute('content')).toBe('#F6F8F7')
+
+    fireEvent.click(toggle)
+    expect(meta.getAttribute('content')).toBe('#0C0C0F')
   })
 
   it('is keyboard operable (button semantics)', () => {
