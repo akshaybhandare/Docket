@@ -157,11 +157,16 @@ describe('listActiveConsignments (query shape)', () => {
 
     await listActiveConsignments()
 
-    expect(consignmentsQuery).toHaveBeenCalledWith({ filter: 'archived = false', sort: 'deadline' })
+    expect(consignmentsQuery).toHaveBeenCalledWith({
+      filter: 'archived = false',
+      sort: 'deadline',
+      requestKey: 'consignments-active-list',
+    })
     const orderCall = ordersQuery.mock.calls[0][0]
     expect(orderCall.filter).toContain('consignment.id = "c1"')
     expect(orderCall.filter).toContain('consignment.id = "c2"')
     expect(orderCall.sort).toBe('created')
+    expect(orderCall.requestKey).toBe('orders-for-active')
   })
 
   it('skips the orders query entirely when no active consignments exist', async () => {
@@ -566,11 +571,13 @@ describe('listArchivedConsignments (L3)', () => {
     expect(consignmentsQuery).toHaveBeenCalledWith({
       filter: 'archived = true',
       sort: '-archived_at',
+      requestKey: 'consignments-archived-list',
     })
     const orderCall = ordersQuery.mock.calls[0][0]
     expect(orderCall.filter).toContain('consignment.id = "c2"')
     expect(orderCall.filter).toContain('consignment.id = "c1"')
     expect(orderCall.sort).toBe('created')
+    expect(orderCall.requestKey).toBe('orders-for-archived')
     expect(result.map((c) => c.id)).toEqual(['c2', 'c1'])
     expect(result[0].archivedAt).toBe('2026-12-05 10:00:00.000Z')
     expect(result[0].orders.map((o) => o.id)).toEqual(['o2'])
@@ -598,6 +605,7 @@ describe('countArchivedConsignments (L6)', () => {
     expect(consignmentsGetList).toHaveBeenCalledWith(1, 1, {
       filter: 'archived = true',
       fields: 'id',
+      requestKey: 'consignments-archived-count',
     })
     expect(consignmentsQuery).not.toHaveBeenCalled()
   })
@@ -606,5 +614,15 @@ describe('countArchivedConsignments (L6)', () => {
     state.enabled = false
     expect(await countArchivedConsignments()).toBe(0)
     expect(consignmentsGetList).not.toHaveBeenCalled()
+  })
+
+  it('uses distinct request keys for concurrent collection reads (SDK auto-cancel)', async () => {
+    consignmentsQuery.mockResolvedValue([])
+    consignmentsGetList.mockResolvedValue({ totalItems: 0, items: [] })
+
+    await Promise.all([listActiveConsignments(), countArchivedConsignments()])
+
+    expect(consignmentsQuery.mock.calls[0][0].requestKey).toBe('consignments-active-list')
+    expect(consignmentsGetList.mock.calls[0][2].requestKey).toBe('consignments-archived-count')
   })
 })

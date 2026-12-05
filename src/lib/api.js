@@ -52,12 +52,14 @@ export async function listActiveConsignments() {
   if (!canUsePocketBase()) return null
   const consignments = await pb
     .collection('consignments')
-    .getFullList({ filter: 'archived = false', sort: 'deadline' })
+    .getFullList({ filter: 'archived = false', sort: 'deadline', requestKey: 'consignments-active-list' })
 
   if (consignments.length === 0) return []
 
   const orderFilter = `(${consignments.map((c) => `consignment.id = "${c.id}"`).join(' || ')})`
-  const orders = await pb.collection('orders').getFullList({ filter: orderFilter, sort: 'created' })
+  const orders = await pb
+    .collection('orders')
+    .getFullList({ filter: orderFilter, sort: 'created', requestKey: 'orders-for-active' })
   return consignments.map((c) => mapConsignment(c, orders))
 }
 
@@ -65,12 +67,14 @@ export async function listArchivedConsignments() {
   if (!canUsePocketBase()) return null
   const consignments = await pb
     .collection('consignments')
-    .getFullList({ filter: 'archived = true', sort: '-archived_at' })
+    .getFullList({ filter: 'archived = true', sort: '-archived_at', requestKey: 'consignments-archived-list' })
 
   if (consignments.length === 0) return []
 
   const orderFilter = `(${consignments.map((c) => `consignment.id = "${c.id}"`).join(' || ')})`
-  const orders = await pb.collection('orders').getFullList({ filter: orderFilter, sort: 'created' })
+  const orders = await pb
+    .collection('orders')
+    .getFullList({ filter: orderFilter, sort: 'created', requestKey: 'orders-for-archived' })
   return consignments.map((c) => mapConsignment(c, orders))
 }
 
@@ -79,6 +83,7 @@ export async function countArchivedConsignments() {
   const page = await pb.collection('consignments').getList(1, 1, {
     filter: 'archived = true',
     fields: 'id',
+    requestKey: 'consignments-archived-count',
   })
   return page.totalItems ?? 0
 }
@@ -219,15 +224,19 @@ export async function attachOrder(orderId, consignmentId) {
 
 export async function listUnassignedOrders() {
   if (!canUsePocketBase()) return []
-  const orders = await pb.collection('orders').getFullList({ filter: 'consignment = ""', sort: 'created' })
+  const orders = await pb
+    .collection('orders')
+    .getFullList({ filter: 'consignment = ""', sort: 'created', requestKey: 'orders-unassigned' })
   return orders.map(mapOrder)
 }
 
 export async function getConsignmentDetail(id) {
   if (!canUsePocketBase()) return null
   const [consignment, orders] = await Promise.all([
-    pb.collection('consignments').getOne(id),
-    pb.collection('orders').getFullList({ filter: `consignment = "${id}"`, sort: 'created' }),
+    pb.collection('consignments').getOne(id, { requestKey: `consignment-detail-${id}` }),
+    pb
+      .collection('orders')
+      .getFullList({ filter: `consignment = "${id}"`, sort: 'created', requestKey: `orders-detail-${id}` }),
   ])
   return mapConsignment(consignment, orders)
 }
