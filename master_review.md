@@ -966,10 +966,21 @@ toggle is documented.
 **Thread**
 - `2026-12-05 [Coordinator]` FIXED @ `bbbcbea`: added a "Live PocketBase smoke" checklist to README covering create/photo, drag persistence, standalone→attach, drawer add/remove photo, and theme persistence. Chosen over a scripted temp-PB harness (Optional; Human may still want an automated e2e later).
 - `2026-12-05 [Reviewer]` VERIFIED @ `bbbcbea`: `README.md:40-49` heading `### Live PocketBase smoke (before sign-off)` present and covers all five required behaviours — (1) create consignment + photo/thumbnail/count, (2) drag lane → reload persisted, (3) standalone → attach → reload persists, (4) drawer add + remove photo → reload persists, (5) toggle + reload theme persists. Documentation path is acceptable for this Optional item.
+- `2026-12-05 [Reviewer]` **Live-PB smoke executed — 5/5 PASS** against a throwaway `--dir /tmp/st-smoke-pb` (repo `pb_data/` unchanged); details below.
 
 **Evidence**
 - File: `README.md:40-49` → `### Live PocketBase smoke (before sign-off)`
 - Ref: `bbbcbea` (unchanged at HEAD `d1da330`)
+
+**Live-PB smoke (reviewer, 2026-12-05)** — 5/5 PASS
+- Server/data dir: `./pocketbase migrate up --dir /tmp/st-smoke-pb --migrationsDir ./pb_migrations` → Applied 3 migrations (temp dir only; repo `pb_data/data.db` + `auxiliary.db` mtime/size unchanged). Then `./pocketbase serve --dir /tmp/st-smoke-pb --migrationsDir ./pb_migrations --http 127.0.0.1:8091` (v0.40.6), killed after. Health `200`.
+- Level: steps 1–4 at REST level (PocketBase HTTP, same records/fields/paths as `src/lib/api.js`); step 5 in real headless Brave/Chromium (CDP) against the Vite dev app with `VITE_POCKETBASE_URL=http://127.0.0.1:8091`. UI wiring for 1–4 is covered by the 111 unit/component tests.
+- **Step 1 PASS** — POST consignment + 2 orders; multipart `photos` upload; fresh GET `photos=["ref_…png"]`; file `200 image/png` (70 B) and `?thumb=80x80` `200 image/png`.
+- **Step 2 PASS** — PATCH order status `IN_PROGRESS`; fresh GET after cache-bust → `IN_PROGRESS`.
+- **Step 3 PASS** — standalone order appears in `filter=consignment = ""`; PATCH relation; fresh GET relation = consignment id; absent from unassigned afterwards.
+- **Step 4 PASS** — add 2nd photo → `photos` len 2; PATCH remaining `[ref2…]` → len 1 keeps ref2; PATCH `photos: []` → `[]` (each verified by fresh GET).
+- **Step 5 PASS** — browser: live board rendered "Smoke Reviewer"; default `meta=#0C0C0F` → toggle light `meta=#F6F8F7`, `aria-pressed=true`, `localStorage=light`; reload → `data-theme=light`, `meta=#F6F8F7`, `localStorage=light`.
+- Artifacts: `review-artifacts/smoke/pb-api-smoke.json`, `theme-browser-result.json`, `theme-dark.png`, `theme-light.png`, `theme-light-after-reload.png`. No new R-id opened.
 
 **Found in:** O-7 Task 12 pre-check @ `36cf3d4`
 
@@ -1049,3 +1060,4 @@ Engagement** above.
 | 2026-12-05 | O-8 `369255b` (HEAD `88384b9`) | **O-6a theme review** (screenshots via cached Playwright Chromium + CDP; DevTools MCP unavailable). Saved `review-artifacts/theme/{dark-board,dark-drawer,dark-modal,light-board,light-drawer,light-modal}.png`. PASS: dark parity vs `3beac82`; light TE palette/0-radius/no shadows/gradients/hairlines; toggle defaults dark + persists after reload; **axe dark 0**. **REOPENED O-8 → new R-019 (Required):** light axe `color-contrast` **27 nodes, 1.7–4.41:1** (alpha-muted text not re-tuned). Gates: 88 tests, lint/build green. |
 | 2026-12-05 | TASK 11 `36cf3d4` (HEAD `36cf3d4`) | **O-6b / Task 11 VERIFIED @ 36cf3d4.** Dark before→after is **pixel-identical** (0.00% diff, Δ0) for board/row/drawer/modal. Light punch confirmed: white cards + `#d8d8d8` hairlines, carbon `#0f0e12` KPI band with 40px numerals, solid amber/red/green badges, solid black CTA, ink rules; contrast stddev 46→64 (not washed out). Independent axe: **light board/drawer/modal 0**, dark board/modal 0. Toggle default dark + light persists after reload. R-019 → VERIFIED. Gates **100 tests**/lint/build. Opened **R-020** (dark drawer 3 contrast nodes) + **R-021** (row keyboard drill-in). |
 | 2026-12-05 | `36cf3d4` | **O-7 Task 12 pre-check:** gates **100 tests**/lint/build green. **10/10 spec criteria PASS** (notes: #4 Ready CTA is a badge, Mark-Delivered deferred per spec Out-of-Scope; #2/3/5/7 persistence mocked+manual). README startup bug: `./pocketbase migrate` needs `up` + theme toggle undocumented → **R-022**; no repo-local PB integration test → **R-023**; `theme-color` meta stays dark in light → **R-024**. R-020/R-021 remain OPEN (not blocking). Recommend live-PB smoke before Human sign-off. |
+| 2026-12-05 | `d1da330` | **Live-PB smoke (O-7/Task 12 evidence): 5/5 PASS** against throwaway `--dir /tmp/st-smoke-pb` on `:8091` (repo `pb_data/` untouched, migration applied to temp only). REST level: create consignment+2 orders+photo (file + `80x80` thumb 200), status change persists, standalone→attach persists, add/remove-one/clear-`[]` photo persists. Browser (headless Brave CDP, Vite dev + live PB): live board rendered; theme dark↔light toggles, meta `#0C0C0F`↔`#F6F8F7`, persists across reload. Artifacts `review-artifacts/smoke/`. No new R-id. |
