@@ -83,7 +83,7 @@ reproducing the fix.
 | R-034 | FYI | Ops | `npm run seed` ignores `.env`; relies on the hardcoded `:8090` default | OPEN (FYI) |
 | O-15 | Required | Branding | Rename product to **Docket** (wordmark default, stages favicon, title, hero label, README, package name) | VERIFIED `b28c197` |
 | O-16A | Required | Responsive | R2 phone board: touch status arrows (R1) + single-column board/KPI/header (R2); `≥768` pixel-identical | FIXED `1f21f3c` |
-| O-16B | Required | Responsive | R2 phone sheets: drawer/modals/palette/lightbox below `md` (R3) + visual/a11y verification (R4); `≥768` pixel-identical | FIXED `3cdb6bf` (R3 `d18cd87` + `c61d438`) |
+| O-16B | Required | Responsive | R2 phone sheets: drawer/modals/palette/lightbox below `md` (R3) + visual/a11y verification (R4); `≥768` pixel-identical | VERIFIED `3cdb6bf` (R3 `d18cd87` + `c61d438`) |
 
 ---
 
@@ -1755,8 +1755,7 @@ script. No action in this slice.
 
 ### O-16B — R2 Responsive phone sheets (R3) + visual/a11y verification (R4) `Required`
 
-**Status:** FIXED @ `3cdb6bf` (R3 `d18cd87` + touch fix `c61d438`)
-**Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-05
+**Status:** VERIFIED @ `3cdb6bf`ner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-05
 
 **Verification**
 - Below `md` (<768), the detail drawer is a full-screen slide-up sheet
@@ -1777,6 +1776,7 @@ script. No action in this slice.
 **Thread**
 - `2026-12-05 [Code]` CLAIM O-16B — phone sheets (R3) + verification (R4); CSS-first, strict ≥768 pixel guard.
 - `2026-12-05 [Code]` FIXED O-16B @ `3cdb6bf` (R3 `d18cd87`, touch fix `c61d438`) — gates: **419 tests** (42 files), lint clean, build pass; pixel-diff 1440/768 = **0 px** (12/12 screens, maxΔ0); axe 320 & 1440 × dark/light × drawer/create/palette/lightbox = **16/16 zero violations**; keyboard/touch PASS.
+- `2026-12-05 [Reviewer]` VERIFIED O-16B @ `3cdb6bf` — independent repro: gates 419/42, lint 0, build 0; pixel-diff vs O-16A baselines **12/12 sha1-identical (0 px, maxΔ0)** at 1440/768 × dark/light; CSS scope confirmed — all R3/`c61d438` rules inside `@media (max-width: 767px)`, nothing affects ≥768 paint; spot axe **320-light drawer 0 / 1440-light palette 0**; keyboard/touch: drawer Close 44×44 + Escape restores focus, create Remove 44×44, no h-scroll in drawer/create/palette. Evidence `review-artifacts/slice2/responsive/sheets/reviewer/`. Criteria 1–7 PASS.
 
 **Evidence**
 - Commands: `npm test` → **419 passed** (42 files) · `npm run lint` → exit 0 ·
