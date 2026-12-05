@@ -101,7 +101,7 @@ Source: `tasks/plan.md` · Spec: `spec/SPEC-active-board.md`
 
 Source spec: `spec/SPEC-customers.md` · Plan: `tasks/plan.md` § Slice 2 — R1 Customers
 
-- [ ] Task C1: Additive schema + backfill migration
+- [x] Task C1: Additive schema + backfill migration
   - Acceptance: `customers` collection + `customerRecord`/`profileText`/`consignmentText`; legacy rows linked, `customer` text preserved, keys indexed, no data loss
   - Verify: temp PB `--dir` with legacy records → `migrate up` → read back links/keys
   - Dependencies: None

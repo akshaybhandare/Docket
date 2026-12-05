@@ -347,3 +347,4 @@ Sources: `spec/SPEC-customers.md` (approved), `spec/capability-map.md`,
 - `2026-12-05 [Coordinator]` **SPEC-customers APPROVED** with free-text design. Wrote plan + tasks: `tasks/plan.md` § Slice 2 — R1 Customers, `tasks/todo.md` (C1–C6). Architecture: keep `consignments.customer` text + add `customerRecord` relation (no rename); `customers.profileText` + `consignments.profileText` snapshot + `consignmentText`; snapshot at creation, opt-in Remember/Apply. Next: Human approves plan, then C1+C2.
 - `2026-12-05 [Human]` Approve the Customers plan/tasks.
 - `2026-12-05 [Coordinator]` **O-10 posted**, plan approved. Slice A (C1 schema/backfill + C2 identity lib + C3 API) assigned to Code; Slice B (C4–C6 UI) after reviewer verifies the data foundation.
+- `2026-12-05 [Code]` CLAIM O-10A — Slice 2 R1 Customers data foundation (C1 additive migration + backfill, C2 identity lib, C3 customer API); TDD, temp-dir migration verification; will post FIXED O-10A @ <sha>.

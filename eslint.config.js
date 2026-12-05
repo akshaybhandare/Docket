@@ -9,7 +9,7 @@ export default [
   {
     files: ['pb_migrations/**/*.js'],
     languageOptions: {
-      globals: { migrate: 'readonly', Collection: 'readonly', Field: 'readonly' },
+      globals: { migrate: 'readonly', Collection: 'readonly', Field: 'readonly', Record: 'readonly' },
     },
   },
   {
