@@ -294,5 +294,8 @@ lightbox = that order's photos.
   - Dependencies: P5 · Files: scripts/docs
 
 ### Checkpoint: Complete (R1 Media)
-- [ ] Spec success criteria 1–8 met; Human review; **R1 checkpoint** — then R2 (`search`)
+- [x] Spec success criteria 1–8 met (reviewer: 29/29 live repro, axe 0 both themes, compression verified); **Human sign-off 2026-12-05** ("approve")
+
+### Checkpoint: R1 complete
+- [x] **R1 Workshop essentials CLOSED 2026-12-05** — Customers ✅ · Lifecycle ✅ · Editing ✅ · Media ✅ · Measurements (WONTFIX — free-form text stays). Next: R2 `search` → `responsive` → `pwa` → `perf`.
   - Reviewer 2026-12-05 @ `ca43d19`: criteria **1–8 verified** — live delete removes file+row (no orphans), axe **0** light board/drawer/lightbox + dark drawer, gates **350 tests**/lint/build. **R1 Media ready for Human eyeball**; only Human sign-off remains.
