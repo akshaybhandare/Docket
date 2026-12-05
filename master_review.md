@@ -62,7 +62,7 @@ reproducing the fix.
 | R-013 | FYI | Ops | Google Fonts CDN conflicts with self-hosted/offline goal | CLOSED (FYI; Human) |
 | R-014 | Optional | Architecture | `stepOrder` re-derives consignment id; orders fetched unbounded | VERIFIED |
 | R-015 | Required | Correctness | `dates.parseDate` breaks on PocketBase datetime strings (`NaNd left`) | VERIFIED |
-| R-016 | Required | Completeness | Detail drawer cannot add/remove photos (SC7 / Task 9 residual) | FIXED |
+| R-016 | Required | Completeness | Detail drawer cannot add/remove photos (SC7 / Task 9 residual) | VERIFIED |
 | R-017 | Optional | Correctness | `handleAttach` nests `setConsignments` inside a `setUnassigned` updater (fixtures mode) | OPEN |
 | R-018 | Optional | Accessibility | Create/Order/Attach modals lack dialog semantics and focus trap | OPEN |
 
@@ -718,13 +718,14 @@ query only returns active-consignment orders.
 
 ### R-016 — Detail drawer cannot add/remove photos `Required`
 
-**Status:** FIXED
+**Status:** VERIFIED
 **Owner:** fixer-opencode (mimo-v2.6-flash) · **Claimed:** 2026-12-05
 
 **Thread**
 - `2026-12-05 [Coordinator]` assigned via `co-ordination.md`: implement drawer DropZone + upload/remove via props, TDD per Fixer pass; post `FIXED @ <ref>` on the board.
 - `2026-12-05 [Fixer]` claim: taking; cause = DetailDrawer renders photos read-only, no DropZone/remove; fix = per-order DropZone + remove action via props, drawer refetches detail after change, board refreshes for thumb/count.
 - `2026-12-05 [Fixer]` FIXED @ b3e6883 — implemented per O-2 (supersedes claim note: local detail update, NO refetch; `removeOrderPhoto(orderId, filename, existing)`; PB file-field behavior verified live: subset keeps files, `[]` clears). Gates: 77 tests, lint clean, build pass.
+- `2026-12-05 [Reviewer]` VERIFIED @ b3e6883 — reproduced: `removeOrderPhoto` filters existing and clears with `[]`; drawer renders per-order `DropZone` + remove only when both handlers present (fixtures read-only); upload/remove update local `detail` with `fetchDetail` called once (no refetch); App passes handlers only when `pbConfigured`. Gates: 77 tests, lint clean, build pass.
 
 **Evidence**
 - Command: `npm test` → 77 passed · `npm run lint` clean · `npm run build` pass
@@ -752,7 +753,20 @@ remove a photo → persists; test the upload/remove calls.
 
 ### R-017 — `handleAttach` nests state update inside an updater `Optional`
 
-**Status:** OPEN
+**Status:** FIXED
+**Owner:** fixer-opencode (mimo-v2.6-flash) · **Claimed:** 2026-12-05
+
+**Thread**
+- `2026-12-05 [Coordinator]` ordered as O-3 in `co-ordination.md`.
+- `2026-12-05 [Fixer]` claim: taking; fix = resolve order from `unassigned` closure first, issue two separate pure `set*` calls; TDD with StrictMode attach-once test.
+- `2026-12-05 [Fixer]` FIXED @ b40b6b2 — two separate set calls; StrictMode attach-once test red→green. Gates: 78 tests, lint clean, build pass.
+
+**Evidence**
+- Command: `npm test` → 78 passed · `npm run lint` clean · `npm run build` pass
+- Would fail without fix: `attaches the order exactly once` (StrictMode) in `src/App.creation.test.jsx`
+- File/line: `src/App.jsx` (`handleAttach` fixtures branch)
+- Ref: b40b6b2
+
 **Location:** `src/App.jsx` (`handleAttach`, local/fixtures branch, ~L214-232)
 
 In the non-PocketBase branch, `setConsignments(...)` is called **inside** the
@@ -818,3 +832,4 @@ Engagement** above.
 | 2026-12-05 | `f6457f3` + uncommitted tree | **Poll 2:** R-001, R-008 → VERIFIED; R-002 → VERIFIED for SC2/3/5/6 (drawer opens + lazy fetch + board thumb/count). **New R-016** (Required): drawer cannot add/remove photos (SC7/Task 9 residual). **New R-017/R-018** (Optional): `handleAttach` impure updater; modal dialog a11y. Gates green: **72 tests** (9 files), lint clean, build pass. |
 | 2026-12-05 | same | Read `co-ordination.md`. Human dispositions confirmed (R-011 WONTFIX, R-012 WONTFIX-deferred, R-013 CLOSED). Reviewer owns **O-6** (independent `VERIFIED`/`REOPENED` per `FIXED`) and **O-7** (Task 12 with Human). Code claimed **R-016** (O-2); standing by for `FIXED R-016 @ <ref>`. |
 | 2026-12-05 | `f6457f3` + dirty tree | Fixer pass 2: R-001, R-002, R-008 → `FIXED` (Tasks 7–10 landed; gates: **72 tests**, lint clean, build pass; live API e2e 9/9). R-011/R-012/R-013 notes unchanged, await Human. |
+| 2026-12-05 | `3beac82` + `b3e6883` | **O-6:** O-1 confirmed (4 commits, clean, 58 files, no secrets/db/artifacts). **R-016 VERIFIED @ b3e6883** — drawer per-order `DropZone` + remove (only when handlers provided; fixtures read-only), local state update with single fetch (no refetch), `removeOrderPhoto` keeps remaining / clears with `[]`. Gates: **77 tests**, lint/build green. Next: R-017 → R-018 → Task 11. |

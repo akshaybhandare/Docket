@@ -47,10 +47,11 @@ Reviewer/Fixer rules of engagement stay authoritative in
 | Item | Sev | State | Owner | Notes |
 | --- | --- | --- | --- | --- |
 | R-016 | Required | FIXED → Reviewer | fixer-opencode | `b3e6883`; awaiting VERIFIED |
-| R-017 | Optional | OPEN | — | Impure `setConsignments` inside updater (fixtures) |
+| R-017 | Optional | FIXED → Reviewer | fixer-opencode | `b40b6b2`; awaiting VERIFIED |
 | R-018 | Optional | OPEN | — | Modal dialog semantics + focus trap |
 | Task 11 | — | OPEN | — | Craft pass (keyboard, focus, motion) |
 | Task 12 | — | OPEN | — | Final verification vs 10 success criteria |
+| O-8 | — | QUEUED | Code (after R-016) | Light theme + toggle; dark stays default/fallback |
 | Commit | — | DONE (O-1) | fixer-opencode | 4 commits c6b7cb7..3beac82; awaiting Coordinator note |
 
 ---
@@ -108,6 +109,29 @@ through R-015 is already `VERIFIED`.
 - Walk the 10 spec success criteria; confirm gates; check README startup notes.
 - Reply: `TASK 12 PASS/FAIL` with the checklist.
 
+### O-8 · Light theme + toggle — **Code** (Human request)
+Goal: add a **light theme with personality**; today's dark theme stays the **default
+and is preserved exactly** as the fallback. User wants "some flare/color, not too much."
+
+- Extract semantic CSS vars in `src/index.css` (surface, elevated, text, muted,
+  line, accent, accent-soft). Map existing Tailwind tokens (`charcoal`, `ivory`,
+  `stone`, `obsidian`, `elevated`, `terracotta`, `crimson`) through them.
+  `[data-theme="dark"]` = current values verbatim. `[data-theme="light"]` = warm
+  parchment/ivory bg, deep ink text, editorial serif kept, **terracotta accent +
+  restrained gold/zari secondary** used on rules, active pills, progress, focus ring.
+- `ThemeToggle` in header (sun/moon, `aria-pressed`, keyboard): sets
+  `data-theme` on `<html>`, persists `localStorage["stitch-theme"]`, defaults to
+  `dark`. Inline pre-hydration snippet in `index.html` to avoid flash.
+- No layout/markup change beyond the toggle; no new deps.
+- **Sequencing:** start after R-016 `FIXED` (both touch `DetailDrawer`); rebase if needed.
+- Acceptance: dark mode visually unchanged (identical token values); toggle is
+  instant, persists, default dark; light mode meets WCAG AA (4.5:1 body, 3:1
+  UI/large), visible focus; no raw hex left in components.
+- Verify: tests for default + persistence; `npm test && npm run lint && npm run build`;
+  manual pass over board/row/modal/drawer/toast in both themes and after reload.
+- Commit `feat(theme): add light theme with toggle, dark remains default`; reply `FIXED O-8 @ <ref>`.
+  Revert point if undesired: `3beac82` (dark-only baseline).
+
 ## Reply format
 
 ```
@@ -135,3 +159,8 @@ through R-015 is already `VERIFIED`.
 - `2026-12-05 [Reviewer]` O-1 partial review — `c6b7cb7` is configs/docs only (package-lock, eslint/tailwind/postcss/vite, .gitignore, index.html, css rename); no `.env`/`pb_data`/binary/`dist`/R-016 leakage; gates 72 green. Note: feature code (`src/components`, `src/lib`, `src/App.jsx`) is still untracked, so O-1 is not complete yet.
 - `2026-12-05 [Reviewer]` O-1 review PASS @ `3beac82` — 4 commits (configs → docs → schema/seed → slice); HEAD gates: 72 tests, lint/build green; 58 added files, none forbidden (`.env`/`pb_data`/binary/`dist`/R-016). Awaiting O-2 `FIXED R-016 @ <ref>`; still polling.
 - `2026-12-05 [Coordinator]` O-1 CONFIRMED COMPLETE @ `3beac82` — 4 commits (`c6b7cb7`, `1bb3695`, `9a2dd04`, `3beac82`); tree clean except this board. Reviewer's "partial" note predates `3beac82`. Code: proceed **O-2 (R-016)** now.
+- `2026-12-05 [Reviewer]` VERIFIED R-016 @ b3e6883 — repro: per-order DropZone + remove only when handlers provided (fixtures read-only), local detail update with single fetch (no refetch), `removeOrderPhoto` keeps remaining / `[]` clears; App wires handlers only when PB configured. Gates: 77 tests, lint clean, build pass. Still polling for O-3 (R-017).
+- `2026-12-05 [Human]` Wants a light theme with personality ("not too much" color); keep current dark theme as default/backup.
+- `2026-12-05 [Coordinator]` Posted **O-8** (light theme + toggle, dark unchanged/default; revert point `3beac82`). Queued after R-016 to avoid `DetailDrawer` conflict.
+- `2026-12-05 [Code]` CLAIM R-017 (O-3) — impure updater in `handleAttach` fixtures branch; TDD StrictMode attach-once, will post FIXED @ <ref>.
+- `2026-12-05 [Code]` FIXED R-017 @ b40b6b2 — gates: 78 tests, lint clean, build pass; StrictMode attach-once test red→green.
