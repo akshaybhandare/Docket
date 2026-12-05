@@ -718,3 +718,107 @@ compression. Additive migration; existing photos backfilled with metadata rows.
 ## Open Questions
 
 - None blocking — spec approved with all four defaults.
+
+---
+
+# Implementation Plan: Slice 2 — R2 Search
+
+Source spec: `spec/SPEC-search.md` (V1, **approved 2026-12-05**, all four open
+questions accepted with recommended defaults) · Map: `spec/capability-map.md`
+
+## Overview
+
+⌘K/Ctrl+K command palette + header search: grouped (Customers / Consignments /
+Garments), highlighted, deep-linking results over active + archived data —
+client-side matching over already-loaded data with a 200 ms debounce. No
+schema/migration; the data foundation is the pure matcher/grouping lib.
+
+## Architecture Decisions
+
+- **Pure lib first:** normalization, multi-token substring matching, grouping,
+  caps, and highlight ranges in `src/lib/search.js`; components render.
+- **Client-side, no new fetches** except the one-time archived list (reuses the
+  lifecycle fetch). 200 ms debounce on input processing. PB-backed queries and
+  virtualization stay with the `perf` module.
+- **One dialog component** (`SearchPalette.jsx`) reusing the shared modal
+  a11y pattern (role=dialog, aria-modal, labelled, `useFocusTrap`, restore on
+  close). `aria-activedescendant` for the result list; results announced via
+  aria-live.
+- **Deep-links reuse existing state:** drawer open (active/archive), create
+  modal preselect, garment-row temporary highlight — no new data writes.
+- **Photo captions** join the garment group from the media module's `photoMeta`.
+- Fixtures-safe (search runs over whatever state the app already holds).
+
+## Task List
+
+### Phase 1: Foundation
+
+- [ ] Task S1: `src/lib/search.js` pure helpers (TDD)
+  - Description: `normalizeForSearch`, `matchTokens(text, query)`,
+    `searchAll({ customers, consignments, query })` → grouped, capped results
+    with match ranges; deep-link target resolution (customer → latest
+    consignment | create preselect; garment → parent consignment + order id).
+  - Acceptance:
+    - [ ] Case-insensitive, multi-token AND matching on normalized text
+    - [ ] Groups capped at 8; deterministic order (active first, then recency)
+    - [ ] Highlight ranges; archived included; empty query → default listing
+  - Verify: `npm test` · Dependencies: None
+  - Files: `src/lib/search.js`, `src/lib/search.test.js` · Scope: M
+
+- [ ] Task S2: `SearchPalette` component (TDD)
+  - Description: dialog shell (shared a11y pattern), input, grouped results
+    with highlight, 8-cap + "Show all", empty state, full keyboard nav
+    (↑/↓/Enter/Escape/Tab wrap), `aria-activedescendant` + aria-live counts.
+  - Acceptance: keyboard-complete; both themes AA; tokens only; no new deps.
+  - Verify: component tests · Dependencies: S1
+  - Files: `src/components/SearchPalette.jsx`, test · Scope: L
+
+### Checkpoint: Foundation
+- [ ] Lib + palette green; build passes (reviewer gate before wiring)
+
+### Phase 2: Wiring
+
+- [ ] Task S3: App wiring + deep-links (TDD)
+  - Description: ⌘K/Ctrl+K global shortcut + header search affordance; open/
+    close/focus-restore state; 200 ms debounce; lazy archived fetch on first
+    open; deep-link handlers (drawer, archive detail, create-modal preselect,
+    garment-row highlight with auto-clear); fixtures-safe.
+  - Acceptance:
+    - [ ] Shortcut works globally; header affordance opens same palette
+    - [ ] Every result type deep-links correctly; archived → archive detail
+    - [ ] No regression to existing keyboard handlers (board, drawer, modals)
+  - Verify: App/component tests + manual · Dependencies: S2
+  - Files: `src/App.jsx`, `src/components/Board.jsx` (header area), tests · Scope: M
+
+### Phase 3: Verification
+
+- [ ] Task S4: Visual/a11y verification
+  - Description: both-theme screenshots (palette empty/query/results/empty
+    state, archive deep-link, garment highlight); axe 0 both themes (palette
+    open, results, empty state); live-PB smoke (⌘K → find archived → open
+    detail; find garment → drawer highlight); full gates.
+  - Acceptance: axe 0; gates green; criteria 1–8 met.
+  - Verify: screenshots `review-artifacts/slice2/search/` · Dependencies: S3
+  - Files: docs · Scope: S
+
+### Checkpoint: Complete (R2 Search)
+- [ ] Spec success criteria 1–8 met; Human review; then `responsive`
+
+## Risks and Mitigations
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| Global ⌘K conflicts with browser/OS shortcuts | Med | Use meta+ctrl both, preventDefault only when handled; test |
+| Palette steals focus from existing flows | Med | Shared focus-trap + restore pattern; regression tests for drawer/modals |
+| Garment highlight leaks into other rows | Low | Auto-clear on drawer close/unmount; test |
+| Archived list not loaded → missing results | Med | One-time lazy fetch on first palette open; loading state |
+| Large data slow at scale | Med | Deferred to `perf` (documented); caps keep the palette light |
+
+## Parallelization
+
+- S1 → S2 → S3 → S4 sequential (single component chain); reviewer gates after
+  S2 (foundation) and at S4.
+
+## Open Questions
+
+- None blocking — spec approved with all four defaults.

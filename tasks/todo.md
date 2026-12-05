@@ -299,3 +299,33 @@ lightbox = that order's photos.
 ### Checkpoint: R1 complete
 - [x] **R1 Workshop essentials CLOSED 2026-12-05** — Customers ✅ · Lifecycle ✅ · Editing ✅ · Media ✅ · Measurements (WONTFIX — free-form text stays). Next: R2 `search` → `responsive` → `pwa` → `perf`.
   - Reviewer 2026-12-05 @ `ca43d19`: criteria **1–8 verified** — live delete removes file+row (no orphans), axe **0** light board/drawer/lightbox + dark drawer, gates **350 tests**/lint/build. **R1 Media ready for Human eyeball**; only Human sign-off remains.
+
+---
+
+# Slice 2 — R2 Search
+
+Source spec: `spec/SPEC-search.md` (approved 2026-12-05) · Plan: `tasks/plan.md` § Slice 2 — R2 Search
+
+Decisions (Human-approved defaults): client-side substring matching; customer deep-link = latest consignment drawer (fallback create preselect); garment deep-link = drawer + row highlight; photo captions included.
+
+- [ ] Task S1: `src/lib/search.js` pure helpers (TDD)
+  - Acceptance: normalize + multi-token match + grouped/capped results + highlight ranges + deep-link resolution; archived included; empty query default listing
+  - Verify: `npm test` · Files: `src/lib/search.js`, test
+
+- [ ] Task S2: `SearchPalette` component (TDD)
+  - Acceptance: dialog a11y, grouped highlighted results, 8-cap + Show all, empty state, full keyboard nav, focus trap + restore, both themes
+  - Verify: component tests · Dependencies: S1 · Files: `src/components/SearchPalette.jsx`, test
+
+### Checkpoint: Foundation
+- [ ] Lib + palette green; build passes (reviewer gate before wiring)
+
+- [ ] Task S3: App wiring + deep-links (TDD)
+  - Acceptance: ⌘K/Ctrl+K + header affordance; debounce 200 ms; lazy archived fetch; deep-links (drawer/archive/create-prefill/garment highlight); no keyboard regressions
+  - Verify: App tests + manual · Dependencies: S2 · Files: `src/App.jsx`, header, tests
+
+- [ ] Task S4: Visual/a11y verification
+  - Acceptance: axe 0 both themes; screenshots `review-artifacts/slice2/search/`; live smoke; gates green
+  - Verify: screenshots + script · Dependencies: S3 · Files: docs
+
+### Checkpoint: Complete (R2 Search)
+- [ ] Spec success criteria 1–8 met; Human review; then `responsive`

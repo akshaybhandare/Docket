@@ -1,6 +1,6 @@
 # Spec: Global Search (Slice 2, R2) — V1
 
-Status: **proposed** (awaiting Human review)
+Status: **approved** (Human, 2026-12-05 — all four open questions accepted with recommended defaults)
 Module id: `search` · Capability map: `spec/capability-map.md` (approved)
 Builds on: R1 complete — Customers · Lifecycle · Editing · Media (`1aea249`)
 
@@ -155,13 +155,10 @@ tests: src/lib/search.test.js, SearchPalette.test.jsx, App.search.test.jsx
 - Search across photo file names or media metadata beyond captions.
 - Mobile layout of the palette — `responsive` module (R2).
 
-## Open questions (recommended defaults)
+## Open questions (resolved 2026-12-05, Human approved recommended defaults)
 
-1. **Match strategy:** client-side substring over loaded data (recommended V1)
-   vs PB queries per keystroke?
-2. **Customer deep-link:** most recent consignment drawer, fallback to create
-   modal preselect (recommended) vs always create-modal?
-3. **Garment deep-link:** parent drawer + temporary row highlight
-   (recommended) vs plain drawer open?
-4. **Photo captions:** included as garment-result source (recommended) vs
-   deferred?
+1. **Match strategy:** **client-side substring** over loaded data.
+2. **Customer deep-link:** **most recent consignment drawer**, fallback to
+   create modal preselect.
+3. **Garment deep-link:** **parent drawer + temporary row highlight**.
+4. **Photo captions:** **included** as a garment-result source.
