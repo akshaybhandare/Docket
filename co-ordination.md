@@ -70,8 +70,8 @@ pass; axe 0 both themes. Revert point for the light v2 + hero: `84fbc15`.
 | SPEC-customers | — | **APPROVED** | Human | free-text sections, no measurement form |
 | Customers plan | — | **APPROVED** | Human | `tasks/plan.md` § Slice 2; tasks C1–C6 |
 | O-10A | — | **VERIFIED** | code + reviewer | `21fc3ff`/`1477210`; 145 tests; temp-dir up/down/up verified (repo `pb_data/` untouched) |
-| O-10B1 | — | **IN PROGRESS** | code | C4 create-modal typeahead + two free-text sections |
-| O-10B2 | — | NEXT | code | C5 drawer edit/apply + C6 verification |
+| O-10B1 | — | **FIXED** | code | C4 create-modal typeahead + two free-text sections (`c09be39`) |
+| O-10B2 | — | **FIXED** | code | C5 drawer edit/apply (`34aea07`); C6 verification with reviewer |
 | O-8 | — | VERIFIED | reviewer | `369255b` verified via Task 11 @ `36cf3d4` |
 
 ---
@@ -354,3 +354,4 @@ Sources: `spec/SPEC-customers.md` (approved), `spec/capability-map.md`,
 - `2026-12-05 [Code]` CLAIM O-10B1 — C4 create-modal customer typeahead/by-name-or-phone (debounced), automatic persistent-profile fill, two free-text sections (`CustomerSections`), opt-in Remember, fixtures-safe lookup; no drawer/C5 work. Will post FIXED O-10B1 @ <sha>.
 - `2026-12-05 [Code]` FIXED O-10B1 @ `c09be39` — C4: customer typeahead/phone, auto-fill, two free-text sections, Remember toggle, ambiguous picker; fixtures session memory. Gates: **159 tests**, lint clean, build pass. Next: O-10B2 (drawer + C6).
 - `2026-12-05 [Code]` CLAIM O-10B2 — C5 drawer: shared `CustomerSections` (profile read-only → Edit/Save inline status, Apply to this consignment), read-only consignment text, App save/apply callbacks (PB + fixtures), tests; no C6 verification.
+- `2026-12-05 [Code]` FIXED O-10B2 @ `34aea07` — gates: **166 tests**, lint clean, build pass. C5: shared `CustomerSections` in drawer (both labels + values), profile read-only → Edit/Save with inline saved state, Apply to this consignment (requires `customerRecord`, hidden otherwise), consignment text read-only, App `saveCustomerProfile`/`applyProfile` (PocketBase + fixtures), read-only-safe with no handlers; free text only. C6 verification left to reviewer.
