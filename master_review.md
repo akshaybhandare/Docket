@@ -82,6 +82,7 @@ reproducing the fix.
 | R-033 | Optional | Ops | Running PocketBase hadn't loaded the lifecycle migration (`archived_at` 400) | FIXED (PB restarted; migration applied) |
 | R-034 | FYI | Ops | `npm run seed` ignores `.env`; relies on the hardcoded `:8090` default | OPEN (FYI) |
 | O-15 | Required | Branding | Rename product to **Docket** (wordmark default, stages favicon, title, hero label, README, package name) | VERIFIED `b28c197` |
+| O-16A | Required | Responsive | R2 phone board: touch status arrows (R1) + single-column board/KPI/header (R2); `≥768` pixel-identical | FIXED `1f21f3c` |
 
 ---
 
@@ -1677,6 +1678,77 @@ script. No action in this slice.
 - Favicon visual: `review-artifacts/brand/favicon-16.png`, `favicon-32.png`, `docket-board.png` (1440×900; header `DOCKET` / `THE WORK BOARD`, KPI `DOCKET LEDGER`)
 - Reviewer independent verify: `review-artifacts/brand/verify/{dark,light}-masthead.png`, `{dark,light}-kpi.png`, `{dark,light}-header-kpi.png`, `favicon-render.png`; DOM probes confirmed `DOCKET` / `THE WORK BOARD` / `DOCKET LEDGER` / `<title>Docket</title>` / `link[rel=icon]=/favicon.svg` in both themes; gates re-run 404 tests / lint 0 / build 0 at `b28c197`.
 - Ref: `b28c197`
+
+---
+
+### O-16A — R2 Responsive phone board (R1 touch status arrows + R2 phone layout) `Required`
+
+**Status:** VERIFIED @ `1f21f3c` (R1 `ff66731`, R2 `1f21f3c`)
+**Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-05
+
+**Verification**
+- R1: below `md`, every order card exposes compact prev/next status arrows wired
+  to the same optimistic `setStatus` path as drag (same toast/ready/archive
+  behaviour); disabled at status ends; `stopPropagation` prevents row-open;
+  `draggable={false}` prevents drag start; `≥44×44px` targets; status-aware
+  aria-labels; hidden `≥768` without changing desktop markup/pixels.
+- R2: below `md`, lanes stack as a single column of floor cards (grouping,
+  counts, ordering unchanged); KPI reads as a 2×2 grid with all four readouts;
+  header condenses (brand + search + theme toggle, wrap-safe) and the tagline
+  hides. No `≥768` restyling.
+- 320/375: no horizontal scroll; all info reachable.
+- 768/1440: pixel-diff vs pre-change HEAD = **0** (dark + light; board, drawer,
+  create modal).
+- Axe at 320 (light + dark, board) = **0** violations.
+- `npm test && npm run lint && npm run build` green.
+
+**Thread**
+- `2026-12-05 [Code]` CLAIM O-16A — phone board (R1 touch status + R2 single-column layout); CSS-first, pixel-diff guard ≥768.
+- `2026-12-05 [Code]` FIXED O-16A @ `1f21f3c` (R1 `ff66731`, R2 `1f21f3c`) — gates: **413 tests** (41 files), lint clean, build pass; pixel-diff 1440/768 = **0 px** (12/12 screens, dark+light); axe 320 light/dark **0/0** (board).
+- `2026-12-05 [Reviewer]` VERIFIED O-16A @ `1f21f3c` — independent repro: gates 413/41, lint 0, build 0; 12/12 parity captures **byte-identical** vs HEAD (extra gold-standard vs parent `97dfc02`: 11/12 byte-identical, residual 234px@1440-dark proven render nondeterminism, maxΔ≤10, no structural bbox); phone 320/375 dark+light: no h-scroll (scrollWidth==clientWidth), single-track grid, 2×2 KPI (4 cells), lane `::before` labels, arrows 44px + keyboard (Tab/focus/Enter/Space) + functional PASS (Next advances lane counts, ends disabled, Back reverts); axe **320 & 1440, light/dark = 0/0**. Artifacts `review-artifacts/slice2/responsive/reviewer-after/`. Non-blocking: status labels duplicated across three maps (cosmetic).
+
+**Evidence**
+- Commands: `npm test` → **413 passed** (41 files) · `npm run lint` → exit 0 ·
+  `npm run build` → pass (2242 modules).
+- Would fail without fix: `src/components/OrderCard.test.jsx` (status-aware
+  arrows call `onStep`, disabled at ends, `stopPropagation`, `md:hidden` /
+  `draggable=false` / `min-h-11`) + `src/App.test.jsx` phone touch arrow test +
+  the 4 `phone responsive layout (R2)` tests.
+- R1 `ff66731`: `OrderCard.jsx` touch arrows (`md:hidden` bar, `min-h-11`,
+  status-aware labels, end-of-graph `disabled`, `event.stopPropagation()`,
+  `draggable={false}`) reusing the existing `onStep(order, ±1)` →
+  `ConsignmentRow` → App `stepOrder` → `setStatus` path (same optimistic
+  update/toast/ready/archive). Desktop arrow group becomes `hidden md:flex`
+  (identical `display:flex` at ≥768). Measured live: 44px tall.
+- R2 `1f21f3c`: `Board.jsx` frame `min-w-0 md:min-w-[960px]`, desktop grid head
+  `hidden md:grid`, phone-only lane-total summary (`md:hidden`);
+  `ConsignmentRow.jsx` row `grid-cols-1 md:grid-cols-[270px_1fr_1fr_1fr]`,
+  collapsed `md:col-span-3`, lane `data-lane-label`/`data-lane-count` + phone
+  `::before` label/count (no extra DOM); `App.jsx` header row `flex-wrap`,
+  tagline `hidden md:block`, demo banner `flex-wrap break-words` (needed to
+  remove the 320px overflow); `index.css` max-width 767px KPI 2×2 via
+  `display:contents` + compact hero/rows (tokens only). `KpiStrip.jsx` markup
+  unchanged (2×2 is CSS-only) — deviation from the listed file set.
+- Phone checks (`review-artifacts/slice2/responsive/phone-verify.json`):
+  320 and 375 → `scrollWidth === clientWidth` (no horizontal scroll), row grid
+  one track (262px @320), KPI `143px 143px` with 4 cells, lane `::before`
+  content `"Yet to Start · 1"`, mobile summary visible, touch arrow height
+  **44px**. Full-page shots `after/{320,375}-{dark,light}-full.png`.
+- Pixel diff (`review-artifacts/slice2/responsive/pixel-diff.json`, PIL
+  `ImageChops.difference` before vs after): **12/12 identical**, 0 changed
+  pixels / max channel Δ0 — 1440 & 768 × dark & light × board/drawer/create
+  modal. Note: the earlier 11px@1440 / 9px@768 dark drift came from a
+  `display:contents` lane wrapper changing alpha compositing on rounded dark
+  badges; replacing it with a CSS `::before` (no extra DOM) restored exact 0.
+- Axe (`review-artifacts/slice2/responsive/axe-320-{light,dark}.json`,
+  wcag2a/wcag2aa/wcag21a/wcag21aa, board only @ 320×900): **light 0 / dark 0**
+  violations.
+- Files: `src/components/OrderCard.jsx`, `src/components/OrderCard.test.jsx`,
+  `src/components/Board.jsx`, `src/components/ConsignmentRow.jsx`,
+  `src/App.jsx`, `src/App.test.jsx`, `src/index.css`, `tasks/todo.md`.
+- Ref: `1f21f3c` (R1 `ff66731`). Artifacts:
+  `review-artifacts/slice2/responsive/{before,after}/`, `pixel-diff.json`,
+  `phone-verify.json`, `axe-320-{light,dark}.json`.
 
 ---
 
