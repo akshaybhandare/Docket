@@ -38,8 +38,7 @@ Reviewer/Fixer rules of engagement stay authoritative in
 - Gates at last check: `npm test` **111 passed** · lint clean · build pass
 - Manual repro: `npm run dev` → http://localhost:5173 (create consignment w/
   photo → click row → preview)
-- Open: **O-10A** — customers data foundation (C1 migration + C2 lib + C3 API);
-  Slice B (C4–C6 UI) follows
+- Open: **O-10A FIXED** @ `21fc3ff` — awaiting reviewer verification of the customers data foundation (C1–C3); O-10B (C4–C6 UI) follows
 - Closed this round (Human): R-011 WONTFIX, R-012 deferred to perf slice, R-013
   closed as FYI; Task 12 signed off 2026-12-05
 
@@ -70,7 +69,7 @@ pass; axe 0 both themes. Revert point for the light v2 + hero: `84fbc15`.
 | Slice 2 map | — | **APPROVED** | Human | no auto-archive; customer profile; 2 releases |
 | SPEC-customers | — | **APPROVED** | Human | free-text sections, no measurement form |
 | Customers plan | — | **APPROVED** | Human | `tasks/plan.md` § Slice 2; tasks C1–C6 |
-| O-10A | — | **IN PROGRESS** | code | C1 migration + C2 lib + C3 API |
+| O-10A | — | **FIXED → reviewer** | code + reviewer | `21fc3ff`/`1477210`; 145 tests; temp-dir up/down verified |
 | O-10B | — | NEXT | code | C4 create flow + C5 drawer + C6 verify |
 | O-8 | — | VERIFIED | reviewer | `369255b` verified via Task 11 @ `36cf3d4` |
 
@@ -348,3 +347,4 @@ Sources: `spec/SPEC-customers.md` (approved), `spec/capability-map.md`,
 - `2026-12-05 [Human]` Approve the Customers plan/tasks.
 - `2026-12-05 [Coordinator]` **O-10 posted**, plan approved. Slice A (C1 schema/backfill + C2 identity lib + C3 API) assigned to Code; Slice B (C4–C6 UI) after reviewer verifies the data foundation.
 - `2026-12-05 [Code]` CLAIM O-10A — Slice 2 R1 Customers data foundation (C1 additive migration + backfill, C2 identity lib, C3 customer API); TDD, temp-dir migration verification; will post FIXED O-10A @ <sha>.
+- `2026-12-05 [Code]` FIXED O-10A @ `21fc3ff` (+ `1477210` down-verify) — gates: **145 tests**, lint clean, build pass. Migration up/down/up verified on temp `--dir` with 4 legacy consignments → 2 deduped customers, all linked, `customer` text preserved, public rules 200. Free-text profile/consignment fields; no measurement form. Reviewer: verify data foundation before O-10B.
