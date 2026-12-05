@@ -78,6 +78,9 @@ reproducing the fix.
 | R-029 | Required | UX | Create dialog rejects valid forms with the generic required-fields error (phone-only; cleared batch deadline with a garment deadline) | FIXED `d392586` + `9cf711c` |
 | R-030 | Required | Ops/robustness | Creation fails with "Could not create the consignment" when PocketBase hasn't loaded the customers migration | FIXED `b464579` (migration applied to live PB) |
 | R-031 | Required | Layout | Garment title input collapses to ~30px in the create modal (date input takes the row) | FIXED `80fd566` |
+| R-032 | Required | Correctness | Archive-count GET auto-cancels the active consignments list → seeded board renders empty | FIXED `10ec4fc` |
+| R-033 | Optional | Ops | Running PocketBase hadn't loaded the lifecycle migration (`archived_at` 400) | FIXED (PB restarted; migration applied) |
+| R-034 | FYI | Ops | `npm run seed` ignores `.env`; relies on the hardcoded `:8090` default | OPEN (FYI) |
 
 ---
 
@@ -1213,6 +1216,56 @@ flow still works; `npm test` 172 passed, lint/build green.
 
 ---
 
+### R-032 — Archive-count auto-cancels the active list `Required`
+
+**Status:** FIXED @ `10ec4fc`
+**Owner:** coordinator · **Claimed:** 2026-12-05
+
+**Thread**
+- `2026-12-05 [Human]` Cannot see the seeded consignments.
+- `2026-12-05 [Subagent]` PB had 7 active consignments; the live app rendered 0.
+  Network: the active-list GET was `net::ERR_ABORTED`, while
+  `countArchivedConsignments()` (same `/api/collections/consignments/records`
+  path) returned 200. PB JS SDK 0.29 auto-cancels by method+path, so the count
+  request cancelled the list on every refresh.
+- `2026-12-05 [Coordinator]` FIXED @ `10ec4fc`: every concurrent read now has a
+  distinct `requestKey` (`consignments-active-list`, `-archived-list`,
+  `-archived-count`; `orders-for-active/-archived/-unassigned/detail-*`;
+  `consignment-detail-*`). Regression test asserts distinct keys.
+
+**Verification:** live app at `:5173` renders **7 rows**, no false toasts, no
+console errors; Archive tab loads its empty state; `npm test` 215 passed.
+
+---
+
+### R-033 — Running PB missing the lifecycle migration `Optional`
+
+**Status:** FIXED (PB restarted) · 2026-12-05
+**Owner:** coordinator
+
+**Thread**
+- `2026-12-05 [Subagent]` `_migrations` stopped at the customers migration; the
+  lifecycle migration was created after the server started (`serve` only
+  migrates at startup). `sort=-archived_at` returned 400 and the Archive tab
+  showed "Could not load the archive."
+- `2026-12-05 [Coordinator]` Restarted `./pocketbase serve`; the lifecycle
+  migration applied (`lifecycle backfill: 0 archived_at, 2 ready_at`);
+  `sort=-archived_at` now 200. Ops note: restart PB after pulling migrations.
+
+---
+
+### R-034 — Seed script ignores `.env` `FYI`
+
+**Status:** OPEN (FYI)
+**Owner:** —
+
+`scripts/seed.mjs` reads `process.env.VITE_POCKETBASE_URL` and falls back to
+`http://127.0.0.1:8090`; it does not load `.env`. It happened to hit the right
+PB here. If the URL ever differs, export it explicitly or load `.env` in the
+script. No action in this slice.
+
+---
+
 ## Round checklist
 
 Both roles use this; the authoritative definitions live in **Rules of
@@ -1264,3 +1317,4 @@ Engagement** above.
 | 2026-12-05 | `aa4c474` (fix `24733d6`) | **O-11B L4 toast Undo + L5 ready-row Archive VERIFIED.** Independent fixtures repro (Vite `:5190`, `VITE_POCKETBASE_URL=`; demo banner shown): in light and dark the ready Ayesha Rahman row (AT-103) exposes exactly one **Archive** button while AT-101/AT-102/AT-104 expose none; Archive removes the row from the board (active filter excludes `archived`) and shows `Archived Ayesha Rahman.` with an accessible **Undo** button; the toast was still present at ~5.7s and clicking Undo at ~6.0–6.2s restored the row. Real `Enter` key events on the focused Archive and Undo buttons completed the same round-trip (keyboard accessible). Axe wcag2a/wcag2aa/wcag21a/wcag21aa: **0 violations** on light and dark with the toast open (incomplete `color-contrast` 16 light / 61 dark, all gradient-background or non-text nodes, not violations). Ready timestamp: `nextReadyAt` sets on last-piece finish, preserves while ready, clears when moved back (zero-order guard), and `persistReadyAt` calls `api.setConsignmentReadyAt` best-effort (`.catch` swallow); covered by `App.lifecycle.test.jsx` + `lifecycle.test.js` + `api.test.js`. No auto-archive, scheduled hook, or timer other than the 8s toast; commit touches only src/tests/docs and `tasks/todo.md`, repo tree clean. Gates: **200 tests** (23 files), lint clean (exit 0), build pass (exit 0). Screenshots `review-artifacts/slice2/lifecycle/{light,dark}-ready-row.png` + `{light,dark}-undo-toast.png` (1440x900); axe `axe-{light,dark}-undo-toast.json`. |
 | 2026-12-05 | `7ce4f16` | **O-11C / R1 Lifecycle VERIFIED.** L6 Archive screen + header Board/Archive toggle with count, lazy load, text/customer/archived-date filters, Open + Restore; L7 drawer Archive for active ready consignments (closes drawer). Fixtures repro both themes: 36/36 checks — archive removes row/KPI, Undo toast, archive row visible, filters, Open, Restore round-trip; no console/page errors. Axe **0** light+dark board-with-undo and archive screen. Migration up/down/up re-verified; repo `pb_data/` untouched. Gates **214 tests** / lint / build. Artifacts `review-artifacts/slice2/lifecycle/`. Ready for Human eyeball; `editing` next. |
 | 2026-12-05 | R1 Lifecycle | **Human sign-off:** "approve." R1 Lifecycle (manual Archive only when Ready, 8s Undo, Archive screen with filters/restore, no auto-archive) accepted; `editing` is next. |
+| 2026-12-05 | `10ec4fc` | **R-032 FIXED.** Seeded board was empty because `countArchivedConsignments()` auto-cancelled `listActiveConsignments()` (same PB path; SDK 0.29 cancels by method+path). All concurrent reads now carry distinct `requestKey`s. Live app shows **7 rows**, Archive tab loads, no console errors; **215 tests**/lint/build. **R-033:** restarted PB to apply the lifecycle migration (`archived_at` sort now 200). **R-034 (FYI):** seed script ignores `.env`. |
