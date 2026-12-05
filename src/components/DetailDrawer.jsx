@@ -91,30 +91,30 @@ export function DetailDrawer({
         aria-label="Consignment detail"
         data-testid="detail-drawer"
       >
-        <div className="sticky top-0 z-10 flex items-start justify-between gap-3 px-6 py-5 bg-charcoal/95 backdrop-blur-md border-b hairline">
+        <div className="sticky top-0 z-10 flex items-start justify-between gap-3 px-6 py-5 bg-carbon/95 backdrop-blur-md border-b hairline">
           <div>
             {detail ? (
               <>
-                <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-stone/75">
+                <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-bandMuted/75">
                   #{detail.id}
                 </span>
-                <h2 className="font-editorial text-[26px] leading-tight text-ivory font-medium mt-0.5 mb-0">
+                <h2 className="font-editorial text-[26px] leading-tight text-bandText font-medium mt-0.5 mb-0">
                   {detail.customer}
                 </h2>
-                <p className="text-[11px] font-mono text-stone mt-1 mb-0">
+                <p className="text-[11px] font-mono text-bandMuted mt-1 mb-0">
                   Due {formatShortDate(detail.deadline)} · {detail.orders.length}{' '}
                   {detail.orders.length === 1 ? 'piece' : 'pieces'}
                 </p>
               </>
             ) : (
-              <h2 className="font-editorial text-[26px] text-ivory font-medium m-0">Loading…</h2>
+              <h2 className="font-editorial text-[26px] text-bandText font-medium m-0">Loading…</h2>
             )}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close drawer"
-            className="p-2 rounded-lg text-stone hover:text-ivory hover:bg-white/5 transition-colors border-0 bg-transparent shrink-0"
+            className="p-2 rounded-lg text-bandMuted hover:text-bandText hover:bg-white/5 transition-colors border-0 bg-transparent shrink-0"
           >
             <X size={18} />
           </button>

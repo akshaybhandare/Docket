@@ -7,6 +7,7 @@ import { EmptyState } from './components/EmptyState'
 import { AttachOrderModal } from './components/AttachOrderModal'
 import { OrderModal } from './components/OrderModal'
 import { KpiStrip } from './components/KpiStrip'
+import { ThemeToggle } from './components/ThemeToggle'
 import { ToastStack } from './components/Toast'
 import { UnassignedStrip } from './components/UnassignedStrip'
 import { getFixtures } from './fixtures/consignments'
@@ -325,6 +326,7 @@ export default function App() {
                   <span className="w-1.5 h-1.5 rounded-full bg-sage animate-pulse" />
                   {todayLabel()}
                 </span>
+                <ThemeToggle />
               </div>
               <p className="mt-1.5 text-[11px] font-mono uppercase tracking-[0.26em] text-stone">
                 Bespoke Stitching Tracker

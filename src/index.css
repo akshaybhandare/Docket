@@ -2,11 +2,61 @@
 @tailwind components;
 @tailwind utilities;
 
-@layer base {
-  :root {
-    color-scheme: dark;
-  }
+/* ---------------------------------------------------------------------------
+   Theme tokens — dark values are the original palette, verbatim.
+   Light values follow the teenage engineering catalogue brief (see README).
+   RGB triplets so Tailwind `<alpha-value>` keeps working.
+--------------------------------------------------------------------------- */
+:root {
+  color-scheme: dark;
 
+  --c-obsidian: 12 12 15;
+  --c-charcoal: 20 20 25;
+  --c-elevated: 27 27 34;
+  --c-ivory: 245 241 235;
+  --c-stone: 154 149 142;
+  --c-slate-muted: 122 130 148;
+  --c-terracotta: 232 152 94;
+  --c-sage: 94 186 138;
+  --c-crimson: 226 92 110;
+  --c-link: 232 152 94;
+
+  /* Carbon bands (KPI strip, drawer header) — dark = charcoal, pixel-identical */
+  --c-carbon: 20 20 25;
+  --c-band-text: 245 241 235;
+  --c-band-muted: 154 149 142;
+  --c-band-warn: 226 92 110;
+  --c-band-ready: 94 186 138;
+  --c-band-progress: 232 152 94;
+
+  --c-focus: 232 152 94;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+
+  --c-obsidian: 246 248 247;
+  --c-charcoal: 255 255 255;
+  --c-elevated: 238 240 239;
+  --c-ivory: 0 0 0;
+  --c-stone: 92 92 92;
+  --c-slate-muted: 90 100 114;
+  --c-terracotta: 143 98 0;
+  --c-sage: 47 107 74;
+  --c-crimson: 161 61 61;
+  --c-link: 0 113 187;
+
+  --c-carbon: 15 14 18;
+  --c-band-text: 245 241 235;
+  --c-band-muted: 178 178 178;
+  --c-band-warn: 240 168 0;
+  --c-band-ready: 143 194 160;
+  --c-band-progress: 245 241 235;
+
+  --c-focus: 0 0 0;
+}
+
+@layer base {
   * {
     box-sizing: border-box;
   }
@@ -19,8 +69,8 @@
   body {
     margin: 0;
     overflow-x: hidden;
-    background-color: #0c0c0f;
-    color: #f5f1eb;
+    background-color: rgb(var(--c-obsidian));
+    color: rgb(var(--c-ivory));
     font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
@@ -31,12 +81,12 @@
   }
 
   ::selection {
-    background: rgba(232, 152, 94, 0.3);
-    color: #f5f1eb;
+    background: rgb(var(--c-terracotta) / 0.3);
+    color: rgb(var(--c-ivory));
   }
 
   :focus-visible {
-    outline: 2px solid rgba(232, 152, 94, 0.65);
+    outline: 2px solid rgb(var(--c-focus) / 0.65);
     outline-offset: 2px;
   }
 
@@ -53,7 +103,7 @@
 }
 
 @layer components {
-  /* Subtle ambient atelier lighting */
+  /* Subtle ambient atelier lighting (dark only — flattened in light) */
   .atelier-bg {
     background-image:
       radial-gradient(ellipse 65% 45% at 15% -10%, rgba(232, 152, 94, 0.08), transparent 65%),
@@ -164,12 +214,121 @@
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #0c0c0f;
+  background: rgb(var(--c-obsidian));
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(245, 241, 235, 0.14);
+  background: rgb(var(--c-ivory) / 0.14);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(245, 241, 235, 0.25);
+  background: rgb(var(--c-ivory) / 0.25);
+}
+
+/* ---------------------------------------------------------------------------
+   Light theme — teenage engineering catalogue.
+   Flat canvas, ink hairlines, hairline weights, square corners, no shadows.
+--------------------------------------------------------------------------- */
+[data-theme='light'] .atelier-bg {
+  background-image: none;
+  background-color: rgb(var(--c-obsidian));
+}
+
+[data-theme='light'] .hairline {
+  border-color: #e5e5e5;
+}
+
+[data-theme='light'] .hairline-strong {
+  border-color: #000000;
+}
+
+[data-theme='light'] .stitch-divider {
+  background-image: linear-gradient(to right, #e5e5e5 55%, rgba(229, 229, 229, 0) 0%);
+}
+
+[data-theme='light'] .ready-glow {
+  box-shadow: none;
+}
+
+[data-theme='light'] .order-card:hover {
+  border-color: #000000;
+  box-shadow: none;
+}
+
+[data-theme='light'] .dropzone.valid-target {
+  background-color: rgb(var(--c-obsidian));
+  box-shadow: inset 0 0 0 1px #e5e5e5;
+}
+
+[data-theme='light'] .dropzone.drag-over {
+  background-color: rgb(var(--c-terracotta) / 0.08);
+  box-shadow: inset 0 0 0 1.5px rgb(var(--c-terracotta));
+}
+
+[data-theme='light'] .dropzone.drag-over-finished {
+  background-color: rgb(var(--c-sage) / 0.08);
+  box-shadow: inset 0 0 0 1.5px rgb(var(--c-sage));
+}
+
+/* All radii square in light (cards, inputs, buttons, pills, dots) */
+[data-theme='light'] * {
+  border-radius: 0;
+}
+
+/* No drop shadows / glows in light */
+[data-theme='light'] * {
+  box-shadow: none;
+}
+
+/* Hairline type weights only (200–300): body/labels 200, headings + medium+ 300 */
+[data-theme='light'] body {
+  font-weight: 200;
+}
+
+[data-theme='light'] h1,
+[data-theme='light'] h2,
+[data-theme='light'] h3,
+[data-theme='light'] h4 {
+  font-weight: 300;
+}
+
+[data-theme='light'] .font-normal {
+  font-weight: 200;
+}
+
+[data-theme='light'] .font-medium,
+[data-theme='light'] .font-semibold,
+[data-theme='light'] .font-bold {
+  font-weight: 300;
+}
+
+/* Ink focus ring in light */
+[data-theme='light'] :focus-visible {
+  outline: 2px solid #000000;
+  outline-offset: 2px;
+}
+
+/* White-alpha utilities from the dark palette need steel equivalents */
+[data-theme='light'] [class*='border-white'] {
+  border-color: #e5e5e5;
+}
+
+[data-theme='light'] [class*='bg-white'] {
+  background-color: #e5e5e5;
+}
+
+[data-theme='light'] ::selection {
+  background: rgb(var(--c-ivory) / 0.12);
+  color: rgb(var(--c-ivory));
+}
+
+[data-theme='light'] ::-webkit-scrollbar-track {
+  background: #f6f8f7;
+}
+
+[data-theme='light'] ::-webkit-scrollbar-thumb {
+  background: #b2b2b2;
+}
+
+[data-theme='light'] ::-webkit-scrollbar-thumb:hover {
+  background: #000000;
 }
