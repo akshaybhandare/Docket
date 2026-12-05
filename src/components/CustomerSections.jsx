@@ -42,7 +42,7 @@ export function CustomerSections({
               type="button"
               onClick={onEditProfile}
               disabled={disabled}
-              className="shrink-0 rounded-none border-0 bg-transparent p-0 text-[11px] font-mono uppercase tracking-[0.12em] text-terracotta hover:text-terracotta/80 transition-colors disabled:opacity-60"
+              className="shrink-0 rounded-none border-0 bg-transparent p-0 text-[11px] font-mono uppercase tracking-[0.12em] text-terracotta hover:text-ivory transition-colors disabled:opacity-60"
             >
               Edit profile
             </button>

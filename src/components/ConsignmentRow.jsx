@@ -58,6 +58,7 @@ export function ConsignmentRow({
       : ''
     return (
       <div
+        key={status}
         className={`lane dropzone rounded-xl p-2 bg-obsidian/35 border hairline space-y-2.5 min-h-[126px] ${rowMatches ? 'valid-target' : ''} ${overClass}`}
         data-testid={`zone-${status}`}
         data-drop-consignment={consignment.id}

@@ -7,7 +7,7 @@ import { DropZone } from './DropZone'
 import { CustomerSections } from './CustomerSections'
 
 const actionBtn =
-  'rounded-none border hairline bg-transparent px-3 py-1.5 text-[11px] font-mono uppercase tracking-[0.12em] text-terracotta hover:text-terracotta/80 hover:border-terracotta/60 transition-colors disabled:opacity-60'
+  'rounded-none border hairline bg-transparent px-3 py-1.5 text-[11px] font-mono uppercase tracking-[0.12em] text-terracotta hover:text-ivory hover:border-terracotta/60 transition-colors disabled:opacity-60'
 
 const ghostBtn =
   'rounded-none border-0 bg-transparent p-0 text-[11px] font-mono uppercase tracking-[0.12em] text-stone hover:text-ivory transition-colors disabled:opacity-60'

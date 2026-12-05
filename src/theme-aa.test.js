@@ -30,3 +30,12 @@ describe('R-019 light AA overrides', () => {
     expect(css).toContain('--c-sage: 94 186 138')
   })
 })
+
+describe('Customer profile action links — light contrast guard', () => {
+  it('does not alpha-mute action-link hover text (axe R-019/O-10B2)', () => {
+    for (const file of ['src/components/DetailDrawer.jsx', 'src/components/CustomerSections.jsx']) {
+      const src = readFileSync(resolve(process.cwd(), file), 'utf8')
+      expect(src).not.toMatch(/hover:text-terracotta\/\d+/)
+    }
+  })
+})
