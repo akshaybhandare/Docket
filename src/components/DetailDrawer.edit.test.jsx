@@ -249,3 +249,149 @@ describe('DetailDrawer edit mode — consignment fields (E4)', () => {
     expect(drawer.getByRole('button', { name: 'Save' })).toBeInTheDocument()
   })
 })
+
+const twoOrderDetail = (overrides = {}) =>
+  detail({
+    orders: [
+      {
+        id: 'o1',
+        title: 'Blouse',
+        note: 'Gold border',
+        status: 'IN_PROGRESS',
+        deadline: null,
+        photos: [],
+        position: 0,
+      },
+      {
+        id: 'o2',
+        title: 'Pants',
+        note: 'Wide leg',
+        status: 'YET_TO_START',
+        deadline: null,
+        photos: [],
+        position: 1,
+      },
+    ],
+    ...overrides,
+  })
+
+function renderTwoOrderDrawer(props = {}) {
+  return render(
+    <DetailDrawer
+      consignmentId="c1"
+      onClose={() => {}}
+      fetchDetail={() => Promise.resolve(twoOrderDetail())}
+      saveEdit={vi.fn(async () => twoOrderDetail())}
+      {...props}
+    />
+  )
+}
+
+async function openTwoOrderEdit() {
+  await screen.findByText('Blouse')
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+}
+
+describe('DetailDrawer edit mode — order rows (E5)', () => {
+  it('renders per-garment fields and move/remove/add controls', async () => {
+    renderTwoOrderDrawer()
+    await openTwoOrderEdit()
+
+    expect(screen.getByLabelText('Garment 1 title')).toHaveValue('Blouse')
+    expect(screen.getByLabelText('Garment 1 status')).toHaveValue('IN_PROGRESS')
+    expect(screen.getByLabelText('Garment 2 title')).toHaveValue('Pants')
+    expect(screen.getByLabelText('Garment 2 stitching notes')).toHaveValue('Wide leg')
+    expect(screen.getByRole('button', { name: 'Move up Blouse' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Move down Blouse' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Remove Blouse' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add garment' })).toBeInTheDocument()
+  })
+
+  it('adds a garment at the end and saves it as a new row', async () => {
+    const saveEdit = vi.fn(async () => twoOrderDetail())
+    renderTwoOrderDrawer({ saveEdit })
+    await openTwoOrderEdit()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add garment' }))
+    expect(screen.getByLabelText('Garment 3 title')).toHaveValue('')
+    fireEvent.change(screen.getByLabelText('Garment 3 title'), { target: { value: 'Scarf' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(saveEdit).toHaveBeenCalled())
+    const payload = saveEdit.mock.calls[0][1]
+    expect(payload.orders).toHaveLength(3)
+    expect(payload.orders[2]).toMatchObject({ id: null, title: 'Scarf', position: 2 })
+    expect(payload.removedOrderIds).toEqual([])
+  })
+
+  it('removes a garment and reports it as detached', async () => {
+    const saveEdit = vi.fn(async () => twoOrderDetail())
+    renderTwoOrderDrawer({ saveEdit })
+    await openTwoOrderEdit()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Pants' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(saveEdit).toHaveBeenCalled())
+    const payload = saveEdit.mock.calls[0][1]
+    expect(payload.orders.map((o) => o.title)).toEqual(['Blouse'])
+    expect(payload.removedOrderIds).toEqual(['o2'])
+  })
+
+  it('moves a garment up in the draft', async () => {
+    const saveEdit = vi.fn(async () => twoOrderDetail())
+    renderTwoOrderDrawer({ saveEdit })
+    await openTwoOrderEdit()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Move up Pants' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(saveEdit).toHaveBeenCalled())
+    const payload = saveEdit.mock.calls[0][1]
+    expect(payload.orders.map((o) => o.title)).toEqual(['Pants', 'Blouse'])
+    expect(payload.orders.map((o) => o.position)).toEqual([0, 1])
+  })
+
+  it('reorders with the keyboard', async () => {
+    const user = userEvent.setup()
+    const saveEdit = vi.fn(async () => twoOrderDetail())
+    renderTwoOrderDrawer({ saveEdit })
+    await openTwoOrderEdit()
+
+    screen.getByRole('button', { name: 'Move down Blouse' }).focus()
+    await user.keyboard('{Enter}')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(saveEdit).toHaveBeenCalled())
+    expect(saveEdit.mock.calls[0][1].orders.map((o) => o.title)).toEqual(['Pants', 'Blouse'])
+  })
+
+  it('blocks save when every garment title is blank', async () => {
+    const saveEdit = vi.fn(async () => twoOrderDetail())
+    renderTwoOrderDrawer({ saveEdit })
+    await openTwoOrderEdit()
+
+    fireEvent.change(screen.getByLabelText('Garment 1 title'), { target: { value: '   ' } })
+    fireEvent.change(screen.getByLabelText('Garment 2 title'), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'At least one garment title is required.'
+    )
+    expect(saveEdit).not.toHaveBeenCalled()
+  })
+
+  it('keeps order edits on screen when the batch save fails', async () => {
+    const saveEdit = vi.fn(async () => {
+      throw new Error('network down')
+    })
+    renderTwoOrderDrawer({ saveEdit })
+    await openTwoOrderEdit()
+
+    fireEvent.change(screen.getByLabelText('Garment 1 title'), { target: { value: 'Blouse v2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not save the changes.')
+    expect(screen.getByLabelText('Garment 1 title')).toHaveValue('Blouse v2')
+  })
+})

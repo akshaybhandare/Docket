@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { X } from 'lucide-react'
+import { Plus, X } from 'lucide-react'
 import { formatShortDate, getCountdownMeta } from '../lib/dates'
 import { canArchive } from '../lib/lifecycle'
 import { getConsignmentStats } from '../lib/stats'
-import { validateEdit } from '../lib/editing'
+import { assignPositions, validateEdit } from '../lib/editing'
 import { photoUrl } from '../lib/api'
 import { StatusPill } from './StatusPill'
 import { DropZone } from './DropZone'
 import { CustomerSections } from './CustomerSections'
+import { OrderEditRow } from './OrderEditRow'
 
 const actionBtn =
   'rounded-none border hairline bg-transparent px-3 py-1.5 text-[11px] font-mono uppercase tracking-[0.12em] text-terracotta hover:text-ivory hover:border-terracotta/60 transition-colors disabled:opacity-60'
@@ -28,16 +29,34 @@ const editField =
   'mt-1 block w-full rounded-none border hairline bg-obsidian px-3 py-2 text-sm text-ivory placeholder:text-stone/50 focus:outline-none focus:border-terracotta/60 transition-colors'
 
 function editPayloadFromDraft(draft) {
+  const orders = (draft.orders ?? []).map((order, position) => ({
+    id: order.id ?? null,
+    title: (order.title ?? '').trim(),
+    note: (order.note ?? '').trim(),
+    status: order.status ?? 'YET_TO_START',
+    deadline: order.deadline ?? '',
+    position,
+  }))
+  const removedOrderIds = (draft.originalOrderIds ?? []).filter(
+    (id) => !(draft.orders ?? []).some((order) => order.id === id)
+  )
   return {
     customer: (draft.customer ?? '').trim(),
     phone: (draft.phone ?? '').trim(),
     deadline: draft.deadline ?? '',
     consignmentText: (draft.consignmentText ?? '').trim(),
     customerRecord: draft.customerRecord || null,
+    orders,
+    removedOrderIds,
   }
 }
 
 function draftFromDetail(detail) {
+  const orders = (detail.orders ?? []).map((order, position) => ({
+    ...order,
+    key: order.id,
+    position: typeof order.position === 'number' ? order.position : position,
+  }))
   return {
     customer: detail.customer ?? '',
     phone: '',
@@ -45,6 +64,8 @@ function draftFromDetail(detail) {
     consignmentText: detail.consignmentText ?? '',
     customerRecord: detail.customerRecord ?? null,
     profileText: detail.profileText ?? '',
+    orders,
+    originalOrderIds: orders.map((order) => order.id).filter(Boolean),
   }
 }
 
@@ -94,6 +115,7 @@ export function DetailDrawer({
   const lookupSeqRef = useRef(0)
   const skipLookupRef = useRef(false)
   const requestCancelRef = useRef(null)
+  const newOrderKeyRef = useRef(0)
   const canManage = Boolean(uploadPhotos && removePhoto)
   const relativeCustomerRecord = editMode ? draft?.customerRecord : detail?.customerRecord
   const customerRecord = relativeCustomerRecord
@@ -372,6 +394,68 @@ export function DetailDrawer({
     setMatchList([])
     setLookupStatus('none')
     setDraft((prev) => (prev ? { ...prev, customerRecord: null } : prev))
+  }
+
+  function updateOrderDraft(key, patch) {
+    setDirty(true)
+    setEditError('')
+    setConfirmDiscard(false)
+    setDraft((prev) =>
+      prev
+        ? {
+            ...prev,
+            orders: prev.orders.map((order) =>
+              order.key === key ? { ...order, ...patch } : order
+            ),
+          }
+        : prev
+    )
+  }
+
+  function moveOrderDraft(key, direction) {
+    setDirty(true)
+    setEditError('')
+    setConfirmDiscard(false)
+    setDraft((prev) => {
+      if (!prev) return prev
+      const list = [...prev.orders]
+      const index = list.findIndex((order) => order.key === key)
+      const target = direction === 'up' ? index - 1 : index + 1
+      if (index < 0 || target < 0 || target >= list.length) return prev
+      ;[list[index], list[target]] = [list[target], list[index]]
+      return { ...prev, orders: assignPositions(list) }
+    })
+  }
+
+  function removeOrderDraft(key) {
+    setDirty(true)
+    setEditError('')
+    setConfirmDiscard(false)
+    setDraft((prev) =>
+      prev
+        ? { ...prev, orders: assignPositions(prev.orders.filter((order) => order.key !== key)) }
+        : prev
+    )
+  }
+
+  function addOrderDraft() {
+    setDirty(true)
+    setEditError('')
+    setConfirmDiscard(false)
+    setDraft((prev) => {
+      if (!prev) return prev
+      const key = `new-${++newOrderKeyRef.current}`
+      const blank = {
+        key,
+        id: null,
+        title: '',
+        note: '',
+        status: 'YET_TO_START',
+        deadline: '',
+        photos: [],
+      }
+      return { ...prev, orders: assignPositions([...prev.orders, blank]) }
+    })
   }
 
   function requestCancel() {
@@ -696,7 +780,30 @@ export function DetailDrawer({
             />
           )}
 
-          {detail?.orders.map((order) => {
+          {editMode && draft ? (
+            <div className="space-y-3" data-testid="drawer-order-editors">
+              {draft.orders.map((order, index) => (
+                <OrderEditRow
+                  key={order.key}
+                  order={order}
+                  index={index}
+                  count={draft.orders.length}
+                  onChange={(patch) => updateOrderDraft(order.key, patch)}
+                  onMove={(direction) => moveOrderDraft(order.key, direction)}
+                  onRemove={() => removeOrderDraft(order.key)}
+                />
+              ))}
+              <button
+                type="button"
+                onClick={addOrderDraft}
+                className={`${actionBtn} inline-flex items-center gap-1.5`}
+              >
+                <Plus size={13} strokeWidth={2.2} aria-hidden="true" />
+                Add garment
+              </button>
+            </div>
+          ) : (
+            detail?.orders.map((order) => {
             const cd = getCountdownMeta(order.deadline || detail.deadline)
             return (
               <article
@@ -767,7 +874,8 @@ export function DetailDrawer({
                 )}
               </article>
             )
-          })}
+            })
+          )}
         </div>
       </aside>
 

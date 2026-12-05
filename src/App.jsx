@@ -48,6 +48,7 @@ export default function App() {
   const [loaded, setLoaded] = useState(!pbConfigured)
   const [view, setView] = useState('board')
   const [archivedCount, setArchivedCount] = useState(null)
+  const [archiveReload, setArchiveReload] = useState(0)
   const [filter, setFilter] = useState('all')
   const [collapsedIds, setCollapsedIds] = useState(() => new Set())
   const [drag, setDrag] = useState(null)
@@ -482,11 +483,14 @@ export default function App() {
     }
   }
 
-  // E4 — optimistic in-place edit of the batch fields. The drawer passes the
-  // matched customer record (or null); we resolve by phone → name before
-  // creating anyone new. Any failure restores the pre-edit board snapshot.
+  // E4/E5 — optimistic in-place edit of the batch fields and order rows.
+  // The drawer passes the matched customer record (or null) plus the final
+  // order draft. We resolve the customer, patch the consignment, patch kept
+  // orders, detach removed orders, create new ones, then persist the final
+  // sequence. Any failure restores the pre-edit board + unassigned snapshot.
   async function handleSaveEdit(consignmentId, edit) {
     const snapshot = consignments
+    const snapshotUnassigned = unassigned
     const current = consignments.find((c) => c.id === consignmentId)
     if (!current) return
 
@@ -495,12 +499,62 @@ export default function App() {
     const deadline = edit.deadline ?? ''
     const consignmentText = (edit.consignmentText ?? '').trim()
 
-    // Optimistic: the drawer and board agree the moment Save is pressed.
+    const cleanOrders = (edit.orders ?? [])
+      .filter((order) => (order.title ?? '').trim())
+      .map((order, position) => ({
+        id: order.id || null,
+        title: (order.title ?? '').trim(),
+        note: (order.note ?? '').trim(),
+        status: order.status ?? 'YET_TO_START',
+        deadline: order.deadline || null,
+        position,
+      }))
+
+    const keptIds = new Set(cleanOrders.map((order) => order.id).filter(Boolean))
+    const removedIds = current.orders
+      .filter((order) => !keptIds.has(order.id))
+      .map((order) => order.id)
+    for (const id of edit.removedOrderIds ?? []) {
+      if (id && !removedIds.includes(id)) removedIds.push(id)
+    }
+
+    const optimisticOrders = cleanOrders.map((order) => ({
+      id: order.id ?? localId('o'),
+      title: order.title,
+      note: order.note,
+      status: order.status,
+      deadline: order.deadline,
+      photos: current.orders.find((o) => o.id === order.id)?.photos ?? [],
+      position: order.position,
+      consignment: consignmentId,
+    }))
+    const removedOrders = current.orders.filter((order) => removedIds.includes(order.id))
+
+    // Optimistic: the board and drawer agree the moment Save is pressed.
     setConsignments((prev) =>
       prev.map((c) =>
-        c.id === consignmentId ? { ...c, customer: customerName, deadline, consignmentText } : c
+        c.id === consignmentId
+          ? {
+              ...c,
+              customer: customerName,
+              deadline,
+              consignmentText,
+              orders: optimisticOrders,
+            }
+          : c
       )
     )
+    if (removedOrders.length) {
+      setUnassigned((prev) => [
+        ...prev,
+        ...removedOrders.map((order) => ({ ...order, consignment: null })),
+      ])
+    }
+
+    function rollback() {
+      setConsignments(snapshot)
+      setUnassigned(snapshotUnassigned)
+    }
 
     if (!pbConfigured) {
       let customerId = edit.customerRecord || null
@@ -508,7 +562,7 @@ export default function App() {
       if (!customerId) {
         const match = matchCustomer(localCustomers.current, { name: customerName, phone })
         if (match?.status === 'ambiguous') {
-          setConsignments(snapshot)
+          rollback()
           throw new Error('ambiguous customer')
         }
         if (match?.customer) {
@@ -532,52 +586,98 @@ export default function App() {
         profileText,
         deadline,
         consignmentText,
+        orders: optimisticOrders,
       }
       setConsignments((prev) =>
         prev.map((c) => (c.id === consignmentId ? { ...c, ...result } : c))
       )
+      if (current.archived) setArchiveReload((n) => n + 1)
       return result
     }
 
     try {
-      let customerId = edit.customerRecord || null
-      if (!customerId) {
+      let resolvedCustomerId = edit.customerRecord || null
+      if (!resolvedCustomerId) {
         const result = await api.findCustomer({ name: customerName, phone })
         if (result?.status === 'ambiguous') throw new Error('ambiguous customer')
-        customerId = result?.customer?.id ?? null
+        resolvedCustomerId = result?.customer?.id ?? null
       }
 
-      if (!customerId) {
+      if (!resolvedCustomerId) {
         const created = await api.createCustomer({
           name: customerName,
           phone,
           profileText: current.profileText ?? '',
         })
-        customerId = created?.id ?? null
+        resolvedCustomerId = created?.id ?? null
       } else if (phone) {
-        await api.updateCustomer(customerId, { phone })
+        await api.updateCustomer(resolvedCustomerId, { phone })
       }
 
       const saved = await api.updateConsignment(consignmentId, {
         customer: customerName,
         deadline,
         consignmentText,
-        customerRecord: customerId,
+        customerRecord: resolvedCustomerId,
       })
 
       const merged = {
         customer: saved?.customer ?? customerName,
-        customerRecord: saved?.customerRecord ?? customerId,
+        customerRecord: saved?.customerRecord ?? resolvedCustomerId,
         profileText: saved?.profileText ?? current.profileText ?? '',
         deadline: saved?.deadline ?? deadline,
         consignmentText: saved?.consignmentText ?? consignmentText,
       }
-      setConsignments((prev) =>
-        prev.map((c) => (c.id === consignmentId ? { ...c, ...merged } : c))
-      )
-      return merged
+
+      const existing = cleanOrders.filter((order) => order.id)
+      const added = cleanOrders.filter((order) => !order.id)
+
+      // Best-effort per part: run every kept-order patch and detach together
+      // and only roll back once after all have settled.
+      const settled = await Promise.allSettled([
+        ...existing.map((order) =>
+          api.updateOrder(order.id, {
+            title: order.title,
+            note: order.note,
+            status: order.status,
+            deadline: order.deadline,
+          })
+        ),
+        ...removedIds.map((id) => api.removeOrderFromConsignment(id)),
+      ])
+      const failure = settled.find((result) => result.status === 'rejected')
+      if (failure) throw failure.reason
+
+      const createdIds = []
+      for (const order of added) {
+        const created = await api.createOrderForConsignment(consignmentId, {
+          title: order.title,
+          note: order.note,
+          status: order.status,
+          deadline: order.deadline,
+        })
+        if (created?.id) createdIds.push(created.id)
+      }
+
+      let createdIndex = 0
+      const finalIds = cleanOrders
+        .map((order) => order.id ?? createdIds[createdIndex++])
+        .filter(Boolean)
+      if (finalIds.length) await api.reorderOrders(consignmentId, finalIds)
+
+      let detailAfter = null
+      try {
+        detailAfter = await api.getConsignmentDetail(consignmentId)
+      } catch {
+        detailAfter = null
+      }
+      await refresh()
+      if (current.archived) setArchiveReload((n) => n + 1)
+      return detailAfter
+        ? { ...detailAfter, ...merged, orders: detailAfter.orders ?? optimisticOrders }
+        : { ...merged, orders: optimisticOrders }
     } catch (err) {
-      setConsignments(snapshot)
+      rollback()
       pushToast(`Could not save changes to ${current.customer}.`, 'error')
       throw err
     }
@@ -799,6 +899,7 @@ export default function App() {
               onOpen={setDrawerId}
               onRestore={handleRestore}
               onLoaded={handleArchiveLoaded}
+              reloadToken={archiveReload}
             />
           ) : (
             <>

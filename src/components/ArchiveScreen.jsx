@@ -33,7 +33,7 @@ function searchText(consignment) {
     .toLowerCase()
 }
 
-export function ArchiveScreen({ loadArchived, onOpen, onRestore, onLoaded }) {
+export function ArchiveScreen({ loadArchived, onOpen, onRestore, onLoaded, reloadToken = 0 }) {
   const [rows, setRows] = useState([])
   const [status, setStatus] = useState('loading')
   const [text, setText] = useState('')
@@ -67,7 +67,7 @@ export function ArchiveScreen({ loadArchived, onOpen, onRestore, onLoaded }) {
     }
   }, [])
 
-  useEffect(() => load(), [load])
+  useEffect(() => load(), [load, reloadToken])
 
   function retry() {
     setStatus('loading')
