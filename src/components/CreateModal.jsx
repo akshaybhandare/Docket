@@ -144,6 +144,9 @@ export function CreateModal({
   )
 
   function update(key, patch) {
+    // If the owner sets a garment deadline while the consignment deadline is
+    // empty, use it as the batch deadline instead of blocking submit.
+    if (patch.deadline && !deadline) setDeadline(patch.deadline)
     setRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch } : r)))
   }
 
@@ -200,15 +203,24 @@ export function CreateModal({
   function submit(e) {
     e.preventDefault()
     const clean = rows.filter((r) => r.title.trim())
-    if (!customer.trim() || !deadline || clean.length === 0) {
-      setError('Customer, deadline, and at least one garment title are required.')
+    const derivedDeadline = deadline || clean.find((r) => r.deadline)?.deadline || ''
+    const missing = []
+    if (!customer.trim()) missing.push('customer name')
+    if (!derivedDeadline) missing.push('consignment deadline')
+    if (!clean.length) missing.push('at least one garment title')
+    if (missing.length > 0) {
+      const list =
+        missing.length === 1
+          ? missing[0]
+          : `${missing.slice(0, -1).join(', ')} and ${missing[missing.length - 1]}`
+      setError(`${list.charAt(0).toUpperCase()}${list.slice(1)} ${missing.length === 1 ? 'is' : 'are'} required.`)
       return
     }
     onSubmit({
       customer: customer.trim(),
       phone: phone.trim(),
-      deadline,
-      orders: clean.map((r) => ({ title: r.title.trim(), note: r.note.trim(), deadline: r.deadline || deadline })),
+      deadline: derivedDeadline,
+      orders: clean.map((r) => ({ title: r.title.trim(), note: r.note.trim(), deadline: r.deadline || derivedDeadline })),
       photos: clean.map((r) => r.files),
       profileText: profileText.trim(),
       consignmentText: consignmentText.trim(),

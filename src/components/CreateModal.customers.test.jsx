@@ -162,3 +162,34 @@ describe('CreateModal customer lookup + free-text sections (C4)', () => {
     expect(screen.getByLabelText(CONSIGNMENT_LABEL)).toHaveFocus()
   })
 })
+
+describe('CreateModal required-field handling (R-029)', () => {
+  const none = async () => ({ status: 'none', customer: undefined, matches: [] })
+
+  it('uses a garment deadline when the consignment deadline is empty', async () => {
+    const onSubmit = renderModal({ lookupCustomer: none })
+    await typeName('Nisha Rao')
+    await waitFor(() => expect(screen.getByLabelText('Customer Name *')).toHaveValue('Nisha Rao'))
+    fireEvent.change(screen.getByLabelText('Consignment Deadline *'), { target: { value: '' } })
+    fireEvent.change(screen.getAllByLabelText('Garment deadline')[0], {
+      target: { value: '2026-12-22' },
+    })
+    await fillRequiredGarment()
+    fireEvent.click(screen.getByRole('button', { name: 'Create Consignment' }))
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ deadline: '2026-12-22' })
+    )
+  })
+
+  it('names only the fields that are actually missing', async () => {
+    renderModal({ lookupCustomer: none })
+    fireEvent.change(screen.getByLabelText('Consignment Deadline *'), { target: { value: '' } })
+    await fillRequiredGarment()
+    fireEvent.click(screen.getByRole('button', { name: 'Create Consignment' }))
+
+    expect(screen.getByTestId('create-error')).toHaveTextContent(
+      'Customer name and consignment deadline are required.'
+    )
+  })
+})
