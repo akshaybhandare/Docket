@@ -1,5 +1,8 @@
-const STORAGE_KEY = 'missfits.brandName'
-export const DEFAULT_BRAND = 'MISSFITS BOUTIQUE'
+// New product key (Docket). Deliberately NOT migrated from the old
+// 'missfits.brandName' key: a fresh default is the point of the rename, so a
+// stored old wordmark is ignored and the brand starts as DOCKET.
+const STORAGE_KEY = 'docket.brandName'
+export const DEFAULT_BRAND = 'DOCKET'
 
 export function loadBrand() {
   try {

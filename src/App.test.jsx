@@ -18,7 +18,7 @@ beforeEach(() => {
 describe('App board', () => {
   it('renders the default brand and all fixture rows', () => {
     render(<App />)
-    expect(screen.getByRole('button', { name: /brand name/i })).toHaveTextContent('MISSFITS BOUTIQUE')
+    expect(screen.getByRole('button', { name: /brand name/i })).toHaveTextContent('DOCKET')
     expect(screen.getByTestId('row-AT-101')).toBeInTheDocument()
     expect(screen.getByTestId('row-AT-102')).toBeInTheDocument()
     expect(screen.getByTestId('row-AT-103')).toBeInTheDocument()
@@ -154,7 +154,7 @@ describe('Brand editing', () => {
     fireEvent.keyDown(input, { key: 'Enter' })
 
     expect(screen.getByRole('button', { name: /brand name/i })).toHaveTextContent('MISS FITS BOUTIQUE')
-    expect(localStorage.getItem('missfits.brandName')).toBe('MISS FITS BOUTIQUE')
+    expect(localStorage.getItem('docket.brandName')).toBe('MISS FITS BOUTIQUE')
   })
 
   it('reverts on escape without saving', () => {
@@ -163,8 +163,8 @@ describe('Brand editing', () => {
     const input = screen.getByRole('textbox', { name: 'Brand name' })
     fireEvent.change(input, { target: { value: 'Nope' } })
     fireEvent.keyDown(input, { key: 'Escape' })
-    expect(screen.getByRole('button', { name: /brand name/i })).toHaveTextContent('MISSFITS BOUTIQUE')
-    expect(localStorage.getItem('missfits.brandName')).toBeNull()
+    expect(screen.getByRole('button', { name: /brand name/i })).toHaveTextContent('DOCKET')
+    expect(localStorage.getItem('docket.brandName')).toBeNull()
   })
 })
 

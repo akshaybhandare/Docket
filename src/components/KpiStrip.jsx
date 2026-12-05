@@ -4,7 +4,7 @@ export function KpiStrip({ summary }) {
   return (
     <section className="kpi-section">
       <div className="kpi-head" aria-hidden="true">
-        <span className="kpi-head-title">Atelier ledger</span>
+        <span className="kpi-head-title">Docket ledger</span>
         <span className="kpi-head-meta">
           <span className="kpi-live-dot" />
           Live summary

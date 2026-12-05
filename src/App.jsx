@@ -1093,7 +1093,7 @@ export default function App() {
                 </button>
               </div>
               <p className="mt-1.5 text-[11px] font-mono uppercase tracking-[0.26em] text-stone">
-                Bespoke Stitching Tracker
+                The Work Board
               </p>
             </div>
             {view === 'board' && (

@@ -1,6 +1,8 @@
-# Missfits Boutique — Dashboard
+# Docket
 
-Self-hosted consignment tracker for a bespoke stitching workshop. React + Vite + PocketBase.
+The work board — track any job from order to done.
+
+Self-hosted consignment tracker. React + Vite + PocketBase.
 
 ## Current status (Slice 1)
 
