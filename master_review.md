@@ -76,6 +76,7 @@ reproducing the fix.
 | R-027 | FYI | Ops | `favicon.ico` 404 on every load | FIXED `c270642` |
 | R-028 | Optional | UX | False "Could not load the board" toast on a transient aborted first load | FIXED `c04ed0c` (+ `d392586` auto-cancel) |
 | R-029 | Required | UX | Create dialog rejects valid forms with the generic required-fields error (phone-only; cleared batch deadline with a garment deadline) | FIXED `d392586` + `9cf711c` |
+| R-030 | Required | Ops/robustness | Creation fails with "Could not create the consignment" when PocketBase hasn't loaded the customers migration | FIXED `b464579` (migration applied to live PB) |
 
 ---
 
@@ -1164,6 +1165,32 @@ deadline creates. `npm test` 171 passed; live repro 58/58, axe 0.
 
 ---
 
+### R-030 — Creation fails without the customers migration `Required`
+
+**Status:** FIXED @ `b464579` · migration applied to live `pb_data` @ 2026-12-05
+**Owner:** coordinator · **Claimed:** 2026-12-05
+
+**Thread**
+- `2026-12-05 [Human]` Filled the whole create form; app says "Couldn't create
+  consignment."
+- `2026-12-05 [Coordinator]` Live PB at `127.0.0.1:8090` returned **404** for
+  `/api/collections/customers/records`: the running server had not loaded the
+  new migration, so `createCustomer` failed and the whole create was caught as
+  "Could not create the consignment."
+- `2026-12-05 [Coordinator]` Applied `./pocketbase migrate up` to the live
+  `pb_data` (6 customers backfilled, 6 consignments linked). The running server
+  still needs a **restart** to load the new collection cache.
+- `2026-12-05 [Coordinator]` FIXED @ `b464579`: creation no longer blocks on
+  profile memory. If `createCustomer` fails, the consignment saves with the
+  Slice 1 payload (no link/profile fields) and a warning tells the owner to
+  restart PocketBase for profiles. Test added.
+
+**Verification:** live app against `:8090` (stale cache) → create succeeds with
+the warning + success toast; test consignment cleaned up. `npm test` 172 passed,
+lint/build green.
+
+---
+
 ## Round checklist
 
 Both roles use this; the authoritative definitions live in **Rules of
@@ -1208,3 +1235,4 @@ Engagement** above.
 | 2026-12-05 | `c04ed0c` | **R-028 FIXED.** Transient aborted first load no longer shows the false "Could not load the board" toast; one 350ms retry, then a real failure still toasts. Tests: 168 passed (transient → 2 attempts/no toast; persistent → toast). Live harness re-run **58/58, axe 0**; light create-modal screenshot confirms the toast is gone. |
 | 2026-12-05 | `d392586` | **R-029 FIXED + R-028 refined.** Phone-only customer lookup now fills the empty Customer Name, so the create dialog no longer rejects a valid form with the generic required-fields error. Board refresh ignores PocketBase auto-cancel (`isAbort`) so StrictMode no longer shows false load toasts. Gates **169 tests** / lint / build; live phone-only create succeeds; harness 58/58, axe 0. |
 | 2026-12-05 | `9cf711c` | **R-029 second root cause fixed.** The generic required-fields error also fired when the batch deadline was empty but a garment deadline was set. Now a garment deadline fills an empty batch deadline; submit derives the batch deadline from the first garment deadline; validation names only the missing fields. Tests **171 passed**; live cleared-batch-deadline create succeeds; harness 58/58, axe 0. |
+| 2026-12-05 | `b464579` | **R-030 FIXED.** Live PB `:8090` was missing the customers collection (migration not loaded); `createCustomer` 404 caused the generic "Could not create the consignment." Applied `migrate up` to `pb_data` (6 customers backfilled, 6 consignments linked). App now falls back to the Slice 1 payload and warns if profiles are unavailable, so creation always succeeds. Live repro: create succeeds + warning; test data cleaned. Gates **172 tests** / lint / build. **Restart `./pocketbase serve` to load profiles in the running server.** |
