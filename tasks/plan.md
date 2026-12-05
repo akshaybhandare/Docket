@@ -822,3 +822,89 @@ schema/migration; the data foundation is the pure matcher/grouping lib.
 ## Open Questions
 
 - None blocking — spec approved with all four defaults.
+
+---
+
+# Implementation Plan: Slice 2 — R2 Responsive (Phone only)
+
+Source spec: `spec/SPEC-responsive.md` (V1, **approved 2026-12-05 with Human
+scope change: phone only — tablet work removed**; ≥768 keeps the current
+desktop layout pixel-unchanged) · Map: `spec/capability-map.md`
+
+## Overview
+
+Make the board usable one-handed on phones (`<768`): single-column floor
+cards, touch prev/next status arrows, full-screen drawer sheet, sheet modals +
+palette, 2×2 KPI strip. Everything ≥768 stays pixel-identical. CSS-first; no
+schema changes.
+
+## Architecture Decisions
+
+- **CSS-first** responsive classes; JS state only where behavior differs
+  (touch status arrows are markup present below `md`).
+- **Touch status arrows** reuse the exact optimistic status-change path as
+  drag (same App handler, same toast/ready/archive behavior).
+- **Phone sheets** reuse the existing dialog a11y pattern (focus trap,
+  Escape, restore); only geometry changes below `md`.
+- **No-regression guard:** pixel-diff at 1440 and 768 vs pre-change HEAD must
+  be clean, both themes.
+- No new deps; tokens only.
+
+## Task List
+
+### Phase 1: Touch controls + phone board
+
+- [ ] Task R1: Touch status arrows (TDD)
+  - Description: compact prev/next status buttons on each order card (visible
+    `<md`), wired to the same App status handler as drag.
+  - Acceptance: optimistic update + toast/ready/archive identical to drag; ≥44px
+    targets; aria-labels; no desktop markup regression.
+  - Verify: component tests + gates · Files: `OrderCard.jsx`, `ConsignmentRow.jsx`, `App.jsx`, tests · Scope: M
+
+- [ ] Task R2: Phone board layout (CSS-first)
+  - Description: single-column floor cards `<768`; KPI 2×2; header condenses
+    (brand + search + theme, wrap-safe).
+  - Acceptance: 320/375 no horizontal scroll; lane grouping + counts intact;
+    ≥768 pixel-unchanged.
+  - Verify: screenshots + pixel-diff script · Files: `Board.jsx`, `ConsignmentRow.jsx`, `KpiStrip.jsx`, `index.css` · Scope: M
+
+### Checkpoint: Phone board works
+- [ ] Touch status + single-column board green; pixel-diff ≥768 clean
+
+### Phase 2: Sheets + verification
+
+- [ ] Task R3: Phone sheets — drawer, modals, palette, lightbox (CSS-first)
+  - Description: drawer full-screen slide-up sheet `<md`; create/attach/order
+    modals full-width sheets `<md`; search palette phone sheet; lightbox
+    controls ≥44px on touch.
+  - Acceptance: all features reachable one-handed at 320; focus trap/Escape
+    unchanged; ≥768 drawer/modals pixel-unchanged.
+  - Verify: component tests + screenshots · Files: `DetailDrawer.jsx`, `CreateModal.jsx`, `AttachOrderModal.jsx`, `OrderModal.jsx`, `SearchPalette.jsx`, `PhotoLightbox.jsx`, `index.css` · Scope: L
+
+- [ ] Task R4: Visual/a11y verification
+  - Description: screenshots 320/375 (phone) + 1440 (desktop) both themes —
+    board, card, drawer, create modal, palette, lightbox; pixel-diff 1440/768
+    vs pre-change HEAD = 0; axe 0 at 320 and 1440 both themes; touch-status
+    live smoke optional; full gates.
+  - Acceptance: spec success criteria 1–7 met.
+  - Verify: `review-artifacts/slice2/responsive/` · Files: docs · Scope: S
+
+### Checkpoint: Complete (R2 Responsive)
+- [ ] Spec success criteria 1–7 met; Human review; then `pwa`
+
+## Risks and Mitigations
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| Phone CSS leaks into desktop | High | Breakpoint-scoped classes only (`md:`-down); pixel-diff gate at 1440/768 |
+| Touch arrows double-fire with drag handlers | Med | Arrows call the same handler; stopPropagation on card click; tests |
+| Drawer sheet breaks focus trap on small screens | Med | Reuse shared trap unchanged; keyboard + axe checks |
+| KPI wrap shifts card anatomy | Low | 2×2 grid preserved token-only; screenshot both themes |
+
+## Parallelization
+
+- R1 → R2 → R3 → R4 sequential; reviewer gates after R2 (board) and at R4.
+
+## Open Questions
+
+- None blocking — phone-only scope recorded.

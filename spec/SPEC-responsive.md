@@ -1,6 +1,7 @@
 # Spec: Responsive (Slice 2, R2) — V1
 
-Status: **proposed** (awaiting Human review)
+Status: **approved** (Human, 2026-12-05 — **phone only**; tablet scope removed.
+Decisions 1–4 accepted with recommended defaults, minus tablet lanes.)
 Module id: `responsive` · Capability map: `spec/capability-map.md` (approved)
 Builds on: R1 complete + R2 Search (`54f512b`)
 
@@ -33,23 +34,19 @@ phones/tablets: iOS Safari, Android Chrome).
 
 ## New behaviour
 
-### Breakpoints (Tailwind defaults)
+### Breakpoints (Human scope: **phone only** — no tablet work)
 
 | Width | Layout |
 |---|---|
 | `<768` (phone) | Single-column stacked floor cards; full-screen drawer; bottom-safe padded modals; KPI strip wraps to 2×2; header condenses (brand + search + theme) |
-| `768–1023` (tablet) | Two-column card grid; drawer slides over as a wide sheet; drag optional (buttons present) |
-| `1024–1439` | Current desktop layout (unchanged) |
-| `≥1440` | Current desktop layout — **pixel-equivalent, no regression** |
+| `≥768` (tablet/desktop) | **Current desktop layout, unchanged** — no tablet-specific work; pixel-diff clean vs pre-change HEAD, both themes |
 
 ### Board / floor cards
 
-- Swimlanes collapse to vertically stacked cards on phone; on tablet a
-  two-column grid inside each lane (or lanes as collapsible sections — see
-  open questions).
+- Swimlanes collapse to vertically stacked cards on phone (`<768`).
 - Lane grouping and order stay identical to desktop (READY lane rules,
   overdue-first ordering, counts).
-- **Touch status control:** each order card on `<1024` shows compact
+- **Touch status control:** each order card on `<768` shows compact
   prev/next status arrow buttons (same status graph as drag; optimistic +
   toast + ready/archive behavior identical). Drag remains available where the
   platform supports it; no behavior removal on desktop.
@@ -57,14 +54,13 @@ phones/tablets: iOS Safari, Android Chrome).
 
 ### Drawer → full-screen sheet
 
-- `<1024`: drawer renders as a full-screen sheet (slide-up on phone, slide-in
-  on tablet) with a sticky header (close + primary actions); content scrolls;
-  focus trap unchanged; Escape/backdrop still close (phone: close button is
-  primary path).
+- `<768`: drawer renders as a full-screen slide-up sheet with a sticky header
+  (close + primary actions); content scrolls; focus trap unchanged;
+  Escape/backdrop still close (phone: close button is primary path).
 - All drawer features work one-handed: edit mode, per-garment rows
   (Move up/down/Remove), photos/captions/lightbox, customer sections,
   measurements free-text, Archive/Restore.
-- Desktop drawer geometry unchanged at `≥1024`.
+- Desktop drawer geometry unchanged at `≥768`.
 
 ### Modals, palette, lightbox
 
@@ -77,9 +73,10 @@ phones/tablets: iOS Safari, Android Chrome).
 
 ### Accessibility / no-regression constraints
 
-- No desktop (`≥1024`) visual change: pixel-diff vs current HEAD at 1440 must
+- No `≥768` visual change: pixel-diff vs current HEAD at 1440 (and 768) must
   be clean for board/row/drawer/modals (both themes).
-- Keyboard paths unchanged; axe 0 both themes at mobile and desktop viewports.
+- Keyboard paths unchanged; axe 0 both themes at phone (320/375) and desktop
+  (1440) viewports.
 - No new dependencies; tokens only; no raw hex; motion respects reduced-motion.
 
 ## Commands
@@ -136,31 +133,32 @@ src/App.jsx                          → (minimal) responsive state if required
 
 1. At 320 and 375 the board is a single-column stack of floor cards with all
    information reachable and no horizontal scroll.
-2. At 768 the layout uses two columns; at 1024 and 1440 the desktop layout is
-   unchanged (pixel-diff clean, both themes).
+2. At 768 and 1440 the desktop layout is unchanged (pixel-diff clean, both
+   themes) — no tablet-specific layout exists.
 3. Touch status arrows change garment status optimistically with the same
    toast/ready/archive behavior as drag.
-4. Drawer is a full-screen sheet below 1024 with all features reachable;
+4. Drawer is a full-screen sheet below 768 with all features reachable;
    desktop drawer unchanged.
 5. Create modal, attach/order modals, search palette, and lightbox are usable
    at 320 with ≥44 px touch targets.
-6. Axe 0 at mobile and desktop viewports, both themes; keyboard paths intact.
+6. Axe 0 at phone and desktop viewports, both themes; keyboard paths intact.
 7. Gates green; dark default preserved.
 
 ## Out of scope (Deferred)
 
+- **Tablet-specific layouts** — removed from scope by the Human (2026-12-05);
+  `≥768` keeps the current desktop layout.
 - PWA installability/offline — `pwa` module (next).
 - Performance budgets/pagination — `perf` module.
 - Native app wrappers, device APIs (camera app switching is already handled).
 - Landscape-specific layouts (portrait-first; landscape reuses the nearest
   breakpoint).
 
-## Open questions (recommended defaults)
+## Open questions (resolved 2026-12-05)
 
-1. **Tablet lanes:** two-column card grid **inside** each lane (recommended,
-   keeps lane grouping) vs lanes as collapsible accordion sections?
-2. **Touch status control:** compact prev/next arrows on every order card
-   (recommended) vs swipe gestures?
-3. **Phone drawer transition:** slide-up sheet (recommended) vs fade?
-4. **KPI strip on phone:** 2×2 grid with all four readouts (recommended) vs
-   horizontally scrollable strip?
+Human approved with **phone only** scope; remaining defaults accepted:
+
+1. ~~Tablet lanes~~ — **out of scope** (tablet uses the desktop layout).
+2. **Touch status control:** compact prev/next arrows on every order card.
+3. **Phone drawer transition:** slide-up sheet.
+4. **KPI strip on phone:** 2×2 grid with all four readouts.

@@ -333,3 +333,31 @@ Decisions (Human-approved defaults): client-side substring matching; customer de
 
 ### Checkpoint: Complete (R2 Search)
 - [ ] Spec success criteria 1–8 met (fixtures + axe evidence); Human review; then `responsive`
+
+---
+
+# Slice 2 — R2 Responsive (Phone only)
+
+Source spec: `spec/SPEC-responsive.md` (approved 2026-12-05, **phone only**; ≥768 desktop unchanged) · Plan: `tasks/plan.md` § Slice 2 — R2 Responsive
+
+- [ ] Task R1: Touch status arrows (TDD)
+  - Acceptance: prev/next arrows `<md` wired to same optimistic status path; ≥44px; aria-labels; no desktop regression
+  - Verify: component tests · Files: `OrderCard.jsx`, `ConsignmentRow.jsx`, `App.jsx`, tests
+
+- [ ] Task R2: Phone board layout (CSS-first)
+  - Acceptance: single-column floor cards `<768`; KPI 2×2; header condenses; 320/375 no horizontal scroll; ≥768 pixel-unchanged
+  - Verify: screenshots + pixel-diff · Files: `Board.jsx`, `ConsignmentRow.jsx`, `KpiStrip.jsx`, `index.css`
+
+### Checkpoint: Phone board works
+- [ ] Touch status + single-column board green; pixel-diff ≥768 clean
+
+- [ ] Task R3: Phone sheets — drawer, modals, palette, lightbox (CSS-first)
+  - Acceptance: drawer full-screen sheet `<md`; modals + palette sheets `<md`; lightbox ≥44px controls; all reachable at 320
+  - Verify: component tests + screenshots · Files: `DetailDrawer.jsx`, modals, `SearchPalette.jsx`, `PhotoLightbox.jsx`, `index.css`
+
+- [ ] Task R4: Visual/a11y verification
+  - Acceptance: screenshots 320/375/1440 both themes; pixel-diff 1440/768 = 0; axe 0 phone + desktop both themes; gates green
+  - Verify: `review-artifacts/slice2/responsive/` · Files: docs
+
+### Checkpoint: Complete (R2 Responsive)
+- [ ] Spec success criteria 1–7 met; Human review; then `pwa`
