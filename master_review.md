@@ -90,7 +90,7 @@ reproducing the fix.
 | O-18A | Required | PWA | R2 PWA shell: W1 `src/lib/pwa.js` helpers (TDD) + W2 manifest/icons/zero-dep SW/PROD registration/Install button/OfflineBadge/update toast; `/api/*` network-only | VERIFIED `28e3c49` (W1 `9065046`) |
 | O-18B | Required | PWA | R2 PWA runtime verification (W3): production build + preview, SW lifecycle/cached shell, offline shell + badge, `/api/*` never cached, update toast + Reload, install path, pixel-diff, axe, screenshots | FIXED `981a026` |
 | O-19A | Required | Perf | R2 Perf budgets (T1 `scripts/check-bundles.mjs` + `npm run check:budgets`) + lazy chunks (T2 drawer/modals/archive/palette) | VERIFIED `801e813` (T1 `498fd76` + T2) |
-| O-19B | Required | Perf | R2 Perf paging (T3 archive 50/Load more + page-aware search deep-links) + scoped realtime (T4 view-bound subscriptions, drawer orders, echo suppression, reconnect refresh) | FIXED `ee6d6ee` (T3 `87680c4` + T4 `ee6d6ee`) |
+| O-19B | Required | Perf | R2 Perf paging (T3 archive 50/Load more + page-aware search deep-links) + scoped realtime (T4 view-bound subscriptions, drawer orders, echo suppression, reconnect refresh) | T3 `87680c4` + T4 `ee6d6ee` + reopen fix `4417773`; 502 tests; budgets PASS |
 
 ---
 
@@ -2317,7 +2317,8 @@ O-17 artifacts is required.
 
 ### O-19B — R2 Perf paging (T3) + scoped realtime (T4) `Required`
 
-**Status:** FIXED @ `ee6d6ee` (T3 `87680c4` + T4 `ee6d6ee`)
+**Status:** FIXED @ `4417773` (reopen fix; T3 `87680c4`, T4 `ee6d6ee`)
+**Owner:** fixer-opencode (deepseek-v4.1-flash) · **Claimed:** 2026-12-06
 
 **Verification**
 - **T3 archive pagination:** `listArchivedConsignments({ page, perPage=50 })` returns
