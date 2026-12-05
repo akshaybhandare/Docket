@@ -1,6 +1,6 @@
 import { AlertTriangle, Check, ChevronLeft, ChevronRight, ImageIcon } from 'lucide-react'
 import { diffDays, formatShortDate } from '../lib/dates'
-import { STATUSES, stepStatus } from '../lib/status'
+import { stepStatus } from '../lib/status'
 import { photoUrl } from '../lib/api'
 
 function DeadlineBadge({ order, consignment }) {
@@ -47,9 +47,45 @@ const stripe = {
   YET_TO_START: 'border-l-slateMuted/50',
 }
 
+// Human-readable status names for the phone touch arrows.
+const STATUS_LABEL = {
+  YET_TO_START: 'Yet to Start',
+  IN_PROGRESS: 'In Progress',
+  FINISHED: 'Finished',
+}
+
+function TouchStepButton({ disabled, onClick, label, icon: Icon, text }) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      draggable={false}
+      onClick={(event) => {
+        // Never let a status tap double-fire the row's click-to-open handler or
+        // start a native drag from the draggable card.
+        event.stopPropagation()
+        onClick()
+      }}
+      aria-label={label}
+      className="touch-step inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-md bg-charcoal border hairline px-2 text-[10px] font-mono uppercase tracking-[0.12em] text-stone hover:text-ivory hover:border-ivory/25 transition-colors disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:text-stone"
+    >
+      <Icon size={15} strokeWidth={1.9} aria-hidden="true" />
+      <span aria-hidden="true">{text}</span>
+    </button>
+  )
+}
+
 export function OrderCard({ order, consignment, onStep, dragging, onDragStart, onDragEnd }) {
-  const canBack = STATUSES.indexOf(order.status) > 0
-  const canForward = stepStatus(order.status, 1) !== null
+  const backStatus = stepStatus(order.status, -1)
+  const nextStatus = stepStatus(order.status, 1)
+  const canBack = backStatus !== null
+  const canForward = nextStatus !== null
+  const backLabel = canBack
+    ? `Move ${order.title} back to ${STATUS_LABEL[backStatus]}`
+    : `Move ${order.title} back`
+  const nextLabel = canForward
+    ? `Move ${order.title} to ${STATUS_LABEL[nextStatus]}`
+    : `Move ${order.title} forward`
 
   return (
     <div
@@ -81,7 +117,7 @@ export function OrderCard({ order, consignment, onStep, dragging, onDragStart, o
             >
               {order.title}
             </h4>
-            <div className="flex items-center gap-1 shrink-0 opacity-85 sm:opacity-40 group-hover:opacity-100 transition-opacity">
+            <div className="hidden md:flex items-center gap-1 shrink-0 opacity-85 sm:opacity-40 group-hover:opacity-100 transition-opacity">
               {canBack && (
                 <button
                   type="button"
@@ -129,6 +165,27 @@ export function OrderCard({ order, consignment, onStep, dragging, onDragStart, o
             ⋮⋮
           </span>
         </span>
+      </div>
+
+      {/* Phone-only touch status controls: same App handler as drag/drop. */}
+      <div
+        className="md:hidden mt-2.5 pt-2 border-t hairline flex items-stretch gap-2"
+        data-testid={`touch-steps-${order.id}`}
+      >
+        <TouchStepButton
+          disabled={!canBack}
+          onClick={() => onStep(order, -1)}
+          label={backLabel}
+          icon={ChevronLeft}
+          text="Back"
+        />
+        <TouchStepButton
+          disabled={!canForward}
+          onClick={() => onStep(order, 1)}
+          label={nextLabel}
+          icon={ChevronRight}
+          text="Next"
+        />
       </div>
     </div>
   )

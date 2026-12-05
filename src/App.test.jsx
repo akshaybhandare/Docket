@@ -59,6 +59,14 @@ describe('App board', () => {
     expect(within(finishedZone).getByText('Zari Silk Blouse')).toBeInTheDocument()
   })
 
+  it('advances an order with a phone touch arrow (same status path as drag)', () => {
+    render(<App />)
+    const row = screen.getByTestId('row-AT-101')
+    fireEvent.click(within(row).getByLabelText('Move Zari Silk Blouse to Finished'))
+    const finishedZone = within(row).getByTestId('zone-FINISHED')
+    expect(within(finishedZone).getByText('Zari Silk Blouse')).toBeInTheDocument()
+  })
+
   it('moves an order by drag and drop within its consignment', () => {
     render(<App />)
     const row = screen.getByTestId('row-AT-101')

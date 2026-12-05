@@ -340,9 +340,10 @@ Decisions (Human-approved defaults): client-side substring matching; customer de
 
 Source spec: `spec/SPEC-responsive.md` (approved 2026-12-05, **phone only**; ≥768 desktop unchanged) · Plan: `tasks/plan.md` § Slice 2 — R2 Responsive
 
-- [ ] Task R1: Touch status arrows (TDD)
+- [x] Task R1: Touch status arrows (TDD)
   - Acceptance: prev/next arrows `<md` wired to same optimistic status path; ≥44px; aria-labels; no desktop regression
   - Verify: component tests · Files: `OrderCard.jsx`, `ConsignmentRow.jsx`, `App.jsx`, tests
+  - Note: phone-only (`md:hidden`) prev/next arrows call the same `onStep → setStatus` path as drag; status-aware aria-labels, disabled at graph ends, `stopPropagation` + `draggable={false}`, 44px targets; desktop arrow group unchanged at ≥768.
 
 - [ ] Task R2: Phone board layout (CSS-first)
   - Acceptance: single-column floor cards `<768`; KPI 2×2; header condenses; 320/375 no horizontal scroll; ≥768 pixel-unchanged
