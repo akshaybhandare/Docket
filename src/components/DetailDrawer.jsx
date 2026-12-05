@@ -95,7 +95,7 @@ export function DetailDrawer({
           <div>
             {detail ? (
               <>
-                <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-bandMuted/75">
+                <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-bandMuted">
                   #{detail.id}
                 </span>
                 <h2 className="font-editorial text-[26px] leading-tight text-bandText font-medium mt-0.5 mb-0">
@@ -152,7 +152,7 @@ export function DetailDrawer({
                   <p className="mt-1.5 text-[11px] text-stone leading-relaxed m-0">{order.note}</p>
                 )}
 
-                <p className="mt-2 mb-0 text-[11px] font-mono text-stone/70">
+                <p className="mt-2 mb-0 text-[11px] font-mono text-stone">
                   {order.status === 'FINISHED' ? 'Done · ' : `${cd.label} · `}
                   {formatShortDate(order.deadline || detail.deadline)}
                 </p>

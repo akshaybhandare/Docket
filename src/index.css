@@ -357,9 +357,6 @@
 }
 
 /* Graphite is allowed on carbon bands, but never alpha-muted */
-[data-theme='light'] .text-bandMuted\/75 {
-  color: rgb(var(--c-band-muted));
-}
 
 [data-theme='light'] .placeholder\:text-stone\/50::placeholder {
   color: rgb(var(--c-stone));
