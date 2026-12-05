@@ -74,6 +74,7 @@ reproducing the fix.
 | R-025 | Required | UX/design | Light mode still reads flat/boring — no catalogue character, rhythm, or focal hierarchy | VERIFIED (Human sign-off `f3fae1d`) |
 | R-026 | Optional | Code quality | React missing `key` on `STATUSES.map(lane)` in `ConsignmentRow` | FIXED `c270642` |
 | R-027 | FYI | Ops | `favicon.ico` 404 on every load | FIXED `c270642` |
+| R-028 | Optional | UX | False "Could not load the board" toast on a transient aborted first load | FIXED `c04ed0c` |
 
 ---
 
@@ -1110,6 +1111,23 @@ green. **Result: PASS with Human sign-off.**
 
 ---
 
+### R-028 — False load-error toast on transient abort `Optional`
+
+**Status:** FIXED @ `c04ed0c`
+**Owner:** coordinator · **Claimed:** 2026-12-05
+
+**Thread**
+- `2026-12-05 [Coordinator]` During the O-10B2 live repro, the first StrictMode/
+  HMR fetch pair was aborted, so the app flashed "Could not load the board"
+  while the retry actually rendered the data.
+- `2026-12-05 [Coordinator]` FIXED @ `c04ed0c`: `refresh` retries once after
+  350ms before surfacing the error. Tests: transient rejection → 2 attempts, no
+  toast; persistent rejection → toast after 2 attempts.
+
+**Found in:** O-10B2 live repro @ `c270642`
+
+---
+
 ## Round checklist
 
 Both roles use this; the authoritative definitions live in **Rules of
@@ -1151,3 +1169,4 @@ Engagement** above.
 | 2026-12-05 | `d1da330` | **Live-PB smoke (O-7/Task 12 evidence): 5/5 PASS** against throwaway `--dir /tmp/st-smoke-pb` on `:8091` (repo `pb_data/` untouched, migration applied to temp only). REST level: create consignment+2 orders+photo (file + `80x80` thumb 200), status change persists, standalone→attach persists, add/remove-one/clear-`[]` photo persists. Browser (headless Brave CDP, Vite dev + live PB): live board rendered; theme dark↔light toggles, meta `#0C0C0F`↔`#F6F8F7`, persists across reload. Artifacts `review-artifacts/smoke/`. No new R-id. || 2026-12-05 | `f3fae1d` | **R-025 + O-7/Task 12 PASS (Human sign-off).** Light v2 implemented: carbon lane index bars, editorial masthead (catalogue line, stamped date, square theme key), card anatomy (index stripes, 30px serif names, mono codes, solid stamps, segmented rulers), SVG paper grid + registration ticks, ruled empty lanes, catalogue tabs, drawer/modal parity. KPI strip redesigned as the asymmetric **Atelier ledger** hero (108px serif hero numeral + three instrument rows; solid amber due + solid sage ready). Light computed audit: **radius 0 / shadow 0 / gradient 0**; axe **0** on light and dark board/drawer/modal; gates **111 tests** / lint / build. Dark palette preserved; hero layout intentionally new in both themes. Artifacts `review-artifacts/theme/v2/`. Human: "I really like it, I approve the task 12." |
 | 2026-12-05 | `21fc3ff` (+`1477210`) | **O-10A customers data foundation VERIFIED.** C1: `pb_migrations/1765000003000_customers.js` adds `customers` (name/phone/phoneKey/nameKey/profileText + created/updated) and consignments `customerRecord` relation + `profileText` + `consignmentText`, keeps `customer` text; non-unique phoneKey/nameKey indexes; guarded backfill; safe down. Independent temp `--dir` run of `scripts/verify-customers-migration.mjs` (exit 0): 4 legacy consignments → 2 deduped customers, 4/4 linked, `customer` text preserved, public rules 200, 2 indexes; down/up removed only new fields + customers collection and preserved 4 rows + text; repo `pb_data/` hashes identical before/after. C2 `src/lib/customers.js` phone-first → normalized-name, ambiguous returns a list (no silent merge), snapshot verbatim. C3 `src/lib/api.js` helpers + backward-compatible `createConsignment` (customerId/profileText/consignmentText), fixtures/dev guards. Free-text only (no measurement form). Gates: **145 tests**, lint clean, build pass. No forbidden files committed. Docs HEAD `517af08`. |
 | 2026-12-05 | `c270642` | **O-10B2 R1 Customers VERIFIED.** Reviewer live repro on a throwaway PB (`:8091`) + Vite (`:5192`): repeat-customer auto-fill, separate free-text sections (exactly 2 textareas, no measurement grid), drawer edit/save + Apply, PB profile/consignment invariants, 58/58 checks. Axe **0** dark board/create/drawer and light create/drawer **including post-edit** after fixing the `hover:text-terracotta/80` 4.49:1 node to solid ink (`c270642`). Also fixed **R-026** (lane key) + **R-027** (favicon 404). Gates **167 tests** / lint / build green. Migration up/down/up re-verified; repo `pb_data/` untouched. Artifacts `review-artifacts/slice2/customers/`. R1 Customers checkpoint ready for Human eyeball. |
+| 2026-12-05 | `c04ed0c` | **R-028 FIXED.** Transient aborted first load no longer shows the false "Could not load the board" toast; one 350ms retry, then a real failure still toasts. Tests: 168 passed (transient → 2 attempts/no toast; persistent → toast). Live harness re-run **58/58, axe 0**; light create-modal screenshot confirms the toast is gone. |
