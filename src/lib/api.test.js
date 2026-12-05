@@ -1,13 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   applyProfileToConsignment,
+  archiveConsignment,
   createConsignment,
   createCustomer,
   findCustomer,
   listActiveConsignments,
+  listArchivedConsignments,
   mapConsignment,
   mapOrder,
   removeOrderPhoto,
+  restoreConsignment,
+  setConsignmentReadyAt,
   updateCustomerProfile,
 } from './api'
 
@@ -401,5 +405,183 @@ describe('createConsignment (C3 extension, Slice 1 compatible)', () => {
     expect(result).toBeNull()
     expect(consignmentsCreate).not.toHaveBeenCalled()
     expect(ordersCreate).not.toHaveBeenCalled()
+  })
+})
+
+describe('mapConsignment lifecycle timestamps (L3)', () => {
+  const base = { id: 'c1', customer: 'Meera', deadline: '2026-12-20', archived: false }
+
+  it('defaults readyAt and archivedAt to null when the fields are absent', () => {
+    expect(mapConsignment(base, [])).toMatchObject({ readyAt: null, archivedAt: null })
+  })
+
+  it('maps ready_at and archived_at from the PocketBase wire format', () => {
+    const mapped = mapConsignment(
+      {
+        ...base,
+        ready_at: '2026-12-04 10:00:00.000Z',
+        archived_at: '2026-12-05 10:00:00.000Z',
+      },
+      []
+    )
+    expect(mapped.readyAt).toBe('2026-12-04 10:00:00.000Z')
+    expect(mapped.archivedAt).toBe('2026-12-05 10:00:00.000Z')
+  })
+})
+
+describe('setConsignmentReadyAt (L3)', () => {
+  it('persists the ready timestamp and returns the mapped consignment', async () => {
+    consignmentsUpdate.mockResolvedValue({
+      id: 'c1',
+      customer: 'Meera',
+      deadline: '2026-12-20',
+      archived: false,
+      ready_at: '2026-12-05T10:00:00.000Z',
+    })
+
+    const mapped = await setConsignmentReadyAt('c1', '2026-12-05T10:00:00.000Z')
+
+    expect(consignmentsUpdate).toHaveBeenCalledWith('c1', { ready_at: '2026-12-05T10:00:00.000Z' })
+    expect(mapped.readyAt).toBe('2026-12-05T10:00:00.000Z')
+  })
+
+  it('clears the ready timestamp with null when work moves back', async () => {
+    consignmentsUpdate.mockResolvedValue({
+      id: 'c1',
+      customer: 'Meera',
+      deadline: '2026-12-20',
+      archived: false,
+      ready_at: null,
+    })
+
+    const mapped = await setConsignmentReadyAt('c1', null)
+
+    expect(consignmentsUpdate).toHaveBeenCalledWith('c1', { ready_at: null })
+    expect(mapped.readyAt).toBeNull()
+  })
+
+  it('does not touch PocketBase in fixtures/dev mode', async () => {
+    state.enabled = false
+    expect(await setConsignmentReadyAt('c1', '2026-12-05T10:00:00.000Z')).toBeNull()
+    expect(consignmentsUpdate).not.toHaveBeenCalled()
+  })
+})
+
+describe('archiveConsignment (L3)', () => {
+  it('sets archived true and archived_at, returning the mapped consignment', async () => {
+    consignmentsUpdate.mockResolvedValue({
+      id: 'c1',
+      customer: 'Meera',
+      deadline: '2026-12-20',
+      archived: true,
+      archived_at: '2026-12-05T10:00:00.000Z',
+    })
+
+    const mapped = await archiveConsignment('c1', '2026-12-05T10:00:00.000Z')
+
+    expect(consignmentsUpdate).toHaveBeenCalledWith('c1', {
+      archived: true,
+      archived_at: '2026-12-05T10:00:00.000Z',
+    })
+    expect(mapped.archived).toBe(true)
+    expect(mapped.archivedAt).toBe('2026-12-05T10:00:00.000Z')
+  })
+
+  it('defaults archived_at to the current time when omitted', async () => {
+    consignmentsUpdate.mockImplementation(async (id, data) => ({
+      id,
+      customer: 'Meera',
+      deadline: '2026-12-20',
+      ...data,
+    }))
+
+    await archiveConsignment('c1')
+
+    const payload = consignmentsUpdate.mock.calls[0][1]
+    expect(payload.archived).toBe(true)
+    expect(typeof payload.archived_at).toBe('string')
+    expect(Number.isNaN(Date.parse(payload.archived_at))).toBe(false)
+  })
+
+  it('does not touch PocketBase in fixtures/dev mode', async () => {
+    state.enabled = false
+    expect(await archiveConsignment('c1')).toBeNull()
+    expect(consignmentsUpdate).not.toHaveBeenCalled()
+  })
+})
+
+describe('restoreConsignment (L3)', () => {
+  it('clears archived and archived_at without touching order statuses', async () => {
+    consignmentsUpdate.mockResolvedValue({
+      id: 'c1',
+      customer: 'Meera',
+      deadline: '2026-12-20',
+      archived: false,
+      archived_at: null,
+    })
+
+    const mapped = await restoreConsignment('c1')
+
+    expect(consignmentsUpdate).toHaveBeenCalledWith('c1', { archived: false, archived_at: null })
+    expect(mapped.archived).toBe(false)
+    expect(mapped.archivedAt).toBeNull()
+  })
+
+  it('does not touch PocketBase in fixtures/dev mode', async () => {
+    state.enabled = false
+    expect(await restoreConsignment('c1')).toBeNull()
+    expect(consignmentsUpdate).not.toHaveBeenCalled()
+  })
+})
+
+describe('listArchivedConsignments (L3)', () => {
+  it('fetches archived=true sorted by newest archived_at and loads their orders', async () => {
+    consignmentsQuery.mockResolvedValue([
+      {
+        id: 'c2',
+        customer: 'Archived B',
+        deadline: '2026-12-21',
+        archived: true,
+        archived_at: '2026-12-05 10:00:00.000Z',
+      },
+      {
+        id: 'c1',
+        customer: 'Archived A',
+        deadline: '2026-12-20',
+        archived: true,
+        archived_at: '2026-12-04 10:00:00.000Z',
+      },
+    ])
+    ordersQuery.mockResolvedValue([
+      { id: 'o1', title: 'Blouse', status: 'FINISHED', consignment: 'c1' },
+      { id: 'o2', title: 'Kurta', status: 'FINISHED', consignment: 'c2' },
+    ])
+
+    const result = await listArchivedConsignments()
+
+    expect(consignmentsQuery).toHaveBeenCalledWith({
+      filter: 'archived = true',
+      sort: '-archived_at',
+    })
+    const orderCall = ordersQuery.mock.calls[0][0]
+    expect(orderCall.filter).toContain('consignment.id = "c2"')
+    expect(orderCall.filter).toContain('consignment.id = "c1"')
+    expect(orderCall.sort).toBe('created')
+    expect(result.map((c) => c.id)).toEqual(['c2', 'c1'])
+    expect(result[0].archivedAt).toBe('2026-12-05 10:00:00.000Z')
+    expect(result[0].orders.map((o) => o.id)).toEqual(['o2'])
+  })
+
+  it('returns an empty list and skips the orders query when nothing is archived', async () => {
+    consignmentsQuery.mockResolvedValue([])
+    expect(await listArchivedConsignments()).toEqual([])
+    expect(ordersQuery).not.toHaveBeenCalled()
+  })
+
+  it('does not touch PocketBase in fixtures/dev mode', async () => {
+    state.enabled = false
+    expect(await listArchivedConsignments()).toBeNull()
+    expect(consignmentsQuery).not.toHaveBeenCalled()
+    expect(ordersQuery).not.toHaveBeenCalled()
   })
 })

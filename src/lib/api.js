@@ -42,6 +42,8 @@ export function mapConsignment(c, orders) {
     consignmentText: c.consignmentText ?? '',
     deadline: c.deadline,
     archived: c.archived,
+    readyAt: c.ready_at ?? null,
+    archivedAt: c.archived_at ?? null,
     orders: orders.filter((o) => relationId(o.consignment) === c.id).map(mapOrder),
   }
 }
@@ -57,6 +59,43 @@ export async function listActiveConsignments() {
   const orderFilter = `(${consignments.map((c) => `consignment.id = "${c.id}"`).join(' || ')})`
   const orders = await pb.collection('orders').getFullList({ filter: orderFilter, sort: 'created' })
   return consignments.map((c) => mapConsignment(c, orders))
+}
+
+export async function listArchivedConsignments() {
+  if (!canUsePocketBase()) return null
+  const consignments = await pb
+    .collection('consignments')
+    .getFullList({ filter: 'archived = true', sort: '-archived_at' })
+
+  if (consignments.length === 0) return []
+
+  const orderFilter = `(${consignments.map((c) => `consignment.id = "${c.id}"`).join(' || ')})`
+  const orders = await pb.collection('orders').getFullList({ filter: orderFilter, sort: 'created' })
+  return consignments.map((c) => mapConsignment(c, orders))
+}
+
+export async function setConsignmentReadyAt(id, isoOrNull) {
+  if (!canUsePocketBase()) return null
+  const updated = await pb.collection('consignments').update(id, { ready_at: isoOrNull ?? null })
+  return mapConsignment(updated, [])
+}
+
+export async function archiveConsignment(id, nowIso = new Date().toISOString()) {
+  if (!canUsePocketBase()) return null
+  const updated = await pb.collection('consignments').update(id, {
+    archived: true,
+    archived_at: nowIso,
+  })
+  return mapConsignment(updated, [])
+}
+
+export async function restoreConsignment(id) {
+  if (!canUsePocketBase()) return null
+  const updated = await pb.collection('consignments').update(id, {
+    archived: false,
+    archived_at: null,
+  })
+  return mapConsignment(updated, [])
 }
 
 export async function updateOrderStatus(orderId, status) {
