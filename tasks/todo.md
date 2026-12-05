@@ -152,23 +152,23 @@ Source spec: `spec/SPEC-customers.md` · Plan: `tasks/plan.md` § Slice 2 — R1
 
 Source spec: `spec/SPEC-lifecycle.md` · Plan: `tasks/plan.md` § Slice 2 — R1 Lifecycle
 
-- [ ] Task L1: Additive `ready_at`/`archived_at` migration + backfill
+- [x] Task L1: Additive `ready_at`/`archived_at` migration + backfill
   - Acceptance: fresh + legacy DB up/down; archived/all-finished rows timestamped; no data loss
   - Verify: temp PB up/down/up
   - Dependencies: None · Files: `pb_migrations/`, `scripts/`
 
-- [ ] Task L2: `src/lib/lifecycle.js` guards/helpers (TDD)
+- [x] Task L2: `src/lib/lifecycle.js` guards/helpers (TDD)
   - Acceptance: `canArchive` rejects not-ready; ready timestamp set/clear; restore clears archived_at
   - Verify: `npm test`
   - Dependencies: None · Files: `src/lib/lifecycle.js`, test
 
-- [ ] Task L3: Lifecycle API helpers
+- [x] Task L3: Lifecycle API helpers
   - Acceptance: map readyAt/archivedAt; setReadyAt/archive/restore/listArchived; fixtures safe
   - Verify: `npm test`
   - Dependencies: L1, L2 · Files: `src/lib/api.js`, `api.test.js`
 
 ### Checkpoint: Data foundation
-- [ ] Migration verified; libs/API green; build passes
+- [x] Migration verified; libs/API green; build passes
 
 - [ ] Task L4: Toast action support (Undo)
   - Acceptance: optional action button runs callback + dismisses; existing toasts unchanged
