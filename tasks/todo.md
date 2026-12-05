@@ -129,7 +129,7 @@ Source spec: `spec/SPEC-customers.md` · Plan: `tasks/plan.md` § Slice 2 — R1
   - Files: `src/components/CreateModal.jsx`, `src/components/CustomerSections.jsx`, tests
 
 ### Checkpoint: Create flow
-- [ ] Repeat-customer auto-fill works end-to-end; tests + build green; Human eyeball
+- [x] Repeat-customer auto-fill works end-to-end; tests + build green; Human approved ("proceed to next task")
 
 - [x] Task C5: Drawer two sections + profile edit/apply
   - Acceptance: both sections render; profile read-only until Edit profile; profile edits future-only; Apply copies current text; keyboard accessible; no measurement grid
@@ -144,4 +144,4 @@ Source spec: `spec/SPEC-customers.md` · Plan: `tasks/plan.md` § Slice 2 — R1
   - Files: `scripts/`, docs
 
 ### Checkpoint: Complete (R1 Customers)
-- [x] Spec success criteria 1–8 met (reviewer 58/58, axe 0); **Human eyeball pending**; then `lifecycle`
+- [x] Spec success criteria 1–8 met (reviewer 58/58, axe 0); **Human sign-off 2026-12-05** ("proceed to next task")
