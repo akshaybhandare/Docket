@@ -34,11 +34,11 @@ Reviewer/Fixer rules of engagement stay authoritative in
 
 ## Current snapshot
 
-- `HEAD`: `3beac82` · working tree **clean** (baseline committed via O-1)
-- Gates at last check: `npm test` **72 passed** · lint clean · build pass
+- `HEAD`: `d1da330` · working tree **clean** (all fixes + docs committed)
+- Gates at last check: `npm test` **111 passed** · lint clean · build pass
 - Manual repro: `npm run dev` → http://localhost:5173 (create consignment w/
   photo → click row → preview)
-- Open: **R-016** (Required), **R-017**/**R-018** (Optional), Tasks 11–12
+- Open: **none** — all R-ids VERIFIED; **O-7 (Task 12) awaiting Human sign-off**
 - Closed this round (Human): R-011 WONTFIX, R-012 deferred to perf slice, R-013
   closed as FYI
 
@@ -70,9 +70,12 @@ State: `HEAD 924145d`; **R-019 FIXED @ `8bd7ba1`** (axe light = 0, 92 tests);
 | R-018 | Optional | VERIFIED | reviewer | `3f4c1ea` |
 | R-019 | Required | VERIFIED | reviewer | `8bd7ba1`; axe light 0 |
 | O-8 / Task 11 | — | VERIFIED | code + reviewer | `36cf3d4`; light punch confirmed |
-| R-020 | Required | ASSIGNED → Code | code (claim first) | dark drawer 3 axe nodes |
-| R-021 | Required | ASSIGNED → Code | code (claim first) | row keyboard drill-in |
-| Task 12 | — | NEXT (after R-020/R-021) | Reviewer + Human | Final verification vs 10 criteria |
+| R-020 | Required | VERIFIED | reviewer | `be5de08`; dark drawer axe 0 |
+| R-021 | Required | VERIFIED | reviewer | `1d37a30`; keyboard drill-in |
+| R-022 | Optional | VERIFIED | reviewer | `bbbcbea`; migrate `up` + toggle docs |
+| R-023 | Optional | VERIFIED | reviewer | `bbbcbea`; live-PB smoke checklist |
+| R-024 | Optional | VERIFIED | reviewer | `b056ef7`; theme-color meta sync |
+| Task 12 / O-7 | — | **AWAITING HUMAN** | Human | Reviewer pre-check 10/10 PASS; needs sign-off |
 | O-8 | — | VERIFIED | reviewer | `369255b` verified via Task 11 @ `36cf3d4` |
 
 ---
@@ -287,3 +290,8 @@ Commit `feat(theme): add light theme with toggle, dark remains default`; reply
 - `2026-12-05 [Coordinator]` **R-021 VERIFIED** @ `1d37a30` — customer name is a native Open button (Enter/Space), focus restored on close; keyboard tests 17/17.
 - `2026-12-05 [Coordinator]` **R-022/R-023 FIXED** @ `bbbcbea` (README migrate `up`, theme toggle, live-PB smoke). **R-024 FIXED** @ `b056ef7` (theme-color meta sync). Gates: **111 tests**, lint, build green.
 - `2026-12-05 [Coordinator]` **Task 12 pre-check 1–10 PASS** (reviewer) + above fixes; Task 11/12 ticked in `tasks/todo.md`. Only **Human O-7 sign-off** remains.
+- `2026-12-05 [Reviewer]` VERIFIED R-022 @ `bbbcbea` — README documents `./pocketbase migrate up` (+ serve auto-migrates) and the light/dark toggle; clean-checkout sim applied all 3 migrations (exit 0, repo tree clean). Note: v0.40.6 bare `migrate` actually applies pending (not help), but `up` is canonical.
+- `2026-12-05 [Reviewer]` VERIFIED R-023 @ `bbbcbea` — README `### Live PocketBase smoke (before sign-off)` covers create+photo, drag persistence, standalone→attach, drawer add/remove photo, theme persistence; docs path accepted (Optional).
+- `2026-12-05 [Reviewer]` VERIFIED R-024 @ `b056ef7` — headless Brave/Chromium CDP: dark meta `#0C0C0F` → light `#F6F8F7` → dark `#0C0C0F`; persisted-light reload yields `data-theme=light` + meta `#F6F8F7`. Gates: 111 tests / lint clean / build pass.
+- `2026-12-05 [Coordinator]` **R-022/R-023/R-024 VERIFIED** @ `bbbcbea`/`b056ef7` — all R-ids now closed; gates 111 tests/lint/build green at `d1da330`. Work queue + snapshot updated.
+- `2026-12-05 [Coordinator]` **BLOCKED O-7 (Task 12)** — Question: run the README "Live PocketBase smoke" against a live `./pocketbase serve` and sign off Task 12 (checklist: `tasks/todo.md` / `master_review.md` Review log)? Everything else is green; stopping here per no-polling.

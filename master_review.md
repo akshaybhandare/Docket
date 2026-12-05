@@ -68,9 +68,9 @@ reproducing the fix.
 | R-019 | Required | Accessibility | Light theme fails WCAG AA: alpha-muted text (27 axe contrast nodes) | VERIFIED |
 | R-020 | Required | Accessibility | Dark drawer has 3 pre-existing axe contrast nodes (deferred) | VERIFIED `be5de08` |
 | R-021 | Required | Accessibility | Board rows open the drawer on click only — no keyboard drill-in (deferred) | VERIFIED `1d37a30` |
-| R-022 | Optional | Docs/Ops | README: `./pocketbase migrate` needs `up`; light/dark toggle not listed | FIXED `bbbcbea` |
-| R-023 | Optional | Testing | No repo-local PocketBase integration test; persistence criteria are mocked/manual | FIXED `bbbcbea` (docs path) |
-| R-024 | Optional | UX | Light theme leaves `<meta name="theme-color">` dark (mobile chrome) | FIXED `b056ef7` |
+| R-022 | Optional | Docs/Ops | README: `./pocketbase migrate` needs `up`; light/dark toggle not listed | VERIFIED `bbbcbea` |
+| R-023 | Optional | Testing | No repo-local PocketBase integration test; persistence criteria are mocked/manual | VERIFIED `bbbcbea` (docs path) |
+| R-024 | Optional | UX | Light theme leaves `<meta name="theme-color">` dark (mobile chrome) | VERIFIED `b056ef7` |
 
 ---
 
@@ -931,15 +931,18 @@ close; existing click/drag tests stay green.
 
 ### R-022 — README startup/status drift `Optional`
 
-**Status:** FIXED @ `bbbcbea`
+**Status:** VERIFIED @ `bbbcbea`
 **Owner:** coordinator · **Claimed:** 2026-12-05
 
 **Thread**
 - `2026-12-05 [Coordinator]` FIXED @ `bbbcbea`: migrate command corrected to `./pocketbase migrate up` (+ note `serve` auto-migrates); light/dark theme toggle added to "Current status".
+- `2026-12-05 [Reviewer]` VERIFIED @ `bbbcbea`: README now documents `./pocketbase migrate up` (+ serve auto-migrates) and the light/dark toggle. Clean-checkout sim (binary + `pb_migrations/`, no `pb_data/`) → `./pocketbase migrate up` applied all 3 migrations, exit 0; repo tree stayed clean. Premise nuance: in PocketBase v0.40.6 bare `./pocketbase migrate` actually applies pending migrations (it does **not** print help), but the documented `up` form is canonical and correct, so the README fix stands.
 
 **Evidence**
-- File: `README.md` (PocketBase section + Current status)
-- Ref: `bbbcbea`
+- File: `README.md:13-14` (toggle), `:31-33` (`migrate up` + serve), `:40-49` (smoke)
+- Command: `/tmp` clean-checkout sim → `./pocketbase migrate up` → `Applied 1765000000000_consignments.js`, `…1000_orders.js`, `…2000_system_timestamps.js` (exit 0)
+- Command: `./pocketbase migrate --help` lists `up`; `git status --short` clean after
+- Ref: `bbbcbea` (unchanged at HEAD `d1da330`)
 
 **Found in:** O-7 Task 12 pre-check @ `36cf3d4`
 
@@ -957,15 +960,16 @@ toggle is documented.
 
 ### R-023 — No repo-local PocketBase integration test `Optional`
 
-**Status:** FIXED @ `bbbcbea` (documentation path)
+**Status:** VERIFIED @ `bbbcbea` (documentation path)
 **Owner:** coordinator · **Claimed:** 2026-12-05
 
 **Thread**
 - `2026-12-05 [Coordinator]` FIXED @ `bbbcbea`: added a "Live PocketBase smoke" checklist to README covering create/photo, drag persistence, standalone→attach, drawer add/remove photo, and theme persistence. Chosen over a scripted temp-PB harness (Optional; Human may still want an automated e2e later).
+- `2026-12-05 [Reviewer]` VERIFIED @ `bbbcbea`: `README.md:40-49` heading `### Live PocketBase smoke (before sign-off)` present and covers all five required behaviours — (1) create consignment + photo/thumbnail/count, (2) drag lane → reload persisted, (3) standalone → attach → reload persists, (4) drawer add + remove photo → reload persists, (5) toggle + reload theme persists. Documentation path is acceptable for this Optional item.
 
 **Evidence**
-- File: `README.md` → `### Live PocketBase smoke (before sign-off)`
-- Ref: `bbbcbea`
+- File: `README.md:40-49` → `### Live PocketBase smoke (before sign-off)`
+- Ref: `bbbcbea` (unchanged at HEAD `d1da330`)
 
 **Found in:** O-7 Task 12 pre-check @ `36cf3d4`
 
@@ -984,16 +988,18 @@ persistence path end-to-end.
 
 ### R-024 — Light theme leaves `theme-color` meta dark `Optional`
 
-**Status:** FIXED @ `b056ef7`
+**Status:** VERIFIED @ `b056ef7`
 **Owner:** coordinator · **Claimed:** 2026-12-05
 
 **Thread**
 - `2026-12-05 [Coordinator]` FIXED @ `b056ef7`: `ThemeToggle.applyTheme` now syncs `<meta name="theme-color">` (`#0C0C0F` dark / `#F6F8F7` light); pre-hydration script updates it for light on first paint. Added a test.
+- `2026-12-05 [Reviewer]` VERIFIED @ `b056ef7`: source matches (`ThemeToggle.jsx:5,19-20`; `index.html:13-21` pre-hydration). Suite green incl. new `syncs the theme-color meta` case (6/6 in `ThemeToggle.test.jsx`, 111 full). Independently driven in headless Brave/Chromium via CDP on the built app: default dark meta `#0C0C0F` → toggle light meta `#F6F8F7` (aria-pressed true) → toggle dark meta `#0C0C0F` → reload with persisted light gives `data-theme=light` **and** meta `#F6F8F7` (pre-hydration path works).
 
 **Evidence**
-- Command: `npm test` → 111 passed (new `syncs the theme-color meta` case)
-- File/line: `src/components/ThemeToggle.jsx`, `index.html:13-21`
-- Ref: `b056ef7`
+- Command: `npm test` → 111 passed; `npx vitest run src/components/ThemeToggle.test.jsx` → 6 passed
+- Browser (Brave 157, headless CDP): `BEFORE meta=#0C0C0F`; `after click meta=#F6F8F7`; `after click meta=#0C0C0F`; `after reload(light) theme=light meta=#F6F8F7`
+- File/line: `src/components/ThemeToggle.jsx:5,15-27`, `index.html:13-21`, `src/components/ThemeToggle.test.jsx:50-64`
+- Ref: `b056ef7` (unchanged at HEAD `d1da330`)
 
 **Found in:** O-6a/O-7 review @ `36cf3d4`
 
