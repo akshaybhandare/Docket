@@ -16,6 +16,11 @@ const actionBtn =
 const ghostBtn =
   'rounded-none border-0 bg-transparent p-0 text-[11px] font-mono uppercase tracking-[0.12em] text-stone hover:text-ivory transition-colors disabled:opacity-60'
 
+// Header actions sit on the dark carbon band in both themes, so they use the
+// band-aware muted/text tokens instead of body `text-stone` (O-12B light AA).
+const bandGhostBtn =
+  'rounded-none border-0 bg-transparent p-0 text-[11px] font-mono uppercase tracking-[0.12em] text-bandMuted hover:text-bandText transition-colors disabled:opacity-60'
+
 const primaryBandBtn =
   'rounded-none border border-bandText bg-bandText px-3 py-1.5 text-[10px] font-mono uppercase tracking-[0.1em] text-carbon hover:bg-transparent hover:text-bandText transition-colors disabled:opacity-60'
 
@@ -554,7 +559,7 @@ export function DetailDrawer({
                   type="button"
                   onClick={requestCancel}
                   disabled={savingEdit}
-                  className={ghostBtn}
+                  className={bandGhostBtn}
                 >
                   Cancel
                 </button>

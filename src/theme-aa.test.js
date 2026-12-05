@@ -31,6 +31,61 @@ describe('R-019 light AA overrides', () => {
   })
 })
 
+function tokenFrom(block, name) {
+  const match = block.match(new RegExp(`--c-${name}:\\s*(\\d+)\\s+(\\d+)\\s+(\\d+)`))
+  if (!match) throw new Error(`missing token --c-${name}`)
+  return [Number(match[1]), Number(match[2]), Number(match[3])]
+}
+
+function luminance([r, g, b]) {
+  const channel = (v) => {
+    const c = v / 255
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  }
+  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+}
+
+function contrast(a, b) {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+  return (hi + 0.05) / (lo + 0.05)
+}
+
+function over(fg, alpha, bg) {
+  return fg.map((c, i) => Math.round(c * alpha + bg[i] * (1 - alpha)))
+}
+
+describe('O-12B light drawer-header edit actions', () => {
+  const drawerSrc = readFileSync(resolve(process.cwd(), 'src/components/DetailDrawer.jsx'), 'utf8')
+  const bandMuted = tokenFrom(lightBlock, 'band-muted')
+  const bandText = tokenFrom(lightBlock, 'band-text')
+  const carbon = tokenFrom(lightBlock, 'carbon')
+  const charcoal = tokenFrom(lightBlock, 'charcoal')
+  // The drawer header is a `bg-carbon/95` band over the drawer charcoal shell.
+  const headerBg = over(carbon, 0.95, charcoal)
+
+  it('uses a band-aware token for the header edit Cancel button', () => {
+    const match = drawerSrc.match(/const bandGhostBtn =\s*'([^']*)'/)
+    expect(match).not.toBeNull()
+    expect(match[1]).toContain('text-bandMuted')
+    expect(match[1]).not.toMatch(/\btext-stone\b/)
+  })
+
+  it('keeps the header edit Save button on band tokens', () => {
+    const match = drawerSrc.match(/const primaryBandBtn =\s*'([^']*)'/)
+    expect(match).not.toBeNull()
+    expect(match[1]).toContain('bg-bandText')
+    expect(match[1]).toContain('text-carbon')
+  })
+
+  it('passes AA for header Cancel (band-muted) on the light carbon band', () => {
+    expect(contrast(bandMuted, headerBg)).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('passes AA for header Save (carbon on band-text) in light', () => {
+    expect(contrast(carbon, bandText)).toBeGreaterThanOrEqual(4.5)
+  })
+})
+
 describe('Customer profile action links — light contrast guard', () => {
   it('does not alpha-mute action-link hover text (axe R-019/O-10B2)', () => {
     for (const file of ['src/components/DetailDrawer.jsx', 'src/components/CustomerSections.jsx']) {
