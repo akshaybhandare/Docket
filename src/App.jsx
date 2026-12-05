@@ -762,7 +762,9 @@ export default function App() {
 
   const drawerRemovePhoto = pbConfigured
     ? (orderId, filename, existing) =>
-        api.removeOrderPhoto(orderId, filename, existing).then((photos) => {
+        // Metadata-deleting path: removes the file reference *and* the
+        // matching `order_photos` row so no orphan rows survive (O-13B).
+        api.deleteOrderPhoto(orderId, filename, existing).then((photos) => {
           refresh()
           return photos
         })
