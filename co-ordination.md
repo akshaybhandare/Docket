@@ -38,7 +38,7 @@ Reviewer/Fixer rules of engagement stay authoritative in
 - Gates at last check: `npm test` **111 passed** · lint clean · build pass
 - Manual repro: `npm run dev` → http://localhost:5173 (create consignment w/
   photo → click row → preview)
-- Open: **none** — all R-ids VERIFIED; **O-7 (Task 12) awaiting Human sign-off**
+- Open: **R-025** (Required, light v2 character); O-7/Task 12 sign-off blocked on it
 - Closed this round (Human): R-011 WONTFIX, R-012 deferred to perf slice, R-013
   closed as FYI
 
@@ -75,7 +75,8 @@ State: `HEAD 924145d`; **R-019 FIXED @ `8bd7ba1`** (axe light = 0, 92 tests);
 | R-022 | Optional | VERIFIED | reviewer | `bbbcbea`; migrate `up` + toggle docs |
 | R-023 | Optional | VERIFIED | reviewer | `bbbcbea`; live-PB smoke checklist |
 | R-024 | Optional | VERIFIED | reviewer | `b056ef7`; theme-color meta sync |
-| Task 12 / O-7 | — | **AWAITING HUMAN** | Human | Reviewer pre-check 10/10 PASS; needs sign-off |
+| R-025 | Required | ASSIGNED → Code | code (claim first) | light v2 character pass; O-9 |
+| Task 12 / O-7 | — | **BLOCKED BY R-025** | Human | sign-off waits on light v2 |
 | O-8 | — | VERIFIED | reviewer | `369255b` verified via Task 11 @ `36cf3d4` |
 
 ---
@@ -225,6 +226,29 @@ manual pass over board/row/modal/drawer/toast in both themes and after reload.
 Commit `feat(theme): add light theme with toggle, dark remains default`; reply
 `FIXED O-8 @ <ref>`. Revert point if undesired: `3beac82` (dark-only baseline).
 
+### O-9 · R-025 light-theme character (v2) — **Code**
+Human: light mode is still **boring** — no personality/focal hierarchy. This is
+now the only blocker to O-7 sign-off.
+
+- **Read first:** `teenage-engineering-design.md` § **Light-theme character (v2)**
+  (in full) + § Light-theme punch; `master_review.md` R-025.
+- **Keep:** 0 radius, flat (**no shadows/glows/gradients**), hairline type, amber
+  rationed to warnings, dark **pixel-identical**, AA, no new deps.
+- **P0 (do first, commit):** carbon lane index bars; editorial masthead + stamped
+  date + square theme key; card anatomy (index stripe, mono code, serif name,
+  solid state stamp, segmented tick ruler); SVG paper grid + registration ticks;
+  ruled empty lanes.
+- **P1 (second commit):** KPI instrument readouts (44–48px tabular, amber only on
+  due-48h); square catalogue tabs; stamp badges with glyphs; drawer/modal parity;
+  tabular numerals everywhere.
+- **CSS-first**, minimal JSX; update tests only for intentional markup. Invoke
+  `frontend-ui-engineering` (+ `accessibility-engineering` for the AA check).
+- **Verify:** gates; axe light = 0 (board/drawer/modal); dark screenshot diff vs
+  `9e6d365` = 0; light radius/shadow/gradient = 0; contrast stddev ≥64; shots in
+  `review-artifacts/theme/v2/`.
+- Commit `feat(R-025): catalogue-editorial light theme` (P0 + P1 may be two
+  commits); reply `FIXED R-025 @ <ref>` with applied/deferred list + gate counts.
+
 ## Reply format
 
 ```
@@ -297,3 +321,5 @@ Commit `feat(theme): add light theme with toggle, dark remains default`; reply
 - `2026-12-05 [Coordinator]` **R-022/R-023/R-024 VERIFIED** @ `bbbcbea`/`b056ef7` — all R-ids now closed; gates 111 tests/lint/build green at `d1da330`. Work queue + snapshot updated.
 - `2026-12-05 [Coordinator]` **BLOCKED O-7 (Task 12)** — Question: run the README "Live PocketBase smoke" against a live `./pocketbase serve` and sign off Task 12 (checklist: `tasks/todo.md` / `master_review.md` Review log)? Everything else is green; stopping here per no-polling.
 - `2026-12-05 [Coordinator]` Live-PB smoke evidence landed (5/5 PASS, throwaway `:8091`, repo `pb_data/` untouched; artifacts `review-artifacts/smoke/`). **O-7/Task 12 now needs only the Human's formal sign-off** — reply PASS/FAIL; no code work remains.
+- `2026-12-05 [Human]` Light mode still boring — no personality/focal hierarchy; "read front-end design skill".
+- `2026-12-05 [Coordinator]` Read `frontend-ui-engineering`; audited the light build. Opened **R-025** (Required) + **O-9**: authored **Light-theme character (v2)** contract in `teenage-engineering-design.md` (carbon lane index bars, editorial masthead, card anatomy, paper grid/registration ticks, ruled empty lanes; KPI readouts, catalogue tabs, stamp badges). Dark untouched, 0 radius/flat/AA. O-7 sign-off now blocked by R-025. Code: claim + P0 commit first, then P1.

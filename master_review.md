@@ -71,6 +71,7 @@ reproducing the fix.
 | R-022 | Optional | Docs/Ops | README: `./pocketbase migrate` needs `up`; light/dark toggle not listed | VERIFIED `bbbcbea` |
 | R-023 | Optional | Testing | No repo-local PocketBase integration test; persistence criteria are mocked/manual | VERIFIED `bbbcbea` (docs path) |
 | R-024 | Optional | UX | Light theme leaves `<meta name="theme-color">` dark (mobile chrome) | VERIFIED `b056ef7` |
+| R-025 | Required | UX/design | Light mode still reads flat/boring — no catalogue character, rhythm, or focal hierarchy | OPEN (assigned → Code) |
 
 ---
 
@@ -1019,6 +1020,40 @@ browser chrome remains dark against the light UI.
 
 **Fix:** update the meta on theme change (or provide a light media/JS variant).
 **Verification:** mobile/emulated chrome matches the active theme.
+
+---
+
+### R-025 — Light mode still reads flat/boring `Required`
+
+**Status:** OPEN (assigned → Code)
+**Owner:** code · **Claimed:** —
+
+**Thread**
+- `2026-12-05 [Human]` After the punch pass, light mode is still boring: no
+  personality, no focal point, reads as a generic white card grid.
+- `2026-12-05 [Coordinator]` Authored the **Light-theme character (v2)** contract in
+  `teenage-engineering-design.md` (P0: carbon lane index bars, editorial masthead,
+  card anatomy with index stripes + serif names + state stamps + segmented tick
+  rulers, paper grid + registration ticks, ruled empty lanes; P1: KPI readouts,
+  catalogue tabs, stamp badges, drawer/modal parity). Keep 0 radius / flat / no
+  shadows / no gradients / amber rationed / dark untouched / AA.
+
+**Found in:** Human review of the shipped light theme (post Task 11, HEAD `9e6d365`)
+
+The punch pass fixed contrast but not character. Light mode has:
+- no dark rhythm beyond the KPI band (three floating lane labels, no structure);
+- uniform white rectangles (cards, empty lanes) with no editorial hierarchy;
+- pill-shaped badges/bars that contradict the printed-catalogue idea;
+- no typographic contrast between record codes, names, and instrument numerals.
+
+**Fix:** implement the **Light-theme character (v2)** section in
+`teenage-engineering-design.md` in two thin slices (P0 then P1). CSS-first; keep
+markup changes minimal and accessible; no new deps.
+
+**Verification:** before/after screenshots both themes at 1440×900
+(`review-artifacts/theme/v2/`); dark pixel-identical vs `9e6d365`; light has 0
+radius/0 shadow/0 gradient; axe light = 0 (board, drawer, modal); contrast stddev
+≥64; `npm test && npm run lint && npm run build` green.
 
 ---
 

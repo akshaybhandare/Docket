@@ -315,6 +315,85 @@ shadows, hairline structure, amber rationed) but add decisive contrast:
 
 ---
 
+## Light-theme character (v2) — catalogue editorial
+
+Human feedback after the punch pass: light mode is still **boring** — correct but
+flat, a generic white card grid with no personality or focal point. Keep every TE
+constraint (0 radius, **flat: no shadows/glows/gradients**, hairline type, amber
+rationed to warnings, dark untouched, AA). The fix is **composition, rhythm, and
+editorial typography — not chrome**.
+
+**Reference evidence:** teenage engineering industrial catalogue + workshop
+instrument panel — printed index numbers, mono micro-labels, ruled fields, stamped
+status blocks, tabular numerals, one carbon plane per screen, deliberate ink
+rules. Use as evidence, not as a template.
+
+### P0 — the four moves that create character
+
+1. **Carbon lane index bars.** Board head becomes a catalogue rule: the customer
+   column stays ink-on-canvas with an ink underline; each status column gets a
+   full-width `#0f0e12` bar (28–32px) containing a mono index (`01` `02` `03`) in
+   band-muted, the uppercase lane label in band text, and a square count chip.
+   This gives the page a dark horizontal rhythm instead of three floating labels.
+2. **Editorial masthead.** Keep the serif wordmark, add a mono catalogue line
+   (`CAT. 01 / WORKSHOP EDITION / DEC 2026`), render the date as a stamped square
+   (ink block, band-text type), and make the theme toggle a square catalogue key
+   with a visible `LIGHT`/`DARK` mono label. An ink rule closes the masthead.
+3. **Card anatomy.** Consignment panel: 4px left ink index stripe, mono code
+   (`#AT-101`) at 11px/400 tracking, customer name in editorial serif 28px/300,
+   deadline as a **solid square stamp** in its state tone with uppercase mono, and
+   progress as a **segmented tick ruler** (`02/04` tabular) instead of a rounded
+   bar. Order cards: 3px left status stripe (YET = steel, IN PROGRESS = ink,
+   FINISHED = sage), mono lane index at the corner, title 15–16px/400, no pills.
+4. **Paper grid + registration ticks.** Canvas gets a crisp 24px SVG line grid
+   (`rgba(0,0,0,0.045)`), **SVG data-URI only — never a CSS gradient**, plus 8px
+   corner registration ticks on the board frame. Empty lanes become ruled slots
+   with a quiet `— EMPTY —` mono label and a `DROP` tab, not giant identical white
+   boxes.
+
+### P1 — finish
+
+5. **KPI readouts.** Each cell: mono indexed label (`01 ACTIVE CONSIGNMENTS`),
+   44–48px tabular numeral, 3-tick rule beneath. Amber only on Due-Within-48h
+   (solid `#f0a800` numeral + 2px amber top rule on that cell).
+6. **Filters as catalogue tabs.** Square tabs separated by steel hairlines;
+   active = solid ink + band text; include counts. No pills.
+7. **Status stamps.** Solid tone block + glyph (`!` due/overdue, `✓` ready) +
+   uppercase mono + 1px ink keyline. No rotation, no translucent fills.
+8. **Numerals.** `font-variant-numeric: tabular-nums` on every count/date/KPI;
+   mono 400 for ≤13px labels; serif 300 at ≥28px. Keep body left-aligned.
+9. **Motion.** 120–160ms, transform/opacity only, no layout shift; respect
+   `prefers-reduced-motion`.
+10. **Drawer/modal parity.** Carbon header, mono record code, ruled sections,
+    square photo frames with 1px ink keyline. Same language, no new rounding.
+
+### Hard rejects
+
+Gradients of any kind (including "subtle"), shadows/glows, rounded corners,
+glass/blur cards, purple/indigo, color-only state, uniform oversized padding,
+stock card-grid sameness, placeholder copy.
+
+### Token rules
+
+No raw hex in components. Add light-only tokens for paper/rule/stamp in
+`:root` + `[data-theme='light']` and `tailwind.config.js` if a utility is needed.
+Grid/ticks are SVG data-URIs, **not** `repeating-linear-gradient`.
+
+### Acceptance
+
+- Dark is **pixel-identical** vs `9e6d365`; every change scoped
+  `[data-theme='light']`.
+- Light reads with hierarchy at a glance: ink masthead → carbon KPI band → carbon
+  lane index bars → white cards with serif names, mono codes, state stamps →
+  segmented rulers. Contrast stddev must beat the punch baseline (≥64).
+- 0 radius, 0 shadow, 0 gradient in light; axe **light = 0** (board, drawer,
+  modal); AA (4.5 body / 3 UI-large); keyboard/focus unchanged.
+- Existing behaviour unchanged; update tests only for intentional markup.
+- Before/after screenshots for **both** themes at 1440×900 under
+  `review-artifacts/theme/v2/`.
+
+---
+
 ## Application notes (StitchTracker)
 
 This file is the **design source of truth for the light theme only**. The current
