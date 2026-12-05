@@ -367,3 +367,4 @@ Sources: `spec/SPEC-customers.md` (approved), `spec/capability-map.md`,
 - `2026-12-05 [Coordinator]` **R-031 fixed** @ `80fd566` — the garment title input was collapsing to ~30px because the row reused `w-full`; the date input took the row. Title now `min-w-0 flex-1` (~397px visible), date fixed `w-36`. Gates 172 tests/lint/build. Screenshot `review-artifacts/slice2/customers/light-create-modal-fixed.png`.
 - `2026-12-05 [Human]` R1 Customers approved — "proceed to next task."
 - `2026-12-05 [Coordinator]` R1 Customers closed. Next module: **lifecycle** (manual Archive only when Ready, Restore to active, Undo; no auto-archive) per the approved map.
+- `2026-12-05 [Coordinator]` R1 Customers signed off. Wrote **`spec/SPEC-lifecycle.md`**: persisted `ready_at`/`archived_at`, Archive only when Ready + Undo (8s), Archive screen with text/date/customer filter + Restore to active, no auto-archive. Awaiting Human review; then plan/tasks → implementation.
