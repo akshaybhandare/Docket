@@ -229,8 +229,9 @@ export function CreateModal({
     })
   }
 
-  const inputClass =
-    'w-full px-3.5 py-2.5 rounded-xl bg-obsidian border hairline text-sm text-ivory placeholder:text-stone/50 focus:outline-none focus:border-terracotta/60 transition-colors'
+  const inputBaseClass =
+    'px-3.5 py-2.5 rounded-xl bg-obsidian border hairline text-sm text-ivory placeholder:text-stone/50 focus:outline-none focus:border-terracotta/60 transition-colors'
+  const inputClass = `${inputBaseClass} w-full`
 
   return (
     <div
@@ -403,7 +404,7 @@ export function CreateModal({
                       onChange={(e) => update(row.key, { title: e.target.value })}
                       placeholder="Garment title (e.g., Zari Silk Blouse)"
                       aria-label="Garment title"
-                      className={`${inputClass} flex-1`}
+                      className={`${inputBaseClass} min-w-0 flex-1`}
                     />
                     <input
                       type="date"
@@ -411,7 +412,7 @@ export function CreateModal({
                       aria-label="Garment deadline"
                       value={row.deadline}
                       onChange={(e) => update(row.key, { deadline: e.target.value })}
-                      className={`${inputClass} w-36 font-mono`}
+                      className={`${inputBaseClass} w-36 shrink-0 font-mono`}
                     />
                     <button
                       type="button"
