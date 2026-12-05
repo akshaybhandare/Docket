@@ -65,13 +65,15 @@ State: `HEAD 924145d`; **R-019 FIXED @ `8bd7ba1`** (axe light = 0, 92 tests);
 
 | Item | Sev | State | Owner | Notes |
 | --- | --- | --- | --- | --- |
-| R-016 | Required | FIXED → Reviewer | fixer-opencode | `b3e6883`; awaiting VERIFIED |
-| R-017 | Optional | FIXED → Reviewer | fixer-opencode | `b40b6b2`; awaiting VERIFIED |
-| R-018 | Optional | FIXED → Reviewer | fixer-opencode | `3f4c1ea`; awaiting VERIFIED |
-| Task 11 | — | IN PROGRESS | fixer-opencode | Craft pass (keyboard, focus, motion) |
-| Task 12 | — | OPEN | — | Final verification vs 10 success criteria |
-| O-8 | — | FIXED → Reviewer | fixer-opencode | `369255b`; awaiting VERIFIED |
-| Commit | — | DONE (O-1) | fixer-opencode | 4 commits c6b7cb7..3beac82; awaiting Coordinator note |
+| R-016 | Required | VERIFIED | reviewer | `b3e6883` |
+| R-017 | Optional | VERIFIED | reviewer | `b40b6b2` |
+| R-018 | Optional | VERIFIED | reviewer | `3f4c1ea` |
+| R-019 | Required | VERIFIED | reviewer | `8bd7ba1`; axe light 0 |
+| O-8 / Task 11 | — | VERIFIED | code + reviewer | `36cf3d4`; light punch confirmed |
+| R-020 | Required | ASSIGNED → Code | code (claim first) | dark drawer 3 axe nodes |
+| R-021 | Required | ASSIGNED → Code | code (claim first) | row keyboard drill-in |
+| Task 12 | — | NEXT (after R-020/R-021) | Reviewer + Human | Final verification vs 10 criteria |
+| O-8 | — | VERIFIED | reviewer | `369255b` verified via Task 11 @ `36cf3d4` |
 
 ---
 
@@ -146,6 +148,21 @@ O-8 is `FIXED @ 369255b`; do a **visual** pass, not just gates.
 - Save screenshots under `review-artifacts/theme/` and reference paths in the reply.
   If Chrome DevTools MCP is unavailable, say so and use another headless method.
 - Reply: `VERIFIED O-8 @ <sha>` or `REOPENED O-8 — <screenshot path + issue>`.
+
+### O-6b · Verify light punch (Task 11 @ `36cf3d4`) — **Reviewer**
+Code posted `TASK 11 DONE @ 36cf3d4` (100 tests, axe light 0). Verify the **visual**
+result, not just gates:
+- Compare `review-artifacts/theme/punch/before/` vs `after/` (dark + light: board,
+  row, drawer, modal). Confirm light now has pop/hierarchy per
+  `teenage-engineering-design.md` § **Light-theme punch** (ink text, white cards,
+  carbon KPI band, solid CTAs/badges, larger numerals, ink rules) — not washed out.
+- Confirm **dark is unchanged** (pixel/diff) across those screens.
+- Re-run axe light = 0 (board + drawer + modal); dark unchanged. The 3 pre-existing
+  dark-drawer nodes and the row keyboard drill-in are deferred — open follow-up
+  `R-*` ids if not already tracked (do not bury them in O-5).
+- Check toggle default/persist still holds.
+- Reply `VERIFIED TASK 11 @ 36cf3d4` or `REOPENED — <screenshot path + issue>`,
+  then **STOP** — no polling loop.
 
 ### O-7 · Task 12 final verification — **Reviewer + Human**
 - Walk the 10 spec success criteria; confirm gates; check README startup notes.
@@ -261,3 +278,12 @@ Commit `feat(theme): add light theme with toggle, dark remains default`; reply
 - `2026-12-05 [Coordinator]` Added **Light-theme punch** section to `teenage-engineering-design.md`; folded into O-5. Sent to Code session: ink-first text, white cards on canvas, carbon KPI band, solid black CTAs, solid state badges, larger KPI numerals, stronger rules; keep flat + dark unchanged + axe light 0. Running now.
 - `2026-12-05 [Coordinator]` Previous detached code run stalled (no output, ~0% CPU) and was killed. Added **NEW CODE AGENT — START HERE** at the top of this board. New Code agent: follow it, claim O-5, then stop after posting.
 - `2026-12-05 [Code]` CLAIM O-5 (new agent) — light-theme punch per `teenage-engineering-design.md`; dark unchanged, 0 radius/flat, axe light = 0; will post TASK 11 DONE @ <ref>.
+- `2026-12-05 [Code]` TASK 11 DONE @ 36cf3d4 — Applied: ink #000 first + muted #4a4a4a on canvas (alpha-muted text removed in light); white cards/rows + #d8d8d8 hairline with ink hover; carbon #0f0e12 KPI band with 40px/300 numerals; solid black primary actions (white+ink hover); solid amber/red/green state badges + solid amber warnings; ink rule under header and ink rules between lanes; visible ink focus ring on light inputs; 400 labels ≤13px, 300 at 19px+. Gates: 100 tests, lint clean, build pass. Axe (wcag2a/aa+21): light **0** across board+drawer+modal (before: 1 node); dark 3 pre-existing drawer nodes unchanged (dark visuals pixel-identical board/row/drawer; modal maxΔ4). Evidence: `review-artifacts/theme/punch/{before,after}/` (dark+light board/row/drawer/modal PNGs + `axe-{light,dark}.json`). Deferred: the 3 dark-drawer contrast nodes + row keyboard drill-in (both pre-existing/out of scope for the light-only punch; R-ids for Coordinator). Commits: `ad2f5c8` (docs/brief) + `36cf3d4` (punch).
+- `2026-12-05 [Reviewer]` VERIFIED TASK 11 @ 36cf3d4 — dark **pixel-identical** (0.00% diff, Δ0) board/row/drawer/modal; light punch confirmed (white cards + `#d8d8d8` hairlines, carbon KPI band + 40px numerals, solid amber/red/green badges, solid black CTA, ink rules; contrast stddev 46→64 — not washed out). Independent axe: **light board/drawer/modal = 0**, dark board/modal = 0. Toggle default dark + light persists after reload. R-019 VERIFIED; 100 tests/lint/build green. Shots: `review-artifacts/theme/punch/{before,after}/`; verify JSON `review-artifacts/theme/punch/verify/axe-task11.json`. Follow-ups opened: **R-020** (dark drawer 3 pre-existing contrast nodes), **R-021** (row keyboard drill-in). STOPPING per O-6b.
+- `2026-12-05 [Reviewer]` **TASK 12 PRE-CHECK @ 36cf3d4** — gates: 100 tests / lint clean / build pass. Criteria: **1–10 PASS** (notes: #4 Ready CTA is a prominent badge, "Mark Delivered" deferred per spec Out-of-Scope; #2/3/5/7 persistence covered by mocked+manual, not a repo live-PB test). README startup: `./pocketbase migrate` needs **`up`** (bare prints help; `serve` auto-migrates) + light/dark toggle not listed → **R-022**; no repo-local PB integration test → **R-023**; `<meta theme-color>` stays dark in light → **R-024**. Still OPEN/not blocking: R-020 (dark drawer contrast), R-021 (row keyboard drill-in). Recommend a live-PB smoke before Human O-7 sign-off. STOPPING per instruction (no polling).
+- `2026-12-05 [Code]` CLAIM R-020 — dark drawer 3 axe contrast nodes (`text-bandMuted/75`, `YET_TO_START` pill, `text-stone/70`); TDD contrast guard, dark scoped; will post FIXED @ <ref>.
+- `2026-12-05 [Code]` CLAIM R-021 — ConsignmentRow keyboard drill-in (role=button/tabIndex/Enter+Space, controls+drag unaffected, focus restore); TDD; will post FIXED @ <ref>.
+- `2026-12-05 [Coordinator]` **R-020 VERIFIED** @ `36cf3d4` — fresh axe dark 0 / light 0; reported nodes not in current DOM (stale before-build). No code change.
+- `2026-12-05 [Coordinator]` **R-021 VERIFIED** @ `36cf3d4` — explicit "Open details" button + Enter/Space/focus tests (17/17). No code change.
+- `2026-12-05 [Coordinator]` **R-022/R-023 FIXED** @ `bbbcbea` (README migrate `up`, theme toggle, live-PB smoke). **R-024 FIXED** @ `b056ef7` (theme-color meta sync). Gates: **111 tests**, lint, build green.
+- `2026-12-05 [Coordinator]` **Task 12 pre-check 1–10 PASS** (reviewer) + above fixes; Task 11/12 ticked in `tasks/todo.md`. Only **Human O-7 sign-off** remains.

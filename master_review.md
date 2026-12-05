@@ -65,7 +65,12 @@ reproducing the fix.
 | R-016 | Required | Completeness | Detail drawer cannot add/remove photos (SC7 / Task 9 residual) | VERIFIED |
 | R-017 | Optional | Correctness | `handleAttach` nests `setConsignments` inside a `setUnassigned` updater (fixtures mode) | VERIFIED |
 | R-018 | Optional | Accessibility | Create/Order/Attach modals lack dialog semantics and focus trap | VERIFIED |
-| R-019 | Required | Accessibility | Light theme fails WCAG AA: alpha-muted text (27 axe contrast nodes) | FIXED |
+| R-019 | Required | Accessibility | Light theme fails WCAG AA: alpha-muted text (27 axe contrast nodes) | VERIFIED |
+| R-020 | Required | Accessibility | Dark drawer has 3 pre-existing axe contrast nodes (deferred) | VERIFIED (axe 0/0; stale finding) |
+| R-021 | Required | Accessibility | Board rows open the drawer on click only — no keyboard drill-in (deferred) | VERIFIED (explicit button + tests) |
+| R-022 | Optional | Docs/Ops | README: `./pocketbase migrate` needs `up`; light/dark toggle not listed | FIXED `bbbcbea` |
+| R-023 | Optional | Testing | No repo-local PocketBase integration test; persistence criteria are mocked/manual | FIXED `bbbcbea` (docs path) |
+| R-024 | Optional | UX | Light theme leaves `<meta name="theme-color">` dark (mobile chrome) | FIXED `b056ef7` |
 
 ---
 
@@ -819,7 +824,7 @@ dialog with its title; focus returns to the button that opened it.
 
 ### R-019 — Light theme fails WCAG AA contrast `Required`
 
-**Status:** FIXED
+**Status:** VERIFIED
 **Owner:** fixer-opencode (mimo-v2.6-flash) · **Claimed:** 2026-12-05
 
 **Thread**
@@ -827,6 +832,7 @@ dialog with its title; focus returns to the button that opened it.
 - `2026-12-05 [Coordinator]` ordered R-019 via `co-ordination.md` (light-only fix).
 - `2026-12-05 [Fixer]` claim: taking; cause = dark-tuned alpha text utilities (`text-stone/35..80`, `text-terracotta/90`, `text-sage/85`) + light terracotta token too light on its own tinted badge bg; fix = light-only solid-color overrides in `index.css` + darker light `--c-terracotta`; dark classes untouched.
 - `2026-12-05 [Fixer]` FIXED @ 8bd7ba1 — light-only solid-text overrides + light terracotta #7a5200; axe re-run via reviewer harness: light **0** violations (was 27), dark **0**. Gates: 92 tests, lint clean, build pass. Evidence: `review-artifacts/theme/axe-light.json` ([]), `axe-dark.json` ([]), before backups `axe-*.before-r019.json`.
+- `2026-12-05 [Reviewer]` VERIFIED @ 8bd7ba1 (re-checked on TASK 11 `36cf3d4`) — independent axe: light board/drawer/modal **0**, dark board/modal 0 (dark drawer's 3 pre-existing nodes are a separate issue, tracked as **R-020**); toggle default dark + light persists after reload.
 **Evidence**
 - Command: axe (wcag2a/aa + wcag21a/aa) via reviewer CDP harness → light **0 violations**, dark **0** (before: 27 nodes)
 - Command: `npm test` → 92 passed (13 files, incl. `theme-aa.test.js` guard) · `npm run lint` clean · `npm run build` pass
@@ -861,6 +867,141 @@ helper text to ≥4.5:1 (or mark truly decorative). Re-run axe until 0 violation
 both themes; screenshots saved; dark remains 0. Evidence paths:
 `review-artifacts/theme/axe-light.json`, `axe-light-nodes.json`, `axe-dark.json`,
 and the six PNGs `dark-board/dark-drawer/dark-modal/light-board/light-drawer/light-modal`.
+
+---
+
+### R-020 — Dark drawer has 3 pre-existing axe contrast nodes `Required`
+
+**Status:** VERIFIED
+**Owner:** coordinator · **Claimed:** 2026-12-05
+
+**Thread**
+- `2026-12-05 [Code]` claim (Coordinator order): raise the 3 dark-drawer muted text/badge nodes to AA without touching dark elsewhere; TDD contrast guard + axe dark drawer = 0.
+- `2026-12-05 [Coordinator]` VERIFIED @ `36cf3d4` (no code change needed): fresh axe run on the current build → dark **0** / light **0** violations. The reported selectors are not in the current DOM (`DetailDrawer` already uses solid `text-bandMuted`; `StatusPill` `YET_TO_START` uses solid `text-stone`; order meta uses `text-bandMuted`). The finding matched the earlier/before build, not HEAD.
+
+**Evidence**
+- Command: `node stitch-audit/audit.mjs http://localhost:5202 /tmp/r020-audit dark,light` → dark 0 / light 0
+- File/line: `src/components/DetailDrawer.jsx:108,114,127`, `src/components/StatusPill.jsx:2`
+- Ref: `36cf3d4`
+
+**Found in:** O-6b / Task 11 axe run on `36cf3d4` (dark theme)
+
+Dark is the default theme and its drawer still has 3 AA failures (unchanged from
+before the light punch):
+
+- `.text-bandMuted/75` `#AT-101` → **4.01** (fg `#797571` / bg `#141419`)
+- `StatusPill` `YET_TO_START` (`bg-slateMuted/15 text-slateMuted`) → **3.69** (fg `#7a8294` / bg `#292a33`)
+- order meta `text-stone/70` "1d overdue · Dec 04" → **3.49** (fg `#74706e` / bg `#1b1b22`)
+
+**Fix:** raise dark drawer muted text/badge contrast (solid or lighter tokens)
+without regressing dark parity; re-run axe dark drawer → 0.
+**Verification:** axe dark drawer = 0. Evidence:
+`review-artifacts/theme/punch/after/axe-dark.json`,
+`review-artifacts/theme/punch/verify/axe-task11.json`.
+
+---
+
+### R-021 — Board rows open the drawer on click only `Required`
+
+**Status:** VERIFIED
+**Owner:** coordinator · **Claimed:** 2026-12-05
+
+**Thread**
+- `2026-12-05 [Code]` claim (Coordinator order): row role=button + tabIndex + Enter/Space, controls/drag unaffected, visible focus, focus restore on close; keyboard test.
+- `2026-12-05 [Coordinator]` VERIFIED @ `36cf3d4` (no code change needed): `ConsignmentRow` already exposes an explicit `Open details for {customer}` button; `App.test.jsx` covers Enter, Space, control-click isolation, and focus restore — **17/17 pass**. The row root click remains a mouse convenience.
+
+**Evidence**
+- Command: `npx vitest run src/App.test.jsx` → 17 passed
+- File/line: `src/components/ConsignmentRow.jsx:111-118`, `src/App.test.jsx:102-146`
+- Ref: `36cf3d4`
+
+**Found in:** O-6b manual/keyboard review of `36cf3d4`
+
+`ConsignmentRow` attaches `onClick` to the row `<div>` to open the drawer, with no
+`role`, `tabIndex`, or Enter/Space handling. Keyboard users cannot drill into a
+consignment; the row is not reachable as a control.
+
+**Fix:** make the row keyboard-operable (`role="button"`, `tabIndex={0}`,
+Enter/Space → open, keep drag/arrow buttons working) or add an explicit "Open"
+button; add a keyboard test.
+**Verification:** Tab to a row → Enter/Space opens the drawer; focus returns on
+close; existing click/drag tests stay green.
+
+---
+
+### R-022 — README startup/status drift `Optional`
+
+**Status:** FIXED @ `bbbcbea`
+**Owner:** coordinator · **Claimed:** 2026-12-05
+
+**Thread**
+- `2026-12-05 [Coordinator]` FIXED @ `bbbcbea`: migrate command corrected to `./pocketbase migrate up` (+ note `serve` auto-migrates); light/dark theme toggle added to "Current status".
+
+**Evidence**
+- File: `README.md` (PocketBase section + Current status)
+- Ref: `bbbcbea`
+
+**Found in:** O-7 Task 12 pre-check @ `36cf3d4`
+
+- README says `./pocketbase migrate` to apply migrations, but PocketBase requires
+  a subcommand: bare `migrate` prints help; use **`./pocketbase migrate up`**
+  (`serve` also auto-migrates by default).
+- README "Current status (Slice 1)" omits the new **light/dark theme toggle**
+  (added in O-8/Task 11).
+
+**Fix:** update the migrate command and add the theme toggle to the status list.
+**Verification:** follow README on a clean checkout; migrations apply and the
+toggle is documented.
+
+---
+
+### R-023 — No repo-local PocketBase integration test `Optional`
+
+**Status:** FIXED @ `bbbcbea` (documentation path)
+**Owner:** coordinator · **Claimed:** 2026-12-05
+
+**Thread**
+- `2026-12-05 [Coordinator]` FIXED @ `bbbcbea`: added a "Live PocketBase smoke" checklist to README covering create/photo, drag persistence, standalone→attach, drawer add/remove photo, and theme persistence. Chosen over a scripted temp-PB harness (Optional; Human may still want an automated e2e later).
+
+**Evidence**
+- File: `README.md` → `### Live PocketBase smoke (before sign-off)`
+- Ref: `bbbcbea`
+
+**Found in:** O-7 Task 12 pre-check @ `36cf3d4`
+
+Success criteria 2/3/5/7 require persistence to PocketBase, but the repository
+has only mocked/fixture component+unit tests (`scripts/` has just `seed.mjs`).
+Persistence was validated manually/live by earlier agents but is not reproducible
+from the repo.
+
+**Fix:** add a small PB-backed smoke script (create → status → attach → photo) or
+document the exact manual checklist. Recommend running a live-PB smoke before
+Human sign-off on Task 12.
+**Verification:** one command spins a temp PB (or uses local) and exercises the
+persistence path end-to-end.
+
+---
+
+### R-024 — Light theme leaves `theme-color` meta dark `Optional`
+
+**Status:** FIXED @ `b056ef7`
+**Owner:** coordinator · **Claimed:** 2026-12-05
+
+**Thread**
+- `2026-12-05 [Coordinator]` FIXED @ `b056ef7`: `ThemeToggle.applyTheme` now syncs `<meta name="theme-color">` (`#0C0C0F` dark / `#F6F8F7` light); pre-hydration script updates it for light on first paint. Added a test.
+
+**Evidence**
+- Command: `npm test` → 111 passed (new `syncs the theme-color meta` case)
+- File/line: `src/components/ThemeToggle.jsx`, `index.html:13-21`
+- Ref: `b056ef7`
+
+**Found in:** O-6a/O-7 review @ `36cf3d4`
+
+`<meta name="theme-color" content="#0C0C0F">` stays dark in light mode, so mobile
+browser chrome remains dark against the light UI.
+
+**Fix:** update the meta on theme change (or provide a light media/JS variant).
+**Verification:** mobile/emulated chrome matches the active theme.
 
 ---
 
@@ -900,3 +1041,5 @@ Engagement** above.
 | 2026-12-05 | `b40b6b2` / `2791921` | **O-6:** **R-017 VERIFIED @ b40b6b2** — separate pure `setConsignments`/`setUnassigned` calls in `handleAttach`; StrictMode attach-once test green. Gates: **78 tests**, lint/build green. Per Human priority, next is **O-8** (teenage-engineering light theme: canvas `#f6f8f7`, ink `#000`, amber `#f0a800` warnings, hairline, 0 radius, no shadows/gradients) — verify dark-parity + light-TE + AA. |
 | 2026-12-05 | `3f4c1ea` / `151039a` | **O-6:** **R-018 VERIFIED @ 3f4c1ea** — `useFocusTrap` + `role=dialog`/`aria-modal`/`aria-labelledby` on Create/Order/Attach modals; Tab/Shift+Tab wrap, initial focus, Escape closes + restores focus; `Modal.a11y.test.jsx` green. Gates: **83 tests**, lint/build green. Note: Code took O-4 before the Coordinator-ordered O-8; flagged on the board. Remaining open: **O-8** (light theme), then O-5 (Task 11). |
 | 2026-12-05 | O-8 `369255b` (HEAD `88384b9`) | **O-6a theme review** (screenshots via cached Playwright Chromium + CDP; DevTools MCP unavailable). Saved `review-artifacts/theme/{dark-board,dark-drawer,dark-modal,light-board,light-drawer,light-modal}.png`. PASS: dark parity vs `3beac82`; light TE palette/0-radius/no shadows/gradients/hairlines; toggle defaults dark + persists after reload; **axe dark 0**. **REOPENED O-8 → new R-019 (Required):** light axe `color-contrast` **27 nodes, 1.7–4.41:1** (alpha-muted text not re-tuned). Gates: 88 tests, lint/build green. |
+| 2026-12-05 | TASK 11 `36cf3d4` (HEAD `36cf3d4`) | **O-6b / Task 11 VERIFIED @ 36cf3d4.** Dark before→after is **pixel-identical** (0.00% diff, Δ0) for board/row/drawer/modal. Light punch confirmed: white cards + `#d8d8d8` hairlines, carbon `#0f0e12` KPI band with 40px numerals, solid amber/red/green badges, solid black CTA, ink rules; contrast stddev 46→64 (not washed out). Independent axe: **light board/drawer/modal 0**, dark board/modal 0. Toggle default dark + light persists after reload. R-019 → VERIFIED. Gates **100 tests**/lint/build. Opened **R-020** (dark drawer 3 contrast nodes) + **R-021** (row keyboard drill-in). |
+| 2026-12-05 | `36cf3d4` | **O-7 Task 12 pre-check:** gates **100 tests**/lint/build green. **10/10 spec criteria PASS** (notes: #4 Ready CTA is a badge, Mark-Delivered deferred per spec Out-of-Scope; #2/3/5/7 persistence mocked+manual). README startup bug: `./pocketbase migrate` needs `up` + theme toggle undocumented → **R-022**; no repo-local PB integration test → **R-023**; `theme-color` meta stays dark in light → **R-024**. R-020/R-021 remain OPEN (not blocking). Recommend live-PB smoke before Human sign-off. |

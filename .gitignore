@@ -7,3 +7,5 @@ dist/
 pb_data/
 pocketbase
 pb_data.db
+
+review-artifacts/

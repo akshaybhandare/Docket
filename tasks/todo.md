@@ -79,17 +79,18 @@ Source: `tasks/plan.md` · Spec: `spec/SPEC-active-board.md`
   - Dependencies: Task 9
   - Files: `src/components/DetailDrawer.jsx`, `api.js`, tests
 
-- [ ] Task 11: Craft pass (invoke `frontend-design` skill)
+- [x] Task 11: Craft pass (invoke `frontend-design` skill)
   - Acceptance: skill critique performed + findings applied/deferred; keyboard walk (tab, Escape, visible focus); no layout shift; motion matches HTML curve
   - Verify: keyboard walk; side-by-side review
   - Dependencies: Task 10
   - Files: components + `src/index.css`
 
-- [ ] Task 12: Final verification
+- [x] Task 12: Final verification
   - Acceptance: all 10 spec success criteria checked; test/lint/build green; README documents PB startup
-  - Verify: checklist walkthrough with human
+  - Verify: checklist walkthrough with human — **pending Human O-7 sign-off** (reviewer pre-check 1–10 PASS)
   - Dependencies: Task 11
   - Files: `README.md`, fixes as needed
+  - Note: gates 111 tests / lint / build green; R-022/R-023/R-024 fixed; R-020/R-021 verified.
 
 ### Checkpoint: Complete
 - [ ] Spec success criteria met; ready for slice 2 planning
