@@ -1,0 +1,166 @@
+import { useEffect, useRef, useState } from 'react'
+import { X } from 'lucide-react'
+import { formatShortDate, getCountdownMeta } from '../lib/dates'
+import { photoUrl } from '../lib/api'
+import { StatusPill } from './StatusPill'
+
+export function DetailDrawer({ consignmentId, onClose, fetchDetail }) {
+  const [detail, setDetail] = useState(null)
+  const [error, setError] = useState('')
+  const [preview, setPreview] = useState(null)
+  const fetchRef = useRef(fetchDetail)
+
+  useEffect(() => {
+    fetchRef.current = fetchDetail
+  }, [fetchDetail])
+
+  useEffect(() => {
+    let cancelled = false
+    fetchRef
+      .current(consignmentId)
+      .then((d) => {
+        if (!cancelled) setDetail(d)
+      })
+      .catch(() => {
+        if (!cancelled) setError('Could not load this consignment.')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [consignmentId])
+
+  useEffect(() => {
+    function onKey(e) {
+      if (e.key === 'Escape') {
+        if (preview) setPreview(null)
+        else onClose()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose, preview])
+
+  return (
+    <>
+      <div
+        className="fixed inset-0 z-30 bg-black/60"
+        onClick={onClose}
+        data-testid="drawer-backdrop"
+        aria-hidden="true"
+      />
+      <aside
+        className="fixed inset-y-0 right-0 z-40 w-full sm:w-[460px] bg-charcoal border-l hairline-strong shadow-drawer overflow-y-auto"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Consignment detail"
+        data-testid="detail-drawer"
+      >
+        <div className="sticky top-0 z-10 flex items-start justify-between gap-3 px-6 py-5 bg-charcoal/95 backdrop-blur-md border-b hairline">
+          <div>
+            {detail ? (
+              <>
+                <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-stone/75">
+                  #{detail.id}
+                </span>
+                <h2 className="font-editorial text-[26px] leading-tight text-ivory font-medium mt-0.5 mb-0">
+                  {detail.customer}
+                </h2>
+                <p className="text-[11px] font-mono text-stone mt-1 mb-0">
+                  Due {formatShortDate(detail.deadline)} · {detail.orders.length}{' '}
+                  {detail.orders.length === 1 ? 'piece' : 'pieces'}
+                </p>
+              </>
+            ) : (
+              <h2 className="font-editorial text-[26px] text-ivory font-medium m-0">Loading…</h2>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close drawer"
+            className="p-2 rounded-lg text-stone hover:text-ivory hover:bg-white/5 transition-colors border-0 bg-transparent shrink-0"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="px-6 py-5 space-y-4">
+          {error && (
+            <p role="alert" className="text-xs text-crimson m-0">
+              {error}
+            </p>
+          )}
+
+          {!detail && !error && (
+            <div className="space-y-3" data-testid="drawer-loading">
+              {[0, 1].map((i) => (
+                <div key={i} className="h-24 rounded-xl bg-elevated/60 border hairline animate-pulse" />
+              ))}
+            </div>
+          )}
+
+          {detail?.orders.map((order) => {
+            const cd = getCountdownMeta(order.deadline || detail.deadline)
+            return (
+              <article
+                key={order.id}
+                className="rounded-xl bg-elevated/95 border hairline p-4"
+                data-testid={`drawer-order-${order.id}`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <h3 className="text-sm font-medium text-ivory m-0 leading-snug">{order.title}</h3>
+                  <StatusPill status={order.status} />
+                </div>
+
+                {order.note && (
+                  <p className="mt-1.5 text-[11px] text-stone leading-relaxed m-0">{order.note}</p>
+                )}
+
+                <p className="mt-2 mb-0 text-[11px] font-mono text-stone/70">
+                  {order.status === 'FINISHED' ? 'Done · ' : `${cd.label} · `}
+                  {formatShortDate(order.deadline || detail.deadline)}
+                </p>
+
+                {(order.photos ?? []).length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {(order.photos ?? []).map((filename) => (
+                      <button
+                        key={filename}
+                        type="button"
+                        onClick={() => setPreview({ url: photoUrl(order.id, filename, false), title: order.title })}
+                        aria-label={`Preview photo for ${order.title}`}
+                        className="w-16 h-16 rounded-lg overflow-hidden border hairline p-0 bg-obsidian hover:border-ivory/30 transition-colors"
+                      >
+                        <img
+                          src={photoUrl(order.id, filename, true)}
+                          alt=""
+                          className="w-full h-full object-cover"
+                          loading="lazy"
+                        />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </article>
+            )
+          })}
+        </div>
+      </aside>
+
+      {preview && (
+        <div
+          className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-6 cursor-zoom-out"
+          onClick={() => setPreview(null)}
+          role="dialog"
+          aria-label="Photo preview"
+          data-testid="photo-preview"
+        >
+          <figure className="max-w-full max-h-full m-0 flex flex-col items-center gap-3">
+            <img src={preview.url} alt={preview.title} className="max-w-full max-h-[80vh] object-contain rounded-lg" />
+            <figcaption className="text-xs text-stone font-mono">{preview.title}</figcaption>
+          </figure>
+        </div>
+      )}
+    </>
+  )
+}

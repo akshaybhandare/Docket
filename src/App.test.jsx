@@ -1,0 +1,147 @@
+import { render, screen, fireEvent, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import App from './App'
+import { EmptyState } from './components/EmptyState'
+
+const makeDataTransfer = () => ({
+  effectAllowed: '',
+  dropEffect: '',
+  setData: vi.fn(),
+  getData: vi.fn(),
+})
+
+beforeEach(() => {
+  localStorage.clear()
+})
+
+describe('App board', () => {
+  it('renders the default brand and all fixture rows', () => {
+    render(<App />)
+    expect(screen.getByRole('button', { name: /brand name/i })).toHaveTextContent('MISSFITS BOUTIQUE')
+    expect(screen.getByTestId('row-AT-101')).toBeInTheDocument()
+    expect(screen.getByTestId('row-AT-102')).toBeInTheDocument()
+    expect(screen.getByTestId('row-AT-103')).toBeInTheDocument()
+    expect(screen.getByTestId('row-AT-104')).toBeInTheDocument()
+  })
+
+  it('shows KPI summary for the fixtures', () => {
+    render(<App />)
+    const strip = screen.getByTestId('kpi-strip')
+    expect(strip).toHaveTextContent('Active Consignments')
+    const values = [...strip.querySelectorAll('.tabular-nums')].map((el) => el.textContent)
+    expect(values).toEqual(['4', '2', '4', '1'])
+  })
+
+  it('filters to overdue consignments', () => {
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Overdue' }))
+    expect(screen.getByTestId('row-AT-101')).toBeInTheDocument()
+    expect(screen.queryByTestId('row-AT-102')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('row-AT-103')).not.toBeInTheDocument()
+  })
+
+  it('collapses a row into its summary chips', () => {
+    render(<App />)
+    const row = screen.getByTestId('row-AT-101')
+    fireEvent.click(within(row).getByTitle('Collapse row'))
+    expect(within(row).queryByTestId('zone-YET_TO_START')).not.toBeInTheDocument()
+    expect(within(row).getByText('Zari Silk Blouse')).toBeInTheDocument()
+    fireEvent.click(within(row).getByRole('button', { name: 'Expand row' }))
+    expect(within(row).getByTestId('zone-YET_TO_START')).toBeInTheDocument()
+  })
+
+  it('advances an order with the step arrow', () => {
+    render(<App />)
+    const row = screen.getByTestId('row-AT-101')
+    fireEvent.click(within(row).getByLabelText('Advance Zari Silk Blouse'))
+    const finishedZone = within(row).getByTestId('zone-FINISHED')
+    expect(within(finishedZone).getByText('Zari Silk Blouse')).toBeInTheDocument()
+  })
+
+  it('moves an order by drag and drop within its consignment', () => {
+    render(<App />)
+    const row = screen.getByTestId('row-AT-101')
+    const card = within(row).getByTestId('order-o-202')
+    const zone = within(row).getByTestId('zone-FINISHED')
+    const dt = makeDataTransfer()
+
+    fireEvent.dragStart(card, { dataTransfer: dt })
+    fireEvent.dragOver(zone, { dataTransfer: dt })
+    fireEvent.drop(zone, { dataTransfer: dt })
+    fireEvent.dragEnd(card, { dataTransfer: dt })
+
+    expect(within(zone).getByText('Anarkali Suit')).toBeInTheDocument()
+  })
+
+  it('does not drop an order into another consignment row', () => {
+    render(<App />)
+    const ownRow = screen.getByTestId('row-AT-101')
+    const foreignRow = screen.getByTestId('row-AT-102')
+    const card = within(ownRow).getByTestId('order-o-202')
+    const foreignZone = within(foreignRow).getByTestId('zone-FINISHED')
+    const dt = makeDataTransfer()
+
+    fireEvent.dragStart(card, { dataTransfer: dt })
+    fireEvent.drop(foreignZone, { dataTransfer: dt })
+    fireEvent.dragEnd(card, { dataTransfer: dt })
+
+    const ownZone = within(ownRow).getByTestId('zone-YET_TO_START')
+    expect(within(ownZone).getByText('Anarkali Suit')).toBeInTheDocument()
+  })
+
+  it('keeps all rows under the All filter', () => {
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Overdue' }))
+    expect(screen.getByTestId('row-AT-101')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'All' }))
+    expect(screen.getByTestId('row-AT-104')).toBeInTheDocument()
+  })
+})
+
+describe('Brand editing', () => {
+  it('edits the brand name and persists it', () => {
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: /brand name/i }))
+    const input = screen.getByRole('textbox', { name: 'Brand name' })
+    fireEvent.change(input, { target: { value: 'MISS FITS BOUTIQUE' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(screen.getByRole('button', { name: /brand name/i })).toHaveTextContent('MISS FITS BOUTIQUE')
+    expect(localStorage.getItem('missfits.brandName')).toBe('MISS FITS BOUTIQUE')
+  })
+
+  it('reverts on escape without saving', () => {
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: /brand name/i }))
+    const input = screen.getByRole('textbox', { name: 'Brand name' })
+    fireEvent.change(input, { target: { value: 'Nope' } })
+    fireEvent.keyDown(input, { key: 'Escape' })
+    expect(screen.getByRole('button', { name: /brand name/i })).toHaveTextContent('MISSFITS BOUTIQUE')
+    expect(localStorage.getItem('missfits.brandName')).toBeNull()
+  })
+})
+
+describe('demo banner (no PocketBase configured)', () => {
+  it('shows a visible demo-data banner when VITE_POCKETBASE_URL is unset', () => {
+    render(<App />)
+    const banner = screen.getByTestId('demo-banner')
+    expect(banner).toHaveTextContent('Demo data')
+    expect(banner).toHaveTextContent('PocketBase not connected')
+  })
+})
+
+describe('EmptyState', () => {
+  it('offers create on the no-data state', () => {
+    const onCreate = vi.fn()
+    render(<EmptyState mode="no-data" onCreate={onCreate} onResetFilter={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'New Consignment' }))
+    expect(onCreate).toHaveBeenCalled()
+  })
+
+  it('offers reset on the filtered state', () => {
+    const onReset = vi.fn()
+    render(<EmptyState mode="filtered" onCreate={() => {}} onResetFilter={onReset} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Show All Consignments' }))
+    expect(onReset).toHaveBeenCalled()
+  })
+})

@@ -1,0 +1,79 @@
+import { getConsignmentStats } from '../lib/stats'
+import { ConsignmentRow } from './ConsignmentRow'
+
+const columnMeta = [
+  { status: 'YET_TO_START', label: 'Yet to Start', dot: 'bg-slateMuted', headerClass: 'text-stone', badgeClass: 'bg-charcoal border hairline text-stone' },
+  { status: 'IN_PROGRESS', label: 'In Progress', dot: 'bg-terracotta', headerClass: 'text-terracotta/90', badgeClass: 'bg-terracotta/10 border border-terracotta/25 text-terracotta' },
+  { status: 'FINISHED', label: 'Finished', dot: 'bg-sage', headerClass: 'text-sage/90', badgeClass: 'bg-sage/10 border border-sage/25 text-sage' },
+]
+
+export function Board({
+  consignments,
+  collapsedIds,
+  onToggleCollapse,
+  onStep,
+  onOpenDrawer,
+  drag,
+  onCardDragStart,
+  onCardDragEnd,
+  onZoneDragOver,
+  onZoneDragLeave,
+  onZoneDrop,
+  overZone,
+}) {
+  const totals = { YET_TO_START: 0, IN_PROGRESS: 0, FINISHED: 0 }
+  consignments.forEach((c) => {
+    const s = getConsignmentStats(c)
+    totals.YET_TO_START += s.yetToStart
+    totals.IN_PROGRESS += s.inProgress
+    totals.FINISHED += s.finished
+  })
+
+  return (
+    <div className="overflow-x-auto pb-4">
+      <div className="min-w-[960px]">
+        <div className="sticky top-0 z-20 grid grid-cols-[270px_1fr_1fr_1fr] gap-3 py-3 px-2 bg-obsidian/90 backdrop-blur-md border-b hairline mb-3">
+          <div className="flex items-center justify-between px-2">
+            <span className="text-[11px] font-mono uppercase tracking-[0.2em] text-stone">
+              Consignment
+            </span>
+            <span className="text-[11px] font-mono text-stone/70">{consignments.length} active</span>
+          </div>
+          {columnMeta.map((col) => (
+            <div key={col.status} className="flex items-center justify-between px-3">
+              <div className="flex items-center gap-2">
+                <span className={`w-2 h-2 rounded-full ${col.dot}`} />
+                <span className={`text-[11px] font-mono uppercase tracking-[0.2em] ${col.headerClass}`}>
+                  {col.label}
+                </span>
+              </div>
+              <span className={`px-2 py-0.5 rounded-full text-[11px] font-mono ${col.badgeClass}`}>
+                {totals[col.status]}
+              </span>
+            </div>
+          ))}
+        </div>
+
+        <div className="space-y-3.5" data-testid="swimlane-rows">
+          {consignments.map((c) => (
+            <ConsignmentRow
+              key={c.id}
+              consignment={c}
+              collapsed={collapsedIds.has(c.id)}
+              onToggleCollapse={() => onToggleCollapse(c.id)}
+              onStep={onStep}
+              onOpenDrawer={onOpenDrawer}
+              drag={drag}
+              onCardDragStart={onCardDragStart}
+              onCardDragEnd={onCardDragEnd}
+              onZoneDragOver={onZoneDragOver}
+              onZoneDragLeave={onZoneDragLeave}
+              onZoneDrop={onZoneDrop}
+              overZone={overZone}
+            />
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
