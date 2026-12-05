@@ -364,5 +364,5 @@ Source spec: `spec/SPEC-responsive.md` (approved 2026-12-05, **phone only**; ≥
   - Note: pixel-diff **12/12 = 0 px (maxΔ0)** vs O-16A baselines (1440/768 × dark/light × board/drawer/create modal); axe **16/16 = 0 violations** (320/1440 × dark/light × drawer/create/palette/lightbox); keyboard walk + palette-over-drawer + lightbox arrows/Escape PASS; 320/375 no h-scroll, 0 sheet controls <44px. Artifacts `review-artifacts/slice2/responsive/sheets/`.
 
 ### Checkpoint: Complete (R2 Responsive)
-- [x] Spec success criteria 1–7 met (pixel-diff 0, axe 0, keyboard/touch verified; R3 `d18cd87` + `c61d438`)
+- [x] Spec success criteria 1–7 met (pixel-diff 0, axe 0, keyboard/touch verified; R3 `d18cd87` + `c61d438`); **Human sign-off 2026-12-05** ("approve")
 - [ ] Human review; then `pwa`
