@@ -1555,7 +1555,7 @@ script. No action in this slice.
 
 ### O-14A — R2 Search foundation (S1 pure search lib + S2 palette component) `Required`
 
-**Status:** FIXED @ `a5cede2` (S1 `9e390dd`, S2 `a5cede2`)
+**Status:** VERIFIED @ `a5cede2` (S1 `9e390dd`, S2 `a5cede2`)
 **Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-05
 
 **Verification**
@@ -1577,11 +1577,13 @@ script. No action in this slice.
 **Thread**
 - `2026-12-05 [Code]` CLAIM O-14A — S1 search lib + S2 palette; TDD; no App wiring; will post FIXED @ <sha>.
 - `2026-12-05 [Code]` FIXED O-14A @ `a5cede2` (S1 `9e390dd`, S2 `a5cede2`) — S1 19 focused tests red→green; S2 13 component tests red→green. Full gates: **382 tests** (37 files), lint clean, build pass. No App/Board/global-key changes; no schema/migration. Axe/screenshots intentionally deferred to S4 (component is not mounted until O-14B).
+- `2026-12-05 [Reviewer]` VERIFIED O-14A @ `a5cede2` — independently reproduced: tree clean at HEAD `4af203f` (docs), S1/S2 range touches only `src/lib/search.*`, `src/components/SearchPalette.*`, `src/index.css`, docs — no `App.jsx`/`Board.jsx`/schema/migration. Reviewed S1 against spec/tests (normalization, multi-token AND, customers name/phone normalized+raw, consignments code/customer/profileText/consignmentText incl. archived, garments title/note/photoCaptions+photoMeta, active-first-then-recency, cap 8 + `allItems`/`total`, empty-query default listing, `resolveTarget` create-customer/garment). Reviewed S2 (labelled `role=dialog`+`aria-modal`, focus trap/restore, Escape/backdrop, autofocus, grouped `<mark>` via token ranges, ARCHIVED stamp, 8-cap + Show all using `allItems`, empty/loading states, `role=listbox`+`aria-activedescendant`, aria-live counts, cross-group ↑/↓/Enter/Tab wrap, optional `query`/`onQueryChange`). CSS additions are token-only (`--c-terracotta`/`--c-amber`/`--c-obsidian`/`--c-ivory`), light-theme overrides present. Gates reproduced: **382 tests / 37 files**, lint exit 0, build exit 0. No browser pass required at the foundation gate (plan gates after S2; palette mounts in S3, axe/screenshots in S4). No findings.
 
 **Evidence**
-- Command: `npx vitest run src/lib/search.test.js` → **19 passed** (RED before `src/lib/search.js` existed)
-- Command: `npx vitest run src/components/SearchPalette.test.jsx` → **13 passed** (RED before `src/components/SearchPalette.jsx` existed)
-- Command: `npm test` → **382 passed** (37 files) · `npm run lint` exit 0 · `npm run build` exit 0
+- Command: `git log --oneline -5` → HEAD `4af203f` docs; `9e390dd` S1, `a5cede2` S2; `git status --porcelain` empty.
+- Command: `git diff --name-only 096eaa4..4af203f -- src/` → only `src/lib/search.js`, `src/lib/search.test.js`, `src/components/SearchPalette.jsx`, `src/components/SearchPalette.test.jsx`, `src/index.css`; no `pb_migrations/` changes.
+- Command: `npx vitest run src/lib/search.test.js src/components/SearchPalette.test.jsx` → **32 passed** (2 files: S1 19 + S2 13).
+- Command: `npm test` → **382 passed** (37 files) · `npm run lint` exit 0 · `npm run build` exit 0 (2240 modules, dist emitted).
 - Would fail without the fix: normalization/AND/caps/archived/target tests in
   `src/lib/search.test.js`; dialog/focus, group + `<mark>`, cap + Show all,
   cross-group arrows, Enter/Escape/Tab wrap, aria-live/activedescendant,
