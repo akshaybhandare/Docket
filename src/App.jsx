@@ -687,10 +687,31 @@ export default function App() {
     (id) => {
       if (pbConfigured) return api.getConsignmentDetail(id)
       const found = consignments.find((c) => c.id === id)
-      return found ? Promise.resolve(found) : Promise.reject(new Error('not found'))
+      if (!found) return Promise.reject(new Error('not found'))
+      // Fixtures keep captions in the in-memory store; merge them the same way
+      // PocketBase's detail does so a reopened drawer shows saved captions.
+      return Promise.all(
+        (found.orders ?? []).map(async (order) => {
+          const rows = await api.listOrderPhotos(order.id)
+          const photoMeta = {}
+          for (const row of rows) photoMeta[row.filename] = row.caption ?? ''
+          return { ...order, photoMeta }
+        })
+      ).then((orders) => ({ ...found, orders }))
     },
     [consignments]
   )
+
+  // Mirror the editing save pattern: persist, and on failure toast + rethrow so
+  // the drawer can roll its optimistic caption back.
+  async function handleSavePhotoCaption(orderId, filename, caption) {
+    try {
+      return await api.upsertOrderPhotoMeta(orderId, filename, { caption })
+    } catch (err) {
+      pushToast('Could not save the caption.', 'error')
+      throw err
+    }
+  }
 
   function cardDragStart(e, order, consignmentId) {
     const payload = { orderId: order.id, consignmentId }
@@ -967,6 +988,7 @@ export default function App() {
           fetchDetail={fetchDetail}
           uploadPhotos={drawerUploadPhotos}
           removePhoto={drawerRemovePhoto}
+          savePhotoCaption={handleSavePhotoCaption}
           saveCustomerProfile={saveCustomerProfile}
           applyProfile={applyCustomerProfile}
           onArchive={handleArchive}

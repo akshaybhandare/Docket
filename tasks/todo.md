@@ -283,7 +283,7 @@ lightbox = that order's photos.
   - Verify: component tests + manual
   - Dependencies: P3 · Files: `src/components/DropZone.jsx`, tests
 
-- [ ] Task P5: Caption edit + lightbox in drawer
+- [x] Task P5: Caption edit + lightbox in drawer
   - Acceptance: caption Edit/Save/Cancel (optimistic, rollback); lightbox full-screen, prev/next, Escape, focus trap + restore; empty caption → filename
   - Verify: component tests + manual
   - Dependencies: P3 · Files: `DetailDrawer.jsx`, `PhotoLightbox.jsx`, tests

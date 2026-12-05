@@ -5,11 +5,13 @@ import { canArchive } from '../lib/lifecycle'
 import { getConsignmentStats } from '../lib/stats'
 import { assignPositions, validateEdit } from '../lib/editing'
 import { photoUrl } from '../lib/api'
+import { CAPTION_MAX_LENGTH, validateCaption } from '../lib/photos'
 import { useFocusTrap } from '../lib/useFocusTrap'
 import { StatusPill } from './StatusPill'
 import { DropZone } from './DropZone'
 import { CustomerSections } from './CustomerSections'
 import { OrderEditRow } from './OrderEditRow'
+import { PhotoLightbox } from './PhotoLightbox'
 
 const actionBtn =
   'rounded-none border hairline bg-transparent px-3 py-1.5 text-[11px] font-mono uppercase tracking-[0.12em] text-terracotta hover:text-ivory hover:border-terracotta/60 transition-colors disabled:opacity-60'
@@ -82,6 +84,19 @@ function withPhotos(detail, orderId, photos) {
   }
 }
 
+// Captions live in a parallel `photoMeta` map keyed by filename; `photos` stays
+// a filename array so the board and every other consumer are unchanged.
+function withPhotoCaption(detail, orderId, filename, caption) {
+  return {
+    ...detail,
+    orders: detail.orders.map((o) =>
+      o.id === orderId
+        ? { ...o, photoMeta: { ...(o.photoMeta ?? {}), [filename]: caption } }
+        : o
+    ),
+  }
+}
+
 function profileTextFrom(result) {
   if (typeof result === 'string') return result
   return result?.profileText ?? ''
@@ -93,6 +108,7 @@ export function DetailDrawer({
   fetchDetail,
   uploadPhotos,
   removePhoto,
+  savePhotoCaption,
   saveCustomerProfile,
   applyProfile,
   onArchive,
@@ -102,7 +118,10 @@ export function DetailDrawer({
 }) {
   const [detail, setDetail] = useState(null)
   const [error, setError] = useState('')
-  const [preview, setPreview] = useState(null)
+  const [lightbox, setLightbox] = useState(null)
+  const [activePhotos, setActivePhotos] = useState({})
+  const [captionEdit, setCaptionEdit] = useState(null)
+  const [captionDraft, setCaptionDraft] = useState('')
   const [editingProfile, setEditingProfile] = useState(false)
   const [profileDraft, setProfileDraft] = useState('')
   const [profileNote, setProfileNote] = useState('')
@@ -124,6 +143,9 @@ export function DetailDrawer({
   const requestCancelRef = useRef(null)
   const newOrderKeyRef = useRef(0)
   const canManage = Boolean(uploadPhotos && removePhoto)
+  const canCaption = Boolean(savePhotoCaption)
+  const lightboxOrder =
+    lightbox && detail ? detail.orders.find((order) => order.id === lightbox.orderId) : null
   const relativeCustomerRecord = editMode ? draft?.customerRecord : detail?.customerRecord
   const customerRecord = relativeCustomerRecord
   const detailStats = detail ? getConsignmentStats(detail) : null
@@ -168,10 +190,9 @@ export function DetailDrawer({
   useEffect(() => {
     function onKey(e) {
       if (e.key !== 'Escape') return
-      if (preview) {
-        setPreview(null)
-        return
-      }
+      // The lightbox owns Escape while it is open; closing it must not also
+      // close the drawer underneath.
+      if (lightbox) return
       if (editMode) {
         if (confirmDiscard) setConfirmDiscard(false)
         else requestCancelRef.current?.()
@@ -181,7 +202,7 @@ export function DetailDrawer({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose, preview, editMode, confirmDiscard])
+  }, [onClose, lightbox, editMode, confirmDiscard])
 
   const applyLookup = useCallback((result) => {
     if (result?.status === 'ambiguous') {
@@ -276,9 +297,60 @@ export function DetailDrawer({
     try {
       const photos = await removePhoto(order.id, filename, order.photos ?? [])
       setDetail((prev) => (prev ? withPhotos(prev, order.id, photos) : prev))
-      if (preview?.filename === filename) setPreview(null)
     } catch {
       setError('Could not update photos.')
+    }
+  }
+
+  function activePhotoFor(order) {
+    const photos = order.photos ?? []
+    const selected = activePhotos[order.id]
+    return selected && photos.includes(selected) ? selected : photos[0] ?? ''
+  }
+
+  function selectPhoto(order, filename) {
+    setActivePhotos((prev) => ({ ...prev, [order.id]: filename }))
+  }
+
+  function captionFor(order, filename) {
+    const caption = (order.photoMeta?.[filename] ?? '').trim()
+    return caption || filename
+  }
+
+  function openLightbox(order, filename) {
+    const index = (order.photos ?? []).indexOf(filename)
+    if (index < 0) return
+    setLightbox({ orderId: order.id, index })
+  }
+
+  function startCaption(order, filename) {
+    setError('')
+    setCaptionDraft(order.photoMeta?.[filename] ?? '')
+    setCaptionEdit({ orderId: order.id, filename })
+  }
+
+  function cancelCaption() {
+    setCaptionEdit(null)
+    setCaptionDraft('')
+  }
+
+  async function handleSaveCaption(order, filename) {
+    if (!savePhotoCaption) return
+    const previous = order.photoMeta?.[filename] ?? ''
+    const next = validateCaption(captionDraft)
+    setError('')
+    // Optimistic: close the editor and show the new caption immediately; a
+    // failure rolls the line back and surfaces the error (App also toasts).
+    setDetail((prev) => (prev ? withPhotoCaption(prev, order.id, filename, next) : prev))
+    setCaptionEdit(null)
+    setCaptionDraft('')
+    try {
+      await savePhotoCaption(order.id, filename, next)
+    } catch {
+      setDetail((prev) =>
+        prev ? withPhotoCaption(prev, order.id, filename, previous) : prev
+      )
+      setError('Could not save the caption.')
     }
   }
 
@@ -521,7 +593,7 @@ export function DetailDrawer({
         aria-hidden="true"
       />
       <aside
-        ref={trapRef}
+        ref={lightbox ? null : trapRef}
         className="fixed inset-y-0 right-0 z-40 w-full sm:w-[460px] bg-charcoal border-l hairline-strong shadow-drawer overflow-y-auto"
         role="dialog"
         aria-modal="true"
@@ -813,6 +885,7 @@ export function DetailDrawer({
           ) : (
             detail?.orders.map((order) => {
             const cd = getCountdownMeta(order.deadline || detail.deadline)
+            const activePhoto = activePhotoFor(order)
             return (
               <article
                 key={order.id}
@@ -834,40 +907,109 @@ export function DetailDrawer({
                 </p>
 
                 {(order.photos ?? []).length > 0 && (
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {(order.photos ?? []).map((filename) => (
-                      <div key={filename} className="relative w-16 h-16">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setPreview({
-                              url: photoUrl(order.id, filename, false),
-                              title: order.title,
-                              filename,
-                            })
-                          }
-                          aria-label={`Preview photo for ${order.title}`}
-                          className="photo-frame w-16 h-16 rounded-lg overflow-hidden border hairline p-0 bg-obsidian hover:border-ivory/30 transition-colors"
+                  <div className="mt-3 space-y-2" data-testid={`order-photos-${order.id}`}>
+                    <button
+                      type="button"
+                      onClick={() => openLightbox(order, activePhoto)}
+                      aria-label={`View ${activePhoto} full screen`}
+                      className="photo-frame block w-full overflow-hidden rounded-none border hairline bg-obsidian p-0 hover:border-ivory/30 transition-colors"
+                    >
+                      <img
+                        src={photoUrl(order.id, activePhoto, false)}
+                        alt=""
+                        className="w-full h-44 object-cover"
+                        loading="lazy"
+                      />
+                    </button>
+
+                    {captionEdit?.orderId === order.id && captionEdit.filename === activePhoto ? (
+                      <div className="space-y-2" data-testid={`caption-editor-${order.id}`}>
+                        <label
+                          htmlFor={`photo-caption-input-${order.id}-${activePhoto}`}
+                          className={editLabel}
                         >
-                          <img
-                            src={photoUrl(order.id, filename, true)}
-                            alt=""
-                            className="w-full h-full object-cover"
-                            loading="lazy"
-                          />
-                        </button>
-                        {canManage && (
+                          Caption
+                        </label>
+                        <textarea
+                          id={`photo-caption-input-${order.id}-${activePhoto}`}
+                          aria-label={`Caption for ${activePhoto}`}
+                          value={captionDraft}
+                          maxLength={CAPTION_MAX_LENGTH}
+                          onChange={(e) => setCaptionDraft(e.target.value)}
+                          className={`${editField} min-h-[64px] resize-y font-sans`}
+                        />
+                        <div className="flex items-center gap-3">
                           <button
                             type="button"
-                            aria-label={`Remove photo ${filename}`}
-                            onClick={() => handleRemove(order, filename)}
-                            className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-crimson/90 text-ivory border-0 p-0 flex items-center justify-center cursor-pointer hover:bg-crimson transition-colors"
+                            onClick={() => handleSaveCaption(order, activePhoto)}
+                            className={actionBtn}
                           >
-                            <X size={10} strokeWidth={3} />
+                            Save caption
+                          </button>
+                          <button
+                            type="button"
+                            onClick={cancelCaption}
+                            className={ghostBtn}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex items-start justify-between gap-3">
+                        <p
+                          data-testid={`photo-caption-${order.id}`}
+                          className="m-0 text-[11px] text-stone leading-relaxed break-words"
+                        >
+                          {captionFor(order, activePhoto)}
+                        </p>
+                        {canCaption && (
+                          <button
+                            type="button"
+                            onClick={() => startCaption(order, activePhoto)}
+                            aria-label={`Edit caption for ${activePhoto}`}
+                            className={`${ghostBtn} shrink-0`}
+                          >
+                            Edit
                           </button>
                         )}
                       </div>
-                    ))}
+                    )}
+
+                    <div className="flex flex-wrap gap-2">
+                      {(order.photos ?? []).map((filename) => (
+                        <div key={filename} className="relative w-16 h-16">
+                          <button
+                            type="button"
+                            onClick={() => selectPhoto(order, filename)}
+                            aria-label={`Show ${filename}`}
+                            aria-pressed={filename === activePhoto}
+                            className={`photo-frame w-16 h-16 overflow-hidden rounded-none border p-0 bg-obsidian transition-colors ${
+                              filename === activePhoto
+                                ? 'border-terracotta/60'
+                                : 'hairline hover:border-ivory/30'
+                            }`}
+                          >
+                            <img
+                              src={photoUrl(order.id, filename, true)}
+                              alt=""
+                              className="w-full h-full object-cover"
+                              loading="lazy"
+                            />
+                          </button>
+                          {canManage && (
+                            <button
+                              type="button"
+                              aria-label={`Remove photo ${filename}`}
+                              onClick={() => handleRemove(order, filename)}
+                              className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-crimson/90 text-ivory border-0 p-0 flex items-center justify-center cursor-pointer hover:bg-crimson transition-colors"
+                            >
+                              <X size={10} strokeWidth={3} />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
 
@@ -887,19 +1029,15 @@ export function DetailDrawer({
         </div>
       </aside>
 
-      {preview && (
-        <div
-          className="photo-preview fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-6 cursor-zoom-out"
-          onClick={() => setPreview(null)}
-          role="dialog"
-          aria-label="Photo preview"
-          data-testid="photo-preview"
-        >
-          <figure className="max-w-full max-h-full m-0 flex flex-col items-center gap-3">
-            <img src={preview.url} alt={preview.title} className="max-w-full max-h-[80vh] object-contain rounded-lg" />
-            <figcaption className="text-xs text-stone font-mono">{preview.title}</figcaption>
-          </figure>
-        </div>
+      {lightboxOrder && (lightboxOrder.photos ?? []).length > 0 && (
+        <PhotoLightbox
+          photos={lightboxOrder.photos}
+          initialIndex={lightbox?.index ?? 0}
+          title={lightboxOrder.title}
+          captionFor={(filename) => captionFor(lightboxOrder, filename)}
+          urlFor={(filename) => photoUrl(lightboxOrder.id, filename, false)}
+          onClose={() => setLightbox(null)}
+        />
       )}
     </>
   )
