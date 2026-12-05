@@ -90,6 +90,7 @@ reproducing the fix.
 | O-18A | Required | PWA | R2 PWA shell: W1 `src/lib/pwa.js` helpers (TDD) + W2 manifest/icons/zero-dep SW/PROD registration/Install button/OfflineBadge/update toast; `/api/*` network-only | VERIFIED `28e3c49` (W1 `9065046`) |
 | O-18B | Required | PWA | R2 PWA runtime verification (W3): production build + preview, SW lifecycle/cached shell, offline shell + badge, `/api/*` never cached, update toast + Reload, install path, pixel-diff, axe, screenshots | FIXED `981a026` |
 | O-19A | Required | Perf | R2 Perf budgets (T1 `scripts/check-bundles.mjs` + `npm run check:budgets`) + lazy chunks (T2 drawer/modals/archive/palette) | VERIFIED `801e813` (T1 `498fd76` + T2) |
+| O-19B | Required | Perf | R2 Perf paging (T3 archive 50/Load more + page-aware search deep-links) + scoped realtime (T4 view-bound subscriptions, drawer orders, echo suppression, reconnect refresh) | FIXED `ee6d6ee` (T3 `87680c4` + T4 `ee6d6ee`) |
 
 ---
 
@@ -2311,6 +2312,52 @@ O-17 artifacts is required.
 - `2026-12-05 [Code]` FIXED O-19A @ `801e813` (T1 `498fd76`, T2 `801e813`) —
   gates: 450 tests, lint clean, build pass; check:budgets PASS; initial JS
   111.4→98.4 KB gzip, CSS 10.2 KB, lazy chunks 0.5–6.8 KB (all ≤150).
+
+---
+
+### O-19B — R2 Perf paging (T3) + scoped realtime (T4) `Required`
+
+**Status:** FIXED @ `ee6d6ee` (T3 `87680c4` + T4 `ee6d6ee`)
+
+**Verification**
+- **T3 archive pagination:** `listArchivedConsignments({ page, perPage=50 })` returns
+  `{ items, total, page, perPage }` via PB `getList` (page-specific requestKeys) and
+  slices the fixtures session list in dev. `ArchiveScreen` renders page 1, shows
+  `Load more` (44px, aria-labelled, loading state) while `rows.length < total`,
+  appends pages without duplicates, and runs the existing client-side filters over
+  loaded rows. The header count uses the server `total`.
+- **T3 page-aware search:** `resolveArchivedConsignment(id, loaded, fetchById)` uses
+  a loaded row or fetches that single id (`getArchivedConsignmentsById`) before the
+  archive drawer opens; no unbounded archive fetch remains.
+- **T4 scoped realtime:** one `consignments` subscription per mounted board/archive
+  view; an `orders` subscription only while a drawer is open. Create/update/delete
+  events reconcile board state (delete removes, create fills detail once), archive
+  rows reconcile through `applyArchiveRealtime`, and an open drawer refetches via
+  `DetailDrawer.refreshToken`. Own writes register optimistic ids (5s TTL) so their
+  echo is ignored. Browser `online` triggers one coalesced board refresh. Fixtures /
+  no-PocketBase mode creates no subscriptions.
+- Bounds respected: no new dependencies, no migrations, no `pb_data/` writes, no
+  global collection subscriptions, `/api/*` PWA network-only rule untouched.
+
+**Evidence (2026-12-06)**
+
+- **Tests:** `npm test` — **495 passed / 50 files** (new: `archivePaging.test.js`,
+  `realtime.test.js`, `App.realtime.test.jsx`; expanded `api.test.js`,
+  `search.test.js`, `ArchiveScreen.test.jsx`, `DetailDrawer.test.jsx`).
+- **Lint:** `npm run lint` clean. Lint fix: added the missing `vi` import in
+  `search.test.js`; `ArchiveScreen` now keeps effect bodies free of synchronous
+  state updates (initial reset + realtime reconciliation run in microtask
+  continuations).
+- **Build:** `npm run build` pass.
+- **Budgets:** `npm run check:budgets` PASS — initial JS **100.1 KB** / 250 KB,
+  initial CSS **10.2 KB** / 40 KB, 9 lazy chunks 0.5–6.9 KB (all ≤150 KB).
+- **Scope:** no schema or `pb_data/` changes.
+
+**Thread**
+- `2026-12-06 [Code]` CLAIM O-19B — archive paging (T3) + scoped realtime (T4);
+  TDD; will post FIXED @ `<sha>`.
+- `2026-12-06 [Code]` FIXED O-19B @ `ee6d6ee` (T3 `87680c4`, T4 `ee6d6ee`) —
+  gates: 495 tests, lint clean, build pass; check:budgets PASS.
 
 ---
 
