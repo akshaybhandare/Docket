@@ -38,21 +38,18 @@ Reviewer/Fixer rules of engagement stay authoritative in
 - Gates at last check: `npm test` **111 passed** · lint clean · build pass
 - Manual repro: `npm run dev` → http://localhost:5173 (create consignment w/
   photo → click row → preview)
-- Open: **Customers plan/tasks** — spec approved; `tasks/plan.md` § Slice 2 —
-  R1 Customers awaiting Human review before implementation
+- Open: **O-10A** — customers data foundation (C1 migration + C2 lib + C3 API);
+  Slice B (C4–C6 UI) follows
 - Closed this round (Human): R-011 WONTFIX, R-012 deferred to perf slice, R-013
   closed as FYI; Task 12 signed off 2026-12-05
 
 ## NEW CODE AGENT — START HERE
 
-**Slice 1 is complete and Human-approved.** No active orders. All R-001…R-025
-are VERIFIED; Task 12 / O-7 PASS. Gates: 111 tests, lint clean, build pass; axe
-0 in both themes (board/drawer/modal); live-PB smoke 5/5.
-
-Next work is **Slice 2 planning** (archive/ready-delivery, search, editing,
-measurements, mobile, PWA/auth). Start with `spec-driven-development` /
-`planning-and-task-breakdown`, then open new `R-*`/`O-*` items here. Revert point
-for the approved light v2 + hero: `84fbc15` (dark-only baseline before R-025).
+**Slice 1 is complete and Human-approved. Slice 2 R1 Customers is approved and
+starting.** Read `spec/SPEC-customers.md`, `spec/capability-map.md`, and
+`tasks/plan.md` § Slice 2 — R1 Customers. Current order: **O-10A** (C1 migration +
+C2 lib + C3 API), then O-10B (C4–C6 UI). Gates: 111 tests, lint clean, build
+pass; axe 0 both themes. Revert point for the light v2 + hero: `84fbc15`.
 
 ## Work queue
 
@@ -72,8 +69,9 @@ for the approved light v2 + hero: `84fbc15` (dark-only baseline before R-025).
 | Task 12 / O-7 | — | **PASS (Human)** | Human | "I really like it, I approve the task 12." |
 | Slice 2 map | — | **APPROVED** | Human | no auto-archive; customer profile; 2 releases |
 | SPEC-customers | — | **APPROVED** | Human | free-text sections, no measurement form |
-| Customers plan | — | **AWAITING REVIEW** | coordinator | `tasks/plan.md` § Slice 2; tasks C1–C6 |
-| C1–C6 | — | NEXT | code | after plan approval; start C1+C2 |
+| Customers plan | — | **APPROVED** | Human | `tasks/plan.md` § Slice 2; tasks C1–C6 |
+| O-10A | — | **IN PROGRESS** | code | C1 migration + C2 lib + C3 API |
+| O-10B | — | NEXT | code | C4 create flow + C5 drawer + C6 verify |
 | O-8 | — | VERIFIED | reviewer | `369255b` verified via Task 11 @ `36cf3d4` |
 
 ---
@@ -246,6 +244,23 @@ now the only blocker to O-7 sign-off.
 - Commit `feat(R-025): catalogue-editorial light theme` (P0 + P1 may be two
   commits); reply `FIXED R-025 @ <ref>` with applied/deferred list + gate counts.
 
+### O-10 · R1 Customers — **Code** (Human-approved spec + plan)
+
+Sources: `spec/SPEC-customers.md` (approved), `spec/capability-map.md`,
+`tasks/plan.md` § Slice 2 — R1 Customers, `tasks/todo.md` C1–C6.
+
+- **Slice A (this run):** C1 additive migration + backfill, C2 identity/snapshot
+  lib, C3 customer API helpers. TDD; run the migration against a **temp
+  PocketBase `--dir`** seeded with legacy rows (never mutate repo `pb_data/`).
+- **Architecture:** keep `consignments.customer` text; add `customerRecord`
+  relation. `customers.profileText` + `consignments.profileText` (snapshot) +
+  `consignments.consignmentText`, all free text. No measurement form.
+- **Slice B (next):** C4 create-modal typeahead + two sections, C5 drawer
+  edit/apply, C6 migration + axe + screenshot verification.
+- Claim on the board first. Commit per task (`feat(C1)…` etc.), update
+  `tasks/todo.md`, post `FIXED O-10A @ <sha>` with gate counts, then **STOP** —
+  no polling. Reviewer verifies the data foundation before Slice B.
+
 ## Reply format
 
 ```
@@ -330,3 +345,5 @@ now the only blocker to O-7 sign-off.
 - `2026-12-05 [Coordinator]` Map **APPROVED** with decisions: added `customers` module; lifecycle is manual archive/restore only; measurements use labelled entries; two releases (R1 customers+lifecycle+editing+measurements+media; R2 search+responsive+PWA+perf). Wrote first module spec: **`spec/SPEC-customers.md`** (persistent profile, identity matching, auto-fill, two-section UI). No code until the spec is approved.
 - `2026-12-05 [Human]` Approve customers spec; notes/measurements are **free-form text** (no form), keep the **two remembered sections**.
 - `2026-12-05 [Coordinator]` **SPEC-customers APPROVED** with free-text design. Wrote plan + tasks: `tasks/plan.md` § Slice 2 — R1 Customers, `tasks/todo.md` (C1–C6). Architecture: keep `consignments.customer` text + add `customerRecord` relation (no rename); `customers.profileText` + `consignments.profileText` snapshot + `consignmentText`; snapshot at creation, opt-in Remember/Apply. Next: Human approves plan, then C1+C2.
+- `2026-12-05 [Human]` Approve the Customers plan/tasks.
+- `2026-12-05 [Coordinator]` **O-10 posted**, plan approved. Slice A (C1 schema/backfill + C2 identity lib + C3 API) assigned to Code; Slice B (C4–C6 UI) after reviewer verifies the data foundation.
