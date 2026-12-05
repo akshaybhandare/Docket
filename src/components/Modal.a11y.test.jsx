@@ -11,7 +11,7 @@ describe('modal dialog semantics + focus management (R-018)', () => {
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: '+ New Consignment' }))
 
-    const dialog = screen.getByRole('dialog', { name: 'New Bespoke Consignment' })
+    const dialog = await screen.findByRole('dialog', { name: 'New Bespoke Consignment' })
     expect(dialog).toHaveAttribute('aria-modal', 'true')
     expect(screen.getByTestId('create-modal')).toBeInTheDocument()
   })
@@ -60,6 +60,6 @@ describe('modal dialog semantics + focus management (R-018)', () => {
   it('gives the order modal dialog semantics too', async () => {
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: '+ New Order' }))
-    expect(screen.getByRole('dialog', { name: 'New Garment Order' })).toHaveAttribute('aria-modal', 'true')
+    expect(await screen.findByRole('dialog', { name: 'New Garment Order' })).toHaveAttribute('aria-modal', 'true')
   })
 })

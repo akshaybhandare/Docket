@@ -16,6 +16,15 @@ beforeEach(() => {
 })
 
 describe('App board', () => {
+  it('renders the board immediately while lazy overlays stay unmounted', () => {
+    render(<App />)
+    expect(screen.getByTestId('row-AT-101')).toBeInTheDocument()
+    expect(screen.queryByTestId('detail-drawer')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('create-modal')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('order-modal')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('search-palette-backdrop')).not.toBeInTheDocument()
+  })
+
   it('renders the default brand and all fixture rows', () => {
     render(<App />)
     expect(screen.getByRole('button', { name: /brand name/i })).toHaveTextContent('DOCKET')

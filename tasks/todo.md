@@ -406,16 +406,18 @@ Source spec: `spec/SPEC-perf.md` (approved 2026-12-05, realtime IN) · Plan: `ta
 
 Decisions (Human-approved defaults): scoped realtime built now; archive pages of 50 + Load more; virtualization deferred; budgets 250KB initial / 40KB CSS / 150KB lazy (one adjustment allowed with numbers).
 
-- [ ] Task T1: Budget gate
+- [x] Task T1: Budget gate
   - Acceptance: `scripts/check-bundles.mjs` + `npm run check:budgets` wired into gates; measures current reality; README documents budgets
   - Verify: script + gates · Files: `scripts/`, `package.json`, README
+  - Note: `498fd76`; 12 script tests; pre-T2 baseline initial JS **111.4 KB** gzip / CSS **10.2 KB** (within 250/40).
 
-- [ ] Task T2: Lazy chunks
+- [x] Task T2: Lazy chunks
   - Acceptance: React.lazy for drawer tree/modals/archive/palette; initial JS shrinks; chunks ≤150KB; no layout shift; tests green
   - Verify: gates + bundle report · Files: `App.jsx`, `index.css`, tests
+  - Note: initial JS **98.4 KB** gzip (from 111.4), CSS **10.2 KB**, 9 lazy chunks all ≤ **6.8 KB**; overlays use `fallback={null}` (fixed), Archive keeps a `min-h-[60vh]` area; 450 tests.
 
 ### Checkpoint: Budgets + lazy chunks
-- [ ] check:budgets green; lazy split done; pixel parity unchanged (reviewer gate)
+- [x] check:budgets green; lazy split done; pixel parity unchanged (reviewer gate)
 
 - [ ] Task T3: Archive pagination + page-aware search
   - Acceptance: paged fetch (50) + Load more; filters over loaded pages; page-aware deep-links; no unbounded fetch; fixtures-safe

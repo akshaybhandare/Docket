@@ -9,23 +9,24 @@ beforeEach(() => {
 })
 
 describe('create consignment flow (R-001)', () => {
-  it('header button opens the modal (no longer a no-op)', () => {
+  it('header button opens the modal (no longer a no-op)', async () => {
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: '+ New Consignment' }))
-    expect(screen.getByTestId('create-modal')).toBeInTheDocument()
+    expect(await screen.findByTestId('create-modal')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'New Bespoke Consignment' })).toBeInTheDocument()
   })
 
-  it('empty-state button also opens the modal', () => {
+  it('empty-state button also opens the modal', async () => {
     render(<App />)
     // fixtures always exist, so use the header path; empty-state covered in EmptyState test
     fireEvent.click(screen.getByRole('button', { name: '+ New' }))
-    expect(screen.getByTestId('create-modal')).toBeInTheDocument()
+    expect(await screen.findByTestId('create-modal')).toBeInTheDocument()
   })
 
   it('creates a consignment with two orders and shows it on the board', async () => {
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: '+ New Consignment' }))
+    await screen.findByTestId('create-modal')
 
     fireEvent.change(screen.getByLabelText('Customer Name *'), { target: { value: 'Priya Test' } })
     const titles = screen.getAllByLabelText('Garment title')
@@ -41,9 +42,10 @@ describe('create consignment flow (R-001)', () => {
     expect(screen.queryByTestId('create-modal')).not.toBeInTheDocument()
   })
 
-  it('blocks submit without a customer and shows validation', () => {
+  it('blocks submit without a customer and shows validation', async () => {
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: '+ New Consignment' }))
+    await screen.findByTestId('create-modal')
     const titles = screen.getAllByLabelText('Garment title')
     fireEvent.change(titles[0], { target: { value: 'Blouse' } })
     fireEvent.click(screen.getByRole('button', { name: 'Create Consignment' }))
@@ -51,9 +53,10 @@ describe('create consignment flow (R-001)', () => {
     expect(screen.getByTestId('create-error')).toHaveTextContent('required')
   })
 
-  it('warns when an order deadline is after the consignment deadline', () => {
+  it('warns when an order deadline is after the consignment deadline', async () => {
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: '+ New Consignment' }))
+    await screen.findByTestId('create-modal')
     const parent = screen.getByLabelText('Consignment Deadline *')
     fireEvent.change(parent, { target: { value: '2026-12-10' } })
     const orderDeadline = screen.getAllByLabelText('Garment deadline')[0]
@@ -66,7 +69,7 @@ describe('standalone order + attach flow (R-002 / SC3)', () => {
   it('creates an unassigned order, shows the strip, and attaches it to a consignment', async () => {
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: '+ New Order' }))
-    expect(screen.getByTestId('order-modal')).toBeInTheDocument()
+    expect(await screen.findByTestId('order-modal')).toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText('Garment Title *'), { target: { value: 'Loose Kurta' } })
     fireEvent.click(screen.getByRole('button', { name: 'Create Order' }))
@@ -75,7 +78,7 @@ describe('standalone order + attach flow (R-002 / SC3)', () => {
     expect(strip).toHaveTextContent('Loose Kurta')
 
     fireEvent.click(within(strip).getByRole('button', { name: 'Attach' }))
-    expect(screen.getByTestId('attach-modal')).toBeInTheDocument()
+    expect(await screen.findByTestId('attach-modal')).toBeInTheDocument()
 
     const modal = screen.getByTestId('attach-modal')
     const select = within(modal).getByLabelText('Consignment *')
@@ -96,7 +99,7 @@ describe('detail drawer (R-002 / SC5, SC6)', () => {
     fireEvent.click(screen.getByTestId('row-AT-101'))
 
     const drawer = await screen.findByTestId('detail-drawer')
-    expect(within(drawer).getByText('Meera Kapoor')).toBeInTheDocument()
+    expect(await within(drawer).findByText('Meera Kapoor')).toBeInTheDocument()
     expect(within(drawer).getByText('Zari Silk Blouse')).toBeInTheDocument()
     expect(within(drawer).getByText(/Deep V neckline/)).toBeInTheDocument()
 
@@ -144,7 +147,7 @@ describe('attach purity under StrictMode (R-017)', () => {
     const strip = await screen.findByTestId('unassigned-strip')
     fireEvent.click(within(strip).getByRole('button', { name: 'Attach' }))
 
-    const modal = screen.getByTestId('attach-modal')
+    const modal = await screen.findByTestId('attach-modal')
     fireEvent.change(within(modal).getByLabelText('Consignment *'), { target: { value: 'AT-101' } })
     fireEvent.click(within(modal).getByRole('button', { name: 'Attach' }))
 

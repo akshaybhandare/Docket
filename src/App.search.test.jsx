@@ -16,7 +16,7 @@ function openWithShortcut(modifier = 'metaKey') {
 }
 
 async function typeAndSettle(query) {
-  const input = screen.getByRole('combobox', { name: 'Search' })
+  const input = await screen.findByRole('combobox', { name: 'Search' })
   fireEvent.change(input, { target: { value: query } })
   await waitFor(
     () =>
@@ -36,7 +36,7 @@ describe('search shortcut + header affordance (S3)', () => {
     const trigger = screen.getByTestId('search-trigger')
     await user.click(trigger)
 
-    expect(screen.getByRole('dialog', { name: 'Search' })).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'Search' })).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: 'Search' })).toHaveFocus()
 
     await user.keyboard('{Escape}')
@@ -45,11 +45,11 @@ describe('search shortcut + header affordance (S3)', () => {
     expect(screen.queryByRole('dialog', { name: 'Search' })).not.toBeInTheDocument()
   })
 
-  it('toggles with both Meta+K and Ctrl+K, ignores key repeat, and prevents the browser default', () => {
+  it('toggles with both Meta+K and Ctrl+K, ignores key repeat, and prevents the browser default', async () => {
     render(<App />)
 
     const event = new KeyboardEvent('keydown', { key: 'k', metaKey: true, cancelable: true })
-    act(() => {
+    await act(async () => {
       window.dispatchEvent(event)
     })
     expect(event.defaultPrevented).toBe(true)
@@ -63,23 +63,27 @@ describe('search shortcut + header affordance (S3)', () => {
     expect(screen.queryByRole('dialog', { name: 'Search' })).not.toBeInTheDocument()
   })
 
-  it('works while a text input is focused', () => {
+  it('works while a text input is focused', async () => {
     render(<App />)
     const input = document.createElement('input')
     document.body.appendChild(input)
     input.focus()
     expect(input).toHaveFocus()
 
-    openWithShortcut()
+    await act(async () => {
+      openWithShortcut()
+    })
 
     expect(screen.getByRole('dialog', { name: 'Search' })).toBeInTheDocument()
     input.remove()
   })
 
-  it('debounces input processing by 200 ms', () => {
+  it('debounces input processing by 200 ms', async () => {
     vi.useFakeTimers()
     render(<App />)
-    openWithShortcut()
+    await act(async () => {
+      openWithShortcut()
+    })
 
     const input = screen.getByRole('combobox', { name: 'Search' })
     const status = within(screen.getByRole('dialog', { name: 'Search' })).getByRole('status')
@@ -109,7 +113,7 @@ describe('search deep-links (S3)', () => {
     fireEvent.keyDown(input, { key: 'Enter' })
 
     const drawer = await screen.findByTestId('detail-drawer')
-    expect(within(drawer).getByText('#AT-102')).toBeInTheDocument()
+    expect(await within(drawer).findByText('#AT-102')).toBeInTheDocument()
     expect(within(drawer).getByText('Rhea Malhotra')).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: 'Search' })).not.toBeInTheDocument()
   })
@@ -122,7 +126,7 @@ describe('search deep-links (S3)', () => {
     fireEvent.keyDown(input, { key: 'Enter' })
 
     const drawer = await screen.findByTestId('detail-drawer')
-    expect(within(drawer).getByText('#AT-101')).toBeInTheDocument()
+    expect(await within(drawer).findByText('#AT-101')).toBeInTheDocument()
     expect(within(drawer).getByText('Meera Kapoor')).toBeInTheDocument()
   })
 
@@ -151,7 +155,7 @@ describe('search deep-links (S3)', () => {
     fireEvent.keyDown(input, { key: 'Enter' })
 
     const drawer = await screen.findByTestId('detail-drawer')
-    expect(screen.getByTestId('drawer-order-o-201')).toHaveClass('drawer-card--highlight')
+    expect(await screen.findByTestId('drawer-order-o-201')).toHaveClass('drawer-card--highlight')
 
     await user.click(within(drawer).getByRole('button', { name: 'Close drawer' }))
 

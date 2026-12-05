@@ -37,8 +37,9 @@ import App from './App'
 const PROFILE_LABEL = 'CUSTOMER PROFILE · REMEMBERED'
 const CONSIGNMENT_LABEL = 'THIS CONSIGNMENT'
 
-function openCreate() {
+async function openCreate() {
   fireEvent.click(screen.getByRole('button', { name: '+ New Consignment' }))
+  await screen.findByTestId('create-modal')
 }
 
 function fillGarment() {
@@ -57,7 +58,7 @@ beforeEach(() => {
 describe('create flow writes customers correctly (C4)', () => {
   it('creates a customer and snapshots both free-text sections', async () => {
     render(<App />)
-    openCreate()
+    await openCreate()
 
     fireEvent.change(screen.getByLabelText('Customer Name *'), { target: { value: 'Nisha Rao' } })
     await waitFor(() => expect(state.findCustomer).toHaveBeenCalled())
@@ -91,7 +92,7 @@ describe('create flow writes customers correctly (C4)', () => {
       matches: [],
     })
     render(<App />)
-    openCreate()
+    await openCreate()
 
     fireEvent.change(screen.getByLabelText('Customer Name *'), { target: { value: 'Meera Kapoor' } })
     await waitFor(() => expect(screen.getByLabelText(PROFILE_LABEL)).toHaveValue('Bust 36'))
@@ -115,7 +116,7 @@ describe('create flow writes customers correctly (C4)', () => {
       matches: [],
     })
     render(<App />)
-    openCreate()
+    await openCreate()
 
     fireEvent.change(screen.getByLabelText('Customer Name *'), { target: { value: 'Meera Kapoor' } })
     await waitFor(() => expect(screen.getByLabelText(PROFILE_LABEL)).toHaveValue('Bust 36'))

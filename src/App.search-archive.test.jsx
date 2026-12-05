@@ -108,12 +108,11 @@ afterEach(() => {
 })
 
 async function waitForArchivedLoad() {
+  const dialog = await screen.findByRole('dialog', { name: 'Search' })
   await waitFor(() => expect(mocks.listArchived).toHaveBeenCalledTimes(1))
   // Let the resolved promise paint the loaded groups.
   await waitFor(() =>
-    expect(
-      within(screen.getByRole('dialog', { name: 'Search' })).getByRole('status')
-    ).not.toHaveTextContent('Loading archived records')
+    expect(within(dialog).getByRole('status')).not.toHaveTextContent('Loading archived records')
   )
 }
 
@@ -149,7 +148,7 @@ describe('lazy search data (S3)', () => {
 
     fireEvent.keyDown(window, { key: 'k', metaKey: true })
 
-    const dialog = screen.getByRole('dialog', { name: 'Search' })
+    const dialog = await screen.findByRole('dialog', { name: 'Search' })
     expect(within(dialog).getByRole('status')).toHaveTextContent('Loading archived records')
 
     await act(async () => {
@@ -186,7 +185,7 @@ describe('lazy search data (S3)', () => {
     )
 
     const drawer = await screen.findByTestId('detail-drawer')
-    expect(within(drawer).getByText('#AT-090')).toBeInTheDocument()
+    expect(await within(drawer).findByText('#AT-090')).toBeInTheDocument()
     expect(within(drawer).getByText('Rhea Malhotra')).toBeInTheDocument()
   })
 

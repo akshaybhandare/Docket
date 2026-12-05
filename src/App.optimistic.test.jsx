@@ -137,6 +137,7 @@ describe('live board with PocketBase', () => {
     createCustomerMock.mockRejectedValueOnce(Object.assign(new Error('missing collection'), { status: 404 }))
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: '+ New Consignment' }))
+    await screen.findByTestId('create-modal')
     fireEvent.change(screen.getByLabelText('Customer Name *'), { target: { value: 'No Profile Co' } })
     fireEvent.change(screen.getAllByLabelText('Garment title')[0], { target: { value: 'Shirt' } })
 

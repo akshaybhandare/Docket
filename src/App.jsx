@@ -1,17 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Search } from 'lucide-react'
-import { ArchiveScreen } from './components/ArchiveScreen'
 import { Brand } from './components/Brand'
 import { Board } from './components/Board'
-import { CreateModal } from './components/CreateModal'
-import { DetailDrawer } from './components/DetailDrawer'
 import { EmptyState } from './components/EmptyState'
-import { AttachOrderModal } from './components/AttachOrderModal'
-import { OrderModal } from './components/OrderModal'
 import { InstallButton } from './components/InstallButton'
 import { KpiStrip } from './components/KpiStrip'
 import { OfflineBadge } from './components/OfflineBadge'
-import { SearchPalette } from './components/SearchPalette'
 import { ThemeToggle } from './components/ThemeToggle'
 import { ToastStack } from './components/Toast'
 import { UnassignedStrip } from './components/UnassignedStrip'
@@ -24,6 +18,22 @@ import { applySWUpdate, onSWUpdate } from './lib/pwa'
 import { resolveTarget, searchAll } from './lib/search'
 import { filterAndSort, getConsignmentStats, getKpiSummary } from './lib/stats'
 import { stepStatus } from './lib/status'
+
+// R2 perf: overlays and the archive are split out of the initial bundle. They
+// mount only on user action, so a null fallback never shifts the board layout.
+function lazyComponent(loader, name) {
+  return lazy(() => loader().then((module) => ({ default: module[name] })))
+}
+
+const ArchiveScreen = lazyComponent(() => import('./components/ArchiveScreen'), 'ArchiveScreen')
+const AttachOrderModal = lazyComponent(
+  () => import('./components/AttachOrderModal'),
+  'AttachOrderModal'
+)
+const CreateModal = lazyComponent(() => import('./components/CreateModal'), 'CreateModal')
+const DetailDrawer = lazyComponent(() => import('./components/DetailDrawer'), 'DetailDrawer')
+const OrderModal = lazyComponent(() => import('./components/OrderModal'), 'OrderModal')
+const SearchPalette = lazyComponent(() => import('./components/SearchPalette'), 'SearchPalette')
 
 const FILTERS = [
   { id: 'all', label: 'All' },
@@ -1215,13 +1225,15 @@ export default function App() {
 
         <main className="mt-6">
           {view === 'archive' ? (
-            <ArchiveScreen
-              loadArchived={loadArchived}
-              onOpen={openDrawer}
-              onRestore={handleRestore}
-              onLoaded={handleArchiveLoaded}
-              reloadToken={archiveReload}
-            />
+            <Suspense fallback={<section className="archive-screen min-h-[60vh]" aria-hidden="true" />}>
+              <ArchiveScreen
+                loadArchived={loadArchived}
+                onOpen={openDrawer}
+                onRestore={handleRestore}
+                onLoaded={handleArchiveLoaded}
+                reloadToken={archiveReload}
+              />
+            </Suspense>
           ) : (
             <>
               <UnassignedStrip orders={unassigned} onAttach={(o) => setAttachTarget(o)} />
@@ -1253,68 +1265,80 @@ export default function App() {
         </main>
       </div>
 
-      <SearchPalette
-        open={searchOpen}
-        onClose={closeSearch}
-        groups={searchGroups}
-        activeIndex={searchActive}
-        onActiveChange={setSearchActive}
-        onSelect={handleSearchSelect}
-        loading={searchLoading}
-        query={searchQuery}
-        onQueryChange={(next) => {
-          setSearchQuery(next)
-          setSearchActive(0)
-        }}
-      />
+      {searchOpen && (
+        <Suspense fallback={null}>
+          <SearchPalette
+            open={searchOpen}
+            onClose={closeSearch}
+            groups={searchGroups}
+            activeIndex={searchActive}
+            onActiveChange={setSearchActive}
+            onSelect={handleSearchSelect}
+            loading={searchLoading}
+            query={searchQuery}
+            onQueryChange={(next) => {
+              setSearchQuery(next)
+              setSearchActive(0)
+            }}
+          />
+        </Suspense>
+      )}
 
       {createOpen && (
-        <CreateModal
-          initialCustomer={createInitial}
-          onClose={() => {
-            setCreateOpen(false)
-            setCreateInitial(null)
-          }}
-          onSubmit={handleCreate}
-          allowPhotos={pbConfigured}
-          submitting={submitting}
-          lookupCustomer={lookupCustomer}
-        />
+        <Suspense fallback={null}>
+          <CreateModal
+            initialCustomer={createInitial}
+            onClose={() => {
+              setCreateOpen(false)
+              setCreateInitial(null)
+            }}
+            onSubmit={handleCreate}
+            allowPhotos={pbConfigured}
+            submitting={submitting}
+            lookupCustomer={lookupCustomer}
+          />
+        </Suspense>
       )}
       {orderOpen && (
-        <OrderModal
-          onClose={() => setOrderOpen(false)}
-          onSubmit={handleCreateOrder}
-          consignments={consignments}
-          allowPhotos={pbConfigured}
-          submitting={submitting}
-        />
+        <Suspense fallback={null}>
+          <OrderModal
+            onClose={() => setOrderOpen(false)}
+            onSubmit={handleCreateOrder}
+            consignments={consignments}
+            allowPhotos={pbConfigured}
+            submitting={submitting}
+          />
+        </Suspense>
       )}
       {attachTarget && (
-        <AttachOrderModal
-          order={attachTarget}
-          consignments={consignments}
-          onClose={() => setAttachTarget(null)}
-          onAttach={handleAttach}
-          submitting={submitting}
-        />
+        <Suspense fallback={null}>
+          <AttachOrderModal
+            order={attachTarget}
+            consignments={consignments}
+            onClose={() => setAttachTarget(null)}
+            onAttach={handleAttach}
+            submitting={submitting}
+          />
+        </Suspense>
       )}
       {drawerId && (
-        <DetailDrawer
-          key={drawerId}
-          consignmentId={drawerId}
-          onClose={closeDrawer}
-          highlightOrderId={highlightOrderId}
-          fetchDetail={fetchDetail}
-          uploadPhotos={drawerUploadPhotos}
-          removePhoto={drawerRemovePhoto}
-          savePhotoCaption={handleSavePhotoCaption}
-          saveCustomerProfile={saveCustomerProfile}
-          applyProfile={applyCustomerProfile}
-          onArchive={handleArchive}
-          saveEdit={handleSaveEdit}
-          lookupCustomer={lookupCustomer}
-        />
+        <Suspense fallback={null}>
+          <DetailDrawer
+            key={drawerId}
+            consignmentId={drawerId}
+            onClose={closeDrawer}
+            highlightOrderId={highlightOrderId}
+            fetchDetail={fetchDetail}
+            uploadPhotos={drawerUploadPhotos}
+            removePhoto={drawerRemovePhoto}
+            savePhotoCaption={handleSavePhotoCaption}
+            saveCustomerProfile={saveCustomerProfile}
+            applyProfile={applyCustomerProfile}
+            onArchive={handleArchive}
+            saveEdit={handleSaveEdit}
+            lookupCustomer={lookupCustomer}
+          />
+        </Suspense>
       )}
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
     </div>

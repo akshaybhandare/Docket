@@ -14,6 +14,7 @@ describe('fixtures-mode customer memory (C4)', () => {
     render(<App />)
 
     fireEvent.click(screen.getByRole('button', { name: '+ New Consignment' }))
+    await screen.findByTestId('create-modal')
     fireEvent.change(screen.getByLabelText('Customer Name *'), { target: { value: 'Nisha Rao' } })
     fireEvent.change(screen.getByLabelText(PROFILE_LABEL), { target: { value: 'Bust 32, waist 27' } })
     fireEvent.change(screen.getByLabelText(CONSIGNMENT_LABEL), { target: { value: 'Boat neck' } })
@@ -23,6 +24,7 @@ describe('fixtures-mode customer memory (C4)', () => {
     await waitFor(() => expect(screen.queryByTestId('create-modal')).not.toBeInTheDocument())
 
     fireEvent.click(screen.getByRole('button', { name: '+ New Consignment' }))
+    await screen.findByTestId('create-modal')
     fireEvent.change(screen.getByLabelText('Customer Name *'), { target: { value: 'Nisha Rao' } })
     await waitFor(() => expect(screen.getByLabelText(PROFILE_LABEL)).toHaveValue('Bust 32, waist 27'))
   })
