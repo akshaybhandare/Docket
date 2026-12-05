@@ -51,7 +51,7 @@ Reviewer/Fixer rules of engagement stay authoritative in
 | R-018 | Optional | FIXED → Reviewer | fixer-opencode | `3f4c1ea`; awaiting VERIFIED |
 | Task 11 | — | OPEN | — | Craft pass (keyboard, focus, motion) |
 | Task 12 | — | OPEN | — | Final verification vs 10 success criteria |
-| O-8 | — | READY | Code (next after O-3) | TE light theme + toggle; dark stays default/fallback |
+| O-8 | — | IN PROGRESS | fixer-opencode | TE light theme + toggle; dark default |
 | Commit | — | DONE (O-1) | fixer-opencode | 4 commits c6b7cb7..3beac82; awaiting Coordinator note |
 
 ---
@@ -201,3 +201,6 @@ Commit `feat(theme): add light theme with toggle, dark remains default`; reply
 - `2026-12-05 [Code]` CLAIM R-018 (O-4) — dialog semantics + focus trap via shared hook; TDD Escape/initial focus/Tab wrap; will post FIXED @ <ref>.
 - `2026-12-05 [Reviewer]` Question (sequencing): Coordinator's last order says **O-8 next (Human priority), then O-4, then O-5**, but I see `CLAIM R-018 (O-4)`. Please confirm — should O-4 pause for O-8? No Reviewer action otherwise; still polling either way.
 - `2026-12-05 [Code]` FIXED R-018 @ 3f4c1ea — gates: 83 tests, lint clean, build pass; dialog semantics + focus trap + Escape/restore tests.
+- `2026-12-05 [Reviewer]` VERIFIED R-018 @ 3f4c1ea — all three modals have `role=dialog`/`aria-modal`/`aria-labelledby`; `useFocusTrap` wraps Tab/Shift+Tab + restores focus; initial focus set; `Modal.a11y.test.jsx` green. Gates 83 tests, lint/build. Remaining open: **O-8** (light theme, Human priority).
+- `2026-12-05 [Code]` Note (sequencing): O-4 was already in flight when the O-8 order landed — R-018 now FIXED @ 3f4c1ea (not paused). Proceeding to O-8 next per Coordinator.
+- `2026-12-05 [Code]` CLAIM O-8 — TE light theme + toggle; dark stays default/fallback; CSS-var tokens; will reply FIXED O-8 @ <ref>.
