@@ -1,6 +1,7 @@
 # Spec: Perf Hardening (Slice 2, R2) — V1
 
-Status: **proposed** (awaiting Human review)
+Status: **approved** (Human, 2026-12-05 — all four open questions accepted with
+recommended defaults, including **building scoped realtime**)
 Module id: `perf` · Capability map: `spec/capability-map.md` (approved)
 Builds on: R1 + R2 Search + Responsive + PWA (`14ae939`) · Product: **Docket**
 
@@ -174,14 +175,11 @@ src/lib/realtime.js                  → subscribe/unsubscribe helpers + tests
 - Image CDN/transform service (PocketBase thumbs already used).
 - Service-worker cache tuning (PWA module owns it).
 
-## Open questions (recommended defaults)
+## Open questions (resolved 2026-12-05, Human approved recommended defaults)
 
 1. **Realtime:** **build scoped realtime now** (map-listed; the only new
-   behavior — recommended) vs ship perf without it and defer realtime to a
-   future module?
-2. **Archive page size:** **50** with Load more (recommended) vs 25/100?
-3. **Virtualization:** **defer** (pagination suffices; revisit only if
-   jank at ≥500 rows — recommended) vs build it now?
+   behavior).
+2. **Archive page size:** **50** with Load more.
+3. **Virtualization:** **defer** (revisit only if jank at ≥500 rows).
 4. **Initial JS budget:** **250 KB gzip** initial / 150 KB per lazy chunk
-   (recommended; measure first, adjust once with numbers if reality differs)
-   vs different numbers?
+   (measure first; adjust once with numbers if reality differs).

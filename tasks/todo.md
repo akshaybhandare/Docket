@@ -397,3 +397,37 @@ Decisions (Human-approved defaults): hand-rolled zero-dep SW; user-initiated upd
 ### Checkpoint: Complete (R2 PWA)
 - [x] Spec success criteria 1–8 met (W3 runtime evidence: SW lifecycle/cache, offline shell + badge, `/api/*` network-only, update toast, install path, pixel-diff 0, axe 0); **Human sign-off 2026-12-06** ("approve")
 - [ ] Human review; then `perf` closes R2
+
+---
+
+# Slice 2 — R2 Perf Hardening
+
+Source spec: `spec/SPEC-perf.md` (approved 2026-12-05, realtime IN) · Plan: `tasks/plan.md` § Slice 2 — R2 Perf
+
+Decisions (Human-approved defaults): scoped realtime built now; archive pages of 50 + Load more; virtualization deferred; budgets 250KB initial / 40KB CSS / 150KB lazy (one adjustment allowed with numbers).
+
+- [ ] Task T1: Budget gate
+  - Acceptance: `scripts/check-bundles.mjs` + `npm run check:budgets` wired into gates; measures current reality; README documents budgets
+  - Verify: script + gates · Files: `scripts/`, `package.json`, README
+
+- [ ] Task T2: Lazy chunks
+  - Acceptance: React.lazy for drawer tree/modals/archive/palette; initial JS shrinks; chunks ≤150KB; no layout shift; tests green
+  - Verify: gates + bundle report · Files: `App.jsx`, `index.css`, tests
+
+### Checkpoint: Budgets + lazy chunks
+- [ ] check:budgets green; lazy split done; pixel parity unchanged (reviewer gate)
+
+- [ ] Task T3: Archive pagination + page-aware search
+  - Acceptance: paged fetch (50) + Load more; filters over loaded pages; page-aware deep-links; no unbounded fetch; fixtures-safe
+  - Verify: api/component tests · Files: `src/lib/api.js`, `ArchiveScreen.jsx`, `SearchPalette.jsx`, `App.jsx`, tests
+
+- [ ] Task T4: Scoped realtime (TDD)
+  - Acceptance: view-bound subscriptions; orders only while drawer open; echo suppression; reconnect refresh; no global subscription; fixtures-safe
+  - Verify: unit + App tests · Files: `src/lib/realtime.js`, `App.jsx`, tests
+
+- [ ] Task T5: Perf evidence
+  - Acceptance: bundle before/after; archive paging ≥60 records; realtime two-client simulation + live smoke; pixel-diff 0; axe 0; gates + budgets green
+  - Verify: `review-artifacts/slice2/perf/` · Files: docs
+
+### Checkpoint: Complete (R2 Perf)
+- [ ] Spec success criteria 1–8 met; Human review; **R2 closes**

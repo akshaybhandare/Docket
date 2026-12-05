@@ -1001,3 +1001,115 @@ schema changes; no new runtime dependencies.
 ## Open Questions
 
 - None blocking — spec approved with all four defaults.
+
+---
+
+# Implementation Plan: Slice 2 — R2 Perf Hardening
+
+Source spec: `spec/SPEC-perf.md` (V1, **approved 2026-12-05**, all four open
+questions accepted with recommended defaults — **scoped realtime is IN**) ·
+Map: `spec/capability-map.md`
+
+## Overview
+
+Final R2 module. CI budgets (250 KB gzip initial JS / 40 KB CSS / 150 KB lazy
+chunk), React.lazy chunks, archive pagination (50 + Load more, page-aware
+search deep-links), scoped view-bound realtime. Summary-only board +
+optimistic writes verified as-is. No schema changes.
+
+## Architecture Decisions
+
+- **Budgets first:** measure the current bundle before splitting; budgets go
+  in `scripts/check-bundles.mjs` + `npm run check:budgets`, wired after
+  `npm run build`; documented in README. One board-approved adjustment
+  allowed if reality differs.
+- **Lazy via `React.lazy` + `Suspense`**: `DetailDrawer` (+ `PhotoLightbox`,
+  `OrderEditRow`), the three modals, `ArchiveScreen`, `SearchPalette`. Keep
+  rendered geometry stable (no layout shift). Fixtures mode unaffected.
+- **Pagination:** `listArchivedConsignments(page, perPage=50)` → `{ items,
+  total }`; ArchiveScreen appends pages with Load more; filters operate on
+  loaded pages; search deep-link resolves missing archived targets with an
+  id/page-aware fetch; keeps PWA network-only rule intact.
+- **Realtime (`src/lib/realtime.js`):** view-bound subscriptions — one
+  consignments subscription per mounted view (board/archive), orders
+  subscription only while a drawer is open; unsubscribe on unmount/view
+  change; own-action echo suppressed (optimistic id set with TTL); one
+  refresh on reconnect. No global subscriptions, ever.
+- **No new dependencies.** PocketBase SDK covers paging + realtime.
+
+## Task List
+
+### Phase 1: Budgets + lazy chunks
+
+- [ ] Task T1: Budget gate
+  - Description: `scripts/check-buckets.mjs` (gzip asset sizes vs budgets
+    from spec), `npm run check:budgets`, wire into CI gates + README.
+  - Acceptance: measures current reality; passes (or single board-approved
+    adjustment with numbers); fails on injected oversized asset.
+  - Verify: script + gates · Files: `scripts/`, `package.json`, README · Scope: S
+
+- [ ] Task T2: Lazy chunks
+  - Description: `React.lazy` + `Suspense` for DetailDrawer tree, three
+    modals, ArchiveScreen, SearchPalette; no layout shift; budget report
+    before/after.
+  - Acceptance: initial JS shrinks; each lazy chunk ≤150 KB gzip; all
+    existing tests green (Suspense-wrapped mounts still findable in tests —
+    adjust queries if needed).
+  - Verify: gates + bundle report · Files: `App.jsx`, `index.css` (fallback), tests · Scope: M/L
+
+### Checkpoint: Budgets + lazy chunks
+- [ ] check:budgets green; lazy chunks split; pixel parity unchanged
+
+### Phase 2: Paging + realtime
+
+- [ ] Task T3: Archive pagination + page-aware search
+  - Description: paged `listArchivedConsignments(page, 50)` → `{items,total}`;
+    ArchiveScreen Load more (append; filters over loaded); search deep-link
+    id-keyed resolve for archived targets not on loaded pages; header count
+    uses total.
+  - Acceptance: no unbounded fetch remains; filters/deep-links/restore work;
+    fixtures-safe paging (session list slices).
+  - Verify: api/component tests · Files: `src/lib/api.js`, `ArchiveScreen.jsx`, `SearchPalette.jsx`, `App.jsx`, tests · Scope: M
+
+- [ ] Task T4: Scoped realtime (TDD)
+  - Description: `src/lib/realtime.js` subscribe/unsubscribe helpers
+    (view-bound consignments subscription; orders only while drawer open;
+    echo suppression by optimistic-id TTL set; reconnect = one refresh);
+    App wiring for board/archive views + open drawer.
+  - Acceptance: no global subscription; other-client changes appear live;
+    own actions don't flicker; unsubscribes on unmount; fixtures-safe (no-op
+    or simulated feed for tests).
+  - Verify: unit + App tests (simulated PB events) · Files: `src/lib/realtime.js`, `App.jsx`, tests · Scope: M/L
+
+### Phase 3: Verification
+
+- [ ] Task T5: Perf evidence
+  - Description: bundle report before/after (gzip sizes per chunk); archive
+    paging with ≥60 archived records (fixtures or temp PB); realtime
+    two-client simulation (direct PB REST mutation on temp PB; live smoke);
+    pixel-diff 1440/768/320 = 0; axe both themes; gates + check:budgets;
+    screenshots `review-artifacts/slice2/perf/`.
+  - Acceptance: spec success criteria 1–8 met.
+  - Verify: scripts + screenshots · Files: docs · Scope: S
+
+### Checkpoint: Complete (R2 Perf)
+- [ ] Spec success criteria 1–8 met; Human review; **R2 closes**
+
+## Risks and Mitigations
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| Budget unrealistic at first measure | Med | Measure first; single board-approved adjustment with numbers |
+| Suspense breaks existing tests (act warnings) | Med | Wrap test renders; keep fallbacks null/minimal so queries resolve after microtask |
+| Realtime echo flicker | Med | Optimistic-id TTL suppression; tests for echo path |
+| Subscription leak on fast view switches | Med | Unsubscribe in cleanup; test mount/unmount cycles |
+| Page-aware deep-link misses | Med | Id-keyed resolve helper + tests |
+
+## Parallelization
+
+- T1 → T2 → reviewer → T3 ∥ T4 (different files; coordinate App.jsx edits —
+  recommend sequential: T3 then T4) → T5 (reviewer + implementer evidence).
+
+## Open Questions
+
+- None blocking — realtime approved in scope.
