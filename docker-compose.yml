@@ -1,0 +1,10 @@
+services:
+  docket:
+    build: .
+    container_name: docket
+    restart: unless-stopped
+    ports:
+      - "8090:8090"
+    volumes:
+      # On Unraid, map to: /mnt/user/appdata/docket:/pb_data
+      - ./pb_data-unraid:/pb_data

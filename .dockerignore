@@ -1,0 +1,31 @@
+# Source control / OS noise
+.git
+.gitignore
+.DS_Store
+
+# Dependencies and build output are rebuilt inside the image
+node_modules
+dist
+
+# Runtime data and secrets must never be baked into the image
+pb_data
+pb_data.db
+pb_data.db-*
+.env
+.env.*
+*.db
+*.db-*
+*.log
+
+# Local binary / tooling / verification artifacts
+pocketbase
+pocketbase.exe
+review-artifacts
+brand
+
+# Docs and planning (not needed to build or run)
+HANDOVER.md
+*.md
+spec
+tasks
+scripts
