@@ -1,8 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
+import { useFocusTrap } from '../lib/useFocusTrap'
 
 export function AttachOrderModal({ order, consignments = [], onClose, onAttach, submitting = false }) {
   const [target, setTarget] = useState('')
+  const trapRef = useFocusTrap()
+  const selectRef = useRef(null)
+
+  useEffect(() => {
+    const t = setTimeout(() => selectRef.current?.focus(), 0)
+    return () => clearTimeout(t)
+  }, [])
 
   useEffect(() => {
     function onKey(e) {
@@ -22,10 +30,16 @@ export function AttachOrderModal({ order, consignments = [], onClose, onAttach, 
       }}
       data-testid="attach-modal"
     >
-      <div className="modal-animate w-full max-w-md rounded-2xl bg-charcoal border hairline-strong shadow-modal overflow-hidden">
+      <div
+        ref={trapRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="attach-modal-title"
+        className="modal-animate w-full max-w-md rounded-2xl bg-charcoal border hairline-strong shadow-modal overflow-hidden"
+      >
         <div className="flex items-center justify-between px-6 py-4 border-b hairline bg-elevated/50">
           <div>
-            <h2 className="font-editorial text-2xl text-ivory font-medium m-0">Attach Order</h2>
+            <h2 id="attach-modal-title" className="font-editorial text-2xl text-ivory font-medium m-0">Attach Order</h2>
             <p className="text-[11px] font-mono uppercase tracking-[0.16em] text-stone mt-0.5 mb-0">
               {order.title}
             </p>
@@ -53,6 +67,7 @@ export function AttachOrderModal({ order, consignments = [], onClose, onAttach, 
               Consignment *
             </span>
             <select
+              ref={selectRef}
               required
               value={target}
               onChange={(e) => setTarget(e.target.value)}

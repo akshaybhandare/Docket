@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, Plus, X } from 'lucide-react'
 import { diffDays, todayIso } from '../lib/dates'
+import { useFocusTrap } from '../lib/useFocusTrap'
 import { DropZone } from './DropZone'
 
 function defaultDeadline() {
@@ -20,6 +21,7 @@ export function CreateModal({ onClose, onSubmit, allowPhotos = false, submitting
   const [rows, setRows] = useState(() => [blankRow(), blankRow()])
   const [error, setError] = useState('')
   const customerRef = useRef(null)
+  const trapRef = useFocusTrap()
 
   useEffect(() => {
     const t = setTimeout(() => customerRef.current?.focus(), 0)
@@ -68,10 +70,16 @@ export function CreateModal({ onClose, onSubmit, allowPhotos = false, submitting
       }}
       data-testid="create-modal"
     >
-      <div className="modal-animate w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl bg-charcoal border hairline-strong shadow-modal overflow-hidden">
+      <div
+        ref={trapRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="create-modal-title"
+        className="modal-animate w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl bg-charcoal border hairline-strong shadow-modal overflow-hidden"
+      >
         <div className="flex items-center justify-between px-6 py-4 border-b hairline bg-elevated/50">
           <div>
-            <h2 className="font-editorial text-2xl text-ivory font-medium m-0">New Bespoke Consignment</h2>
+            <h2 id="create-modal-title" className="font-editorial text-2xl text-ivory font-medium m-0">New Bespoke Consignment</h2>
             <p className="text-[11px] font-mono uppercase tracking-[0.16em] text-stone mt-0.5 mb-0">
               Assign customer batch &amp; individual garment pieces
             </p>

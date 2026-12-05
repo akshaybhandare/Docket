@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { DropZone } from './DropZone'
+import { useFocusTrap } from '../lib/useFocusTrap'
 
 export function OrderModal({ onClose, onSubmit, consignments = [], allowPhotos = false, submitting = false }) {
   const [title, setTitle] = useState('')
@@ -10,6 +11,7 @@ export function OrderModal({ onClose, onSubmit, consignments = [], allowPhotos =
   const [files, setFiles] = useState([])
   const [error, setError] = useState('')
   const titleRef = useRef(null)
+  const trapRef = useFocusTrap()
 
   useEffect(() => {
     const t = setTimeout(() => titleRef.current?.focus(), 0)
@@ -50,10 +52,16 @@ export function OrderModal({ onClose, onSubmit, consignments = [], allowPhotos =
       }}
       data-testid="order-modal"
     >
-      <div className="modal-animate w-full max-w-lg max-h-[90vh] flex flex-col rounded-2xl bg-charcoal border hairline-strong shadow-modal overflow-hidden">
+      <div
+        ref={trapRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="order-modal-title"
+        className="modal-animate w-full max-w-lg max-h-[90vh] flex flex-col rounded-2xl bg-charcoal border hairline-strong shadow-modal overflow-hidden"
+      >
         <div className="flex items-center justify-between px-6 py-4 border-b hairline bg-elevated/50">
           <div>
-            <h2 className="font-editorial text-2xl text-ivory font-medium m-0">New Garment Order</h2>
+            <h2 id="order-modal-title" className="font-editorial text-2xl text-ivory font-medium m-0">New Garment Order</h2>
             <p className="text-[11px] font-mono uppercase tracking-[0.16em] text-stone mt-0.5 mb-0">
               Standalone piece — attach to a consignment now or later
             </p>
