@@ -9,7 +9,7 @@ function StackedBar({ stats }) {
   const pctProgress = stats.total ? (stats.inProgress / stats.total) * 100 : 0
   const pctYet = Math.max(0, 100 - pctFinished - pctProgress)
   return (
-    <div className="w-full h-1.5 rounded-full bg-obsidian overflow-hidden flex gap-[2px]">
+    <div className="stacked-bar w-full h-1.5 rounded-full bg-obsidian overflow-hidden flex gap-[2px]">
       {pctFinished > 0 && <div className="h-full bg-sage transition-all duration-300" style={{ width: `${pctFinished}%` }} />}
       {pctProgress > 0 && (
         <div className="h-full bg-terracotta transition-all duration-300" style={{ width: `${pctProgress}%` }} />
@@ -79,8 +79,11 @@ export function ConsignmentRow({
             />
           ))
         ) : (
-          <div className="h-full min-h-[108px] flex items-center justify-center rounded-lg border border-dashed border-white/[0.05] text-[11px] font-mono text-stone/35">
-            Drop here
+          <div className="empty-slot h-full min-h-[108px] flex items-center justify-center rounded-lg border border-dashed border-white/[0.05] text-[11px] font-mono text-stone/35">
+            <span className="empty-dark">Drop here</span>
+            <span className="empty-light" aria-hidden="true">
+              — Empty —
+            </span>
           </div>
         )}
       </div>
@@ -100,19 +103,19 @@ export function ConsignmentRow({
       }}
     >
       <div className="grid grid-cols-[270px_1fr_1fr_1fr] gap-3 p-3">
-        <div className="flex flex-col justify-between p-2.5 rounded-xl bg-obsidian/55 border hairline">
+        <div className="summary-panel flex flex-col justify-between p-2.5 rounded-xl bg-obsidian/55 border hairline">
           <div>
             <div className="flex items-start justify-between gap-2">
               <div>
-                <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-stone/75">
+                <span className="record-code font-mono text-[10px] uppercase tracking-[0.16em] text-stone/75">
                   #{consignment.id}
                 </span>
-                <h3 className="font-editorial text-[23px] leading-tight text-ivory font-medium mt-0.5 mb-0">
+                <h3 className="customer-name font-editorial text-[23px] leading-tight text-ivory font-medium mt-0.5 mb-0">
                   <button
                     type="button"
                     onClick={() => onOpenDrawer?.(consignment.id)}
                     aria-label={`Open details for ${consignment.customer}`}
-                    className="bg-transparent border-0 p-0 text-left font-editorial text-[23px] leading-tight text-ivory font-medium hover:text-ivory/85 transition-colors"
+                    className="customer-name bg-transparent border-0 p-0 text-left font-editorial text-[23px] leading-tight text-ivory font-medium hover:text-ivory/85 transition-colors"
                   >
                     {consignment.customer}
                   </button>
@@ -134,7 +137,7 @@ export function ConsignmentRow({
             </div>
 
             <div
-              className={`mt-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-mono ${badgeClass}`}
+              className={`deadline-stamp mt-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-mono ${badgeClass}`}
             >
               <span>{formatShortDate(consignment.deadline)}</span>
               <span className="opacity-50">·</span>
@@ -143,7 +146,7 @@ export function ConsignmentRow({
           </div>
 
           <div className="mt-4 space-y-2">
-            <div className="flex items-center justify-between text-[11px] font-mono">
+            <div className="progress-meta flex items-center justify-between text-[11px] font-mono">
               <span className={stats.isReady ? 'text-sage' : 'text-stone'}>
                 {stats.finished}/{stats.total} Done
               </span>
@@ -158,7 +161,7 @@ export function ConsignmentRow({
             <StackedBar stats={stats} />
             {stats.isReady && (
               <div
-                className="badge badge-ready mt-2.5 w-full py-2 px-3 rounded-xl bg-sage/15 border border-sage/40 text-sage text-[11px] font-mono uppercase tracking-[0.1em] font-medium text-center"
+                className="ready-stamp badge badge-ready mt-2.5 w-full py-2 px-3 rounded-xl bg-sage/15 border border-sage/40 text-sage text-[11px] font-mono uppercase tracking-[0.1em] font-medium text-center"
                 title="Mark Delivered arrives with the Archive slice"
               >
                 Ready for Pickup

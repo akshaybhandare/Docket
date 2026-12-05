@@ -1,33 +1,55 @@
-const kpis = [
-  { key: 'activeCount', label: 'Active Consignments', accent: 'text-bandText', dot: 'bg-bandText/50' },
-  { key: 'inProgressPieces', label: 'Pieces In Progress', accent: 'text-bandProgress', dot: 'bg-bandProgress' },
-  { key: 'due48hPieces', label: 'Due Within 48h', accent: 'text-bandMuted', dot: 'bg-bandMuted/50' },
-  { key: 'readyConsignments', label: 'Ready for Pickup', accent: 'text-bandReady', dot: 'bg-bandReady' },
-]
-
 export function KpiStrip({ summary }) {
+  const { activeCount, inProgressPieces, due48hPieces, readyConsignments } = summary
+
   return (
-    <div className="kpi-strip grid grid-cols-2 sm:grid-cols-4 gap-2.5 lg:gap-3" data-testid="kpi-strip">
-      {kpis.map((k) => {
-        const value = summary[k.key]
-        const urgent = k.key === 'due48hPieces' && value > 0
-        const accent = urgent ? 'text-bandWarn' : k.accent
-        const dot = urgent ? 'bg-bandWarn' : k.dot
-        return (
-          <div
-            key={k.key}
-            className="kpi-cell px-3.5 py-2.5 rounded-xl bg-carbon/90 border hairline flex flex-col justify-between min-w-[132px]"
-          >
-            <div className="flex items-center gap-1.5">
-              <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />
-              <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-bandMuted truncate">
-                {k.label}
-              </span>
-            </div>
-            <div className={`kpi-value mt-1 font-mono text-xl font-semibold ${accent} tabular-nums`}>{value}</div>
+    <section className="kpi-section">
+      <div className="kpi-head" aria-hidden="true">
+        <span className="kpi-head-title">Atelier ledger</span>
+        <span className="kpi-head-meta">
+          <span className="kpi-live-dot" />
+          Live summary
+        </span>
+      </div>
+
+      <div className="kpi-strip" data-testid="kpi-strip">
+        <div className="kpi-hero kpi-cell" data-kpi="activeCount">
+          <div className="kpi-meta">
+            <span className="kpi-index">01</span>
+            <span className="kpi-label">Active Consignments</span>
           </div>
-        )
-      })}
-    </div>
+          <span className="kpi-value kpi-hero-value tabular-nums">{activeCount}</span>
+          <div className="kpi-hero-foot">
+            <span className="kpi-hero-rule" aria-hidden="true" />
+            <span className="kpi-hero-note">Batches on the bench</span>
+          </div>
+        </div>
+
+        <div className="kpi-readouts">
+          <div className="kpi-row kpi-cell" data-kpi="inProgressPieces">
+            <span className="kpi-index">02</span>
+            <span className="kpi-label kpi-row-label">Pieces in progress</span>
+            <span className="kpi-row-rule" aria-hidden="true" />
+            <span className="kpi-value tabular-nums">{inProgressPieces}</span>
+            <span className="kpi-unit">pieces</span>
+          </div>
+
+          <div className="kpi-row kpi-row-warn kpi-cell" data-kpi="due48hPieces">
+            <span className="kpi-index">03</span>
+            <span className="kpi-label kpi-row-label">Due within 48h</span>
+            <span className="kpi-row-rule" aria-hidden="true" />
+            <span className="kpi-value tabular-nums">{due48hPieces}</span>
+            <span className="kpi-unit">pieces</span>
+          </div>
+
+          <div className="kpi-row kpi-row-ready kpi-cell" data-kpi="readyConsignments">
+            <span className="kpi-index">04</span>
+            <span className="kpi-label kpi-row-label">Ready for pickup</span>
+            <span className="kpi-row-rule" aria-hidden="true" />
+            <span className="kpi-value tabular-nums">{readyConsignments}</span>
+            <span className="kpi-unit">batches</span>
+          </div>
+        </div>
+      </div>
+    </section>
   )
 }

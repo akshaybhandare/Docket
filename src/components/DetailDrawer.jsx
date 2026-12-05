@@ -105,7 +105,7 @@ export function DetailDrawer({
           <div>
             {detail ? (
               <>
-                <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-bandMuted">
+                <span className="drawer-code font-mono text-[10px] uppercase tracking-[0.16em] text-bandMuted">
                   #{detail.id}
                 </span>
                 <h2 className="font-editorial text-[26px] leading-tight text-bandText font-medium mt-0.5 mb-0">
@@ -150,7 +150,7 @@ export function DetailDrawer({
             return (
               <article
                 key={order.id}
-                className="rounded-xl bg-elevated/95 border hairline p-4"
+                className="drawer-card rounded-xl bg-elevated/95 border hairline p-4"
                 data-testid={`drawer-order-${order.id}`}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -181,7 +181,7 @@ export function DetailDrawer({
                             })
                           }
                           aria-label={`Preview photo for ${order.title}`}
-                          className="w-16 h-16 rounded-lg overflow-hidden border hairline p-0 bg-obsidian hover:border-ivory/30 transition-colors"
+                          className="photo-frame w-16 h-16 rounded-lg overflow-hidden border hairline p-0 bg-obsidian hover:border-ivory/30 transition-colors"
                         >
                           <img
                             src={photoUrl(order.id, filename, true)}

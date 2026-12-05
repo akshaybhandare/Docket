@@ -317,13 +317,16 @@ export default function App() {
             <code className="font-mono">.env</code> to load the workshop board.
           </div>
         )}
-        <header className="pt-6 pb-5 stitch-divider">
+        <header className="masthead pt-6 pb-5 stitch-divider">
+          <p className="masthead-code" aria-hidden="true">
+            Cat. 01 / Workshop Edition / {new Date().getFullYear()}
+          </p>
           <div className="flex items-start justify-between">
             <div>
               <div className="flex items-center gap-3 flex-wrap">
                 <Brand />
-                <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-elevated border hairline text-[10px] font-mono uppercase tracking-[0.18em] text-stone">
-                  <span className="w-1.5 h-1.5 rounded-full bg-sage animate-pulse" />
+                <span className="date-stamp hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-elevated border hairline text-[10px] font-mono uppercase tracking-[0.18em] text-stone">
+                  <span className="date-dot w-1.5 h-1.5 rounded-full bg-sage animate-pulse" />
                   {todayLabel()}
                 </span>
                 <ThemeToggle />
@@ -346,7 +349,7 @@ export default function App() {
           </div>
 
           <div className="mt-6 flex flex-col md:flex-row md:items-center justify-between gap-3.5">
-            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter consignments">
+            <div className="filter-tabs flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter consignments">
               {FILTERS.map((f) => (
                 <button
                   key={f.id}
@@ -364,7 +367,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setOrderOpen(true)}
-                className="hidden lg:inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-elevated border hairline text-xs font-medium text-ivory hover:border-ivory/25 transition-colors"
+                className="btn-secondary hidden lg:inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-elevated border hairline text-xs font-medium text-ivory hover:border-ivory/25 transition-colors"
               >
                 + New Order
               </button>

@@ -50,6 +50,9 @@ export function ThemeToggle() {
       className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-elevated border hairline text-stone hover:text-ivory hover:border-ivory/25 transition-colors p-0"
     >
       {isLight ? <Moon size={14} strokeWidth={1.8} /> : <Sun size={14} strokeWidth={1.8} />}
+      <span className="theme-label" aria-hidden="true">
+        {isLight ? 'Light' : 'Dark'}
+      </span>
     </button>
   )
 }

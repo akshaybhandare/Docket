@@ -57,6 +57,7 @@ export function OrderCard({ order, consignment, onStep, dragging, onDragStart, o
         dragging ? 'dragging' : ''
       }`}
       draggable
+      data-status={order.status}
       data-testid={`order-${order.id}`}
       onDragStart={(e) => onDragStart(e, order)}
       onDragEnd={onDragEnd}
@@ -67,14 +68,14 @@ export function OrderCard({ order, consignment, onStep, dragging, onDragStart, o
             src={photoUrl(order.id, order.photos[0], true)}
             alt=""
             loading="lazy"
-            className="w-10 h-10 rounded-md object-cover border hairline shrink-0"
+            className="order-thumb w-10 h-10 rounded-md object-cover border hairline shrink-0"
             data-testid={`thumb-${order.id}`}
           />
         )}
         <div className="flex-1 min-w-0">
           <div className="flex items-start justify-between gap-2">
             <h4
-              className={`text-[13px] font-medium text-ivory leading-snug m-0 ${
+              className={`order-title text-[13px] font-medium text-ivory leading-snug m-0 ${
                 order.status === 'FINISHED' ? 'text-ivory/80' : ''
               }`}
             >
