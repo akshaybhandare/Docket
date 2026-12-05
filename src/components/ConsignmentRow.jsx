@@ -108,7 +108,14 @@ export function ConsignmentRow({
                   #{consignment.id}
                 </span>
                 <h3 className="font-editorial text-[23px] leading-tight text-ivory font-medium mt-0.5 mb-0">
-                  {consignment.customer}
+                  <button
+                    type="button"
+                    onClick={() => onOpenDrawer?.(consignment.id)}
+                    aria-label={`Open details for ${consignment.customer}`}
+                    className="bg-transparent border-0 p-0 text-left font-editorial text-[23px] leading-tight text-ivory font-medium hover:text-ivory/85 transition-colors"
+                  >
+                    {consignment.customer}
+                  </button>
                 </h3>
               </div>
               <button

@@ -44,6 +44,16 @@ export function DetailDrawer({
     }
   }, [consignmentId])
 
+  // Restore focus to the element that opened the drawer (R-021).
+  useEffect(() => {
+    const previouslyFocused = document.activeElement
+    return () => {
+      if (previouslyFocused instanceof HTMLElement && document.contains(previouslyFocused)) {
+        previouslyFocused.focus()
+      }
+    }
+  }, [])
+
   useEffect(() => {
     function onKey(e) {
       if (e.key === 'Escape') {

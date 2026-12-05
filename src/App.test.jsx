@@ -1,4 +1,5 @@
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { render, screen, fireEvent, within, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { EmptyState } from './components/EmptyState'
@@ -95,6 +96,52 @@ describe('App board', () => {
     expect(screen.getByTestId('row-AT-101')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'All' }))
     expect(screen.getByTestId('row-AT-104')).toBeInTheDocument()
+  })
+})
+
+describe('keyboard drill-in (R-021)', () => {
+  it('exposes an explicit keyboard-open control for each row', () => {
+    render(<App />)
+    const row = screen.getByTestId('row-AT-101')
+    expect(
+      within(row).getByRole('button', { name: /Open details for Meera Kapoor/i })
+    ).toBeInTheDocument()
+  })
+
+  it('opens the drawer with Enter and restores focus to the trigger on close', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    const row = screen.getByTestId('row-AT-101')
+    const open = within(row).getByRole('button', { name: /Open details for Meera Kapoor/i })
+    open.focus()
+    expect(open).toHaveFocus()
+
+    await user.keyboard('{Enter}')
+    await screen.findByTestId('detail-drawer')
+
+    fireEvent.keyDown(window, { key: 'Escape' })
+    await waitFor(() => {
+      expect(screen.queryByTestId('detail-drawer')).not.toBeInTheDocument()
+    })
+    expect(open).toHaveFocus()
+  })
+
+  it('opens the drawer with Space', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    const row = screen.getByTestId('row-AT-101')
+    const open = within(row).getByRole('button', { name: /Open details for Meera Kapoor/i })
+    open.focus()
+
+    await user.keyboard(' ')
+    await screen.findByTestId('detail-drawer')
+  })
+
+  it('does not open the drawer from a row control', () => {
+    render(<App />)
+    const row = screen.getByTestId('row-AT-101')
+    fireEvent.click(within(row).getByTitle('Collapse row'))
+    expect(screen.queryByTestId('detail-drawer')).not.toBeInTheDocument()
   })
 })
 
