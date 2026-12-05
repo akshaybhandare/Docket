@@ -243,5 +243,8 @@ npm run seed
   + ticks + solid square). Applied @ `b28c197`: brand default `DOCKET`
   (user-renameable), title, tagline "The Work Board", KPI "Docket ledger",
   README, package name `docket`. Verified: 404 tests, lint, build; axe-safe;
-  old `missfits.brandName` key intentionally not migrated. GitHub repo still
-  named `StitchTracker` (rename to `Docket` pending Human confirmation).
+  old `missfits.brandName` key intentionally not migrated. GitHub repo renamed to `Docket` (was
+  named `StitchTracker`).
+- **GitHub repo renamed:** `akshaybhandare/StitchTracker` → **`akshaybhandare/Docket`**
+  (https://github.com/akshaybhandare/Docket). Local `origin` updated to the new
+  URL; old links redirect automatically.
