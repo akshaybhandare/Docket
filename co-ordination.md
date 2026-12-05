@@ -423,3 +423,5 @@ Sources: `spec/SPEC-customers.md` (approved), `spec/capability-map.md`,
 - `2026-12-05 [Code]` FIXED R-035 @ `55569b0` — drawer now uses the shared `useFocusTrap`; Tab wraps Add garment → header Save, Shift+Tab back (2 tests); contained to `DetailDrawer.jsx` + existing hook, no modal-shell change.
 - `2026-12-05 [Reviewer]` VERIFIED O-12B @ `072ac5c` — re-check: axe light/dark drawer edit **0**; focus wrap confirmed (Add garment↔Save, real Tab); gates **293 tests**/lint/build; dark tokens unchanged. **R-035 VERIFIED @ `55569b0`.** E6 ticked.
 - `2026-12-05 [Coordinator]` **R1 Editing complete — awaiting Human eyeball.** Live PB has the `position` migration; live reorder smoke PASS. Screenshots `review-artifacts/slice2/editing/`. Reply approve to sign off R1 Editing; next module is `measurements`.
+- `2026-12-05 [Human]` R1 Editing approved — "approve."
+- `2026-12-05 [Coordinator]` R1 Editing closed. Next module: **`measurements`** (labelled measurement entries per the approved map). Spec first — no code until Human approval.

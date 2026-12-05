@@ -241,11 +241,11 @@ edit = **typeahead reassign/create**; reorder = **Move up / Move down**;
   - Dependencies: E4 · Files: `DetailDrawer.jsx`, `OrderEditRow.jsx`, `App.jsx`, tests
   - Note: committed `b2f0d23`; ArchiveScreen `reloadToken` refreshes archived list after an archived edit. Known deviation: edit phone field starts blank (list API does not expose stored customer phone); non-empty phone updates the matched customer, blank preserves it.
 
-- [ ] Task E6: Migration + visual/a11y verification
+- [x] Task E6: Migration + visual/a11y verification
   - Acceptance: no data loss; axe 0 light+dark (drawer edit/board/archive); gates green
   - Verify: script + screenshots `review-artifacts/slice2/editing/`
   - Dependencies: E5 · Files: scripts/docs
-  - Reviewer 2026-12-05: gates 287/287 + build/lint green; fixtures 46/46; live smoke PASS (Rhea reorder persisted+restored). **Not ticked:** axe light drawer edit = 1 `color-contrast` (header Cancel 1.95:1; dark 0, light board/archive 0). Artifacts `review-artifacts/slice2/editing/`; fix O-12B and re-run.
+  - Reviewer 2026-12-05: gates **293/293** + build/lint green; fixtures 46/46; live smoke PASS (Rhea reorder persisted+restored). Reopen fix `5e6d2f0` re-checked at `072ac5c`: axe drawer edit **light 0 / dark 0** (was light 1); header Cancel 8.16:1 light / 6.18:1 dark, Save 18.03:1 light / 16.32:1 dark; focus wrap Add garment↔Save (R-035). Artifacts `review-artifacts/slice2/editing/`.
 
 ### Checkpoint: Complete (R1 Editing)
-- [ ] Spec success criteria 1–8 met; Human review; ready for `measurements`
+- [x] Spec success criteria 1–8 met (reviewer: 46/46 fixtures, axe 0 both themes, live smoke PASS); **Human sign-off 2026-12-05** ("approve")
