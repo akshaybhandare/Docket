@@ -10,7 +10,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "seed": "node scripts/seed.mjs"
+    "seed": "node scripts/seed.mjs",
+    "check:budgets": "node scripts/check-bundles.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.87.0",

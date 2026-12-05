@@ -66,6 +66,26 @@ npm run lint       # eslint
 npm test           # vitest (watch: npm run test:watch)
 ```
 
+## Performance budgets
+
+The approved R2 budgets (`spec/SPEC-perf.md`) are enforced after a production
+build — `npm run build` stays fast, so the gate runs as a separate step:
+
+```bash
+npm run build && npm run check:budgets
+```
+
+| Budget | Target (gzip) |
+| --- | --- |
+| Initial JS | ≤ 250 KB |
+| Initial CSS | ≤ 40 KB |
+| Each lazy chunk | ≤ 150 KB |
+
+`scripts/check-bundles.mjs` reads `dist/assets/`, treats the JS/CSS referenced
+by `dist/index.html` as initial, treats every other bundle as a lazy chunk,
+gzip-sizes them with `zlib`, prints a per-asset table, and exits `1` on any
+breach. CI/gates run both commands.
+
 ## Docker / Unraid
 
 Docket ships as a **single container**: PocketBase serves the built React UI from
