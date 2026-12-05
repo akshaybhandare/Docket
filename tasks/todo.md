@@ -94,3 +94,54 @@ Source: `tasks/plan.md` · Spec: `spec/SPEC-active-board.md`
 
 ### Checkpoint: Complete
 - [x] Spec success criteria met (Human O-7 PASS); ready for slice 2 planning
+
+---
+
+# Slice 2 — R1 Customers
+
+Source spec: `spec/SPEC-customers.md` · Plan: `tasks/plan.md` § Slice 2 — R1 Customers
+
+- [ ] Task C1: Additive schema + backfill migration
+  - Acceptance: `customers` collection + `customerRecord`/`profileText`/`consignmentText`; legacy rows linked, `customer` text preserved, keys indexed, no data loss
+  - Verify: temp PB `--dir` with legacy records → `migrate up` → read back links/keys
+  - Dependencies: None
+  - Files: `pb_migrations/`, `scripts/`
+
+- [ ] Task C2: Customer identity + snapshot lib (TDD)
+  - Acceptance: phone-before-name match, normalized keys, ambiguity returned as a list, snapshot copies text verbatim
+  - Verify: `npm test` (focused + full)
+  - Dependencies: None
+  - Files: `src/lib/customers.js`, `src/lib/customers.test.js`
+
+- [ ] Task C3: Customer API helpers
+  - Acceptance: customer find/create/update-profile/apply; consignment create writes link + both text blocks; existing creation path green
+  - Verify: `npm test`
+  - Dependencies: C1, C2
+  - Files: `src/lib/api.js`, `src/lib/api.test.js`
+
+### Checkpoint: Data foundation
+- [ ] Migration verified on legacy data; libs/API tests green; build passes
+
+- [ ] Task C4: Create-modal typeahead + two free-text sections
+  - Acceptance: repeat customer auto-fills profile; new customer creates profile; consignment text never writes profile; Remember off leaves profile unchanged; ambiguous name prompts
+  - Verify: component tests + manual repeat-customer create; axe both themes
+  - Dependencies: C2, C3
+  - Files: `src/components/CreateModal.jsx`, `src/components/CustomerSections.jsx`, tests
+
+### Checkpoint: Create flow
+- [ ] Repeat-customer auto-fill works end-to-end; tests + build green; Human eyeball
+
+- [ ] Task C5: Drawer two sections + profile edit/apply
+  - Acceptance: both sections render; profile read-only until Edit profile; profile edits future-only; Apply copies current text; keyboard accessible; no measurement grid
+  - Verify: component tests + manual edit/apply; axe both themes
+  - Dependencies: C4
+  - Files: `src/components/DetailDrawer.jsx`, `src/components/CustomerSections.jsx`, tests
+
+- [ ] Task C6: Migration + visual verification pass
+  - Acceptance: zero data loss; every legacy consignment linked; axe 0 light+dark; `npm test && npm run lint && npm run build` green
+  - Verify: script + screenshots `review-artifacts/slice2/customers/`
+  - Dependencies: C5
+  - Files: `scripts/`, docs
+
+### Checkpoint: Complete (R1 Customers)
+- [ ] Spec success criteria 1–8 met; Human review; ready for `lifecycle`

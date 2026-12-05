@@ -38,8 +38,8 @@ Reviewer/Fixer rules of engagement stay authoritative in
 - Gates at last check: `npm test` **111 passed** · lint clean · build pass
 - Manual repro: `npm run dev` → http://localhost:5173 (create consignment w/
   photo → click row → preview)
-- Open: **SPEC-customers** — first R1 module spec awaiting Human review
-  (`spec/SPEC-customers.md`); no code starts until it is approved
+- Open: **Customers plan/tasks** — spec approved; `tasks/plan.md` § Slice 2 —
+  R1 Customers awaiting Human review before implementation
 - Closed this round (Human): R-011 WONTFIX, R-012 deferred to perf slice, R-013
   closed as FYI; Task 12 signed off 2026-12-05
 
@@ -71,7 +71,9 @@ for the approved light v2 + hero: `84fbc15` (dark-only baseline before R-025).
 | R-025 | Required | VERIFIED | code + Human | `f3fae1d`; light v2 + Atelier ledger hero; axe 0 |
 | Task 12 / O-7 | — | **PASS (Human)** | Human | "I really like it, I approve the task 12." |
 | Slice 2 map | — | **APPROVED** | Human | no auto-archive; customer profile; 2 releases |
-| SPEC-customers | — | **AWAITING REVIEW** | coordinator | `spec/SPEC-customers.md`; first R1 module spec |
+| SPEC-customers | — | **APPROVED** | Human | free-text sections, no measurement form |
+| Customers plan | — | **AWAITING REVIEW** | coordinator | `tasks/plan.md` § Slice 2; tasks C1–C6 |
+| C1–C6 | — | NEXT | code | after plan approval; start C1+C2 |
 | O-8 | — | VERIFIED | reviewer | `369255b` verified via Task 11 @ `36cf3d4` |
 
 ---
@@ -326,3 +328,5 @@ now the only blocker to O-7 sign-off.
 - `2026-12-05 [Coordinator]` **BLOCKED Slice 2** — Question: approve the capability map and answer open questions 1–5 (measurements model, photo metadata, auto-archive trigger, all-modules vs two releases, PWA targets)? Reply here; I'll then write the first module spec.
 - `2026-12-05 [Human]` Decisions: **no auto-archive** — manual Archive (when ready/delivered) + Restore to in-progress; **consignment = 1 person** with a persistent profile section (notes/measurements auto-populated for the same person) and a consignment-specific section; approve all other map choices.
 - `2026-12-05 [Coordinator]` Map **APPROVED** with decisions: added `customers` module; lifecycle is manual archive/restore only; measurements use labelled entries; two releases (R1 customers+lifecycle+editing+measurements+media; R2 search+responsive+PWA+perf). Wrote first module spec: **`spec/SPEC-customers.md`** (persistent profile, identity matching, auto-fill, two-section UI). No code until the spec is approved.
+- `2026-12-05 [Human]` Approve customers spec; notes/measurements are **free-form text** (no form), keep the **two remembered sections**.
+- `2026-12-05 [Coordinator]` **SPEC-customers APPROVED** with free-text design. Wrote plan + tasks: `tasks/plan.md` § Slice 2 — R1 Customers, `tasks/todo.md` (C1–C6). Architecture: keep `consignments.customer` text + add `customerRecord` relation (no rename); `customers.profileText` + `consignments.profileText` snapshot + `consignmentText`; snapshot at creation, opt-in Remember/Apply. Next: Human approves plan, then C1+C2.

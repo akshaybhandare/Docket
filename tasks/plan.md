@@ -195,3 +195,156 @@ Build the desktop active board for StitchTracker: restore the React+Vite+PocketB
 ## Open Questions
 
 - None blocking. Spec open questions resolved above with guesses — flag any disagreement before Phase 3.
+
+---
+
+# Implementation Plan: Slice 2 — R1 Customers
+
+Source spec: `spec/SPEC-customers.md` (V1, approved) · Map: `spec/capability-map.md`
+
+## Overview
+
+Introduce first-class customers and two free-text sections on every consignment:
+a persistent **customer profile** (auto-populated for repeat customers) and
+**this consignment** (specific, never written back unless opted in). No
+measurement form — both sections are free-form text. Additive PocketBase
+migration; no archive/search/mobile work in this module.
+
+## Architecture Decisions
+
+- **Keep `consignments.customer` text; add `customerRecord` relation.** PocketBase
+  fields are unique per collection, and the old `customer` text is live data.
+  A relation named `customerRecord` avoids a rename/backfill hazard. The text
+  stays as the denormalized display name and board/search source.
+- **One free-text block per section.** `customers.profileText`,
+  `consignments.profileText` (snapshot), `consignments.consignmentText`. No
+  label/value/unit rows, no measurement grid.
+- **Snapshot at creation.** A new consignment copies the matched customer's
+  `profileText` into `consignments.profileText`. Later profile edits affect future
+  consignments only; an explicit **Apply to this consignment** copies current
+  values into an existing row.
+- **Identity keys are pure functions.** `phoneKey` (digits) and `nameKey`
+  (lowercase, collapsed spaces) are computed in `src/lib/customers.js` and stored
+  for indexed matching. Name match only after phone; ambiguity prompts.
+- **Opt-in write-back.** The `Remember for <name>` control is the only path that
+  writes profile text; consignment saves never touch the customer.
+- **Additive migration + backfill.** Group existing consignments by `nameKey`,
+  create customers, set `customerRecord`; no destructive schema changes.
+
+## Task List
+
+### Phase 1: Data foundation
+
+- [ ] Task C1: Additive schema + backfill migration
+  - Description: create `customers` (name, phone, phoneKey, nameKey, profileText,
+    timestamps) and add `customerRecord` relation + `profileText` + `consignmentText`
+    to `consignments`; backfill customers from existing `customer` text and link rows.
+  - Acceptance:
+    - [ ] `./pocketbase migrate up` applies on a fresh and an existing DB
+    - [ ] Existing consignments are linked; `customer` text preserved; no data loss
+    - [ ] Keys indexed; empty profile text for backfilled customers
+  - Verify: temp PB dir with legacy records → migrate → read back links/keys
+  - Dependencies: None
+  - Files: `pb_migrations/` (new migration), `scripts/` (one-off verification)
+  - Scope: M
+
+- [ ] Task C2: Customer identity + snapshot lib (TDD)
+  - Description: `normalizePhone`, `normalizeName`, `keysFor`, `matchCustomer`,
+    `snapshotProfile` pure helpers.
+  - Acceptance:
+    - [ ] Phone match precedes name; name key trims/lowercases/collapses spaces
+    - [ ] Ambiguous results returned as a list, never silently merged
+    - [ ] Snapshot copies text verbatim
+  - Verify: `npm test` focused + full suite
+  - Dependencies: None
+  - Files: `src/lib/customers.js`, `src/lib/customers.test.js`
+  - Scope: S
+
+- [ ] Task C3: Customer API helpers
+  - Description: `findCustomer`, `createCustomer`, `updateCustomerProfile`,
+    `applyProfileToConsignment`; extend `createConsignment` to accept the customer
+    link + both text blocks; preserve existing callers.
+  - Acceptance:
+    - [ ] Customer create/update works against PocketBase; fixtures/dev mode safe
+    - [ ] Consignment create writes `customerRecord`, `profileText`,
+      `consignmentText`
+    - [ ] Existing Slice 1 creation path still passes its tests
+  - Verify: `npm test` (api tests + App creation tests)
+  - Dependencies: C1, C2
+  - Files: `src/lib/api.js`, `src/lib/api.test.js`
+  - Scope: S
+
+### Checkpoint: Data foundation
+- [ ] Migration verified on legacy data; libs + API tests green; app still builds
+
+### Phase 2: Create flow
+
+- [ ] Task C4: Create-modal typeahead + two free-text sections
+  - Description: customer typeahead by name/phone; match/ambiguous picker;
+    auto-fill `CUSTOMER PROFILE · REMEMBERED`; `THIS CONSIGNMENT` free text;
+    `Remember for <name>` toggle; create/link customer on submit.
+  - Acceptance:
+    - [ ] Returning customer auto-fills profile text
+    - [ ] New customer creates a profile; both sections save correctly
+    - [ ] Consignment text never writes to the profile; Remember off leaves it unchanged
+    - [ ] Ambiguous name prompts a picker
+  - Verify: component tests + manual repeat-customer create; axe both themes
+  - Dependencies: C2, C3
+  - Files: `src/components/CreateModal.jsx`, `src/components/CustomerSections.jsx`, tests
+  - Scope: M
+
+### Checkpoint: Create flow
+- [ ] Repeat-customer auto-fill works end-to-end; tests + build green; Human eyeball
+
+### Phase 3: Drawer + verification
+
+- [ ] Task C5: Drawer two sections + profile edit/apply
+  - Description: render the same two labelled sections in the drawer; profile
+    read-only until **Edit profile**; save profile; **Apply to this consignment**.
+  - Acceptance:
+    - [ ] Both sections render with correct text; profile edits future-only
+    - [ ] Apply copies current profile text into this consignment on demand
+    - [ ] Keyboard accessible; no measurement grid
+  - Verify: component tests; manual edit/apply; axe both themes
+  - Dependencies: C4
+  - Files: `src/components/DetailDrawer.jsx`, `src/components/CustomerSections.jsx`, tests
+  - Scope: M
+
+- [ ] Task C6: Migration + visual verification pass
+  - Description: run the backfill on a temp PocketBase copy of real data; verify
+    links; capture both-theme create/drawer screenshots; run axe; full gates.
+  - Acceptance:
+    - [ ] Zero data loss; every legacy consignment has a `customerRecord`
+    - [ ] Axe 0 light + dark (create modal, drawer)
+    - [ ] `npm test && npm run lint && npm run build` green
+  - Verify: script + screenshots in `review-artifacts/slice2/customers/`
+  - Dependencies: C5
+  - Files: `scripts/`, `review-artifacts/` (gitignored), docs
+  - Scope: S
+
+### Checkpoint: Complete (R1 Customers)
+- [ ] Spec success criteria 1–8 met; Human review; ready for `lifecycle`
+
+## Risks and Mitigations
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| PocketBase relation/backfill semantics differ from assumptions | High | C1 runs on a temp `--dir` first; read-back assertions before touching repo data |
+| Field-name collision (`customer` text vs relation) | High | Use `customerRecord`; never rename the live text field |
+| Profile text leaks into consignment (or vice versa) | High | Single write path (`Remember` / `Apply`); component tests for both directions |
+| Ambiguous name matching merges people | Med | Phone-first, prompt on multiple matches, no auto-merge |
+| Snapshot drift confuses users | Med | Label sections; profile edits future-only + explicit Apply |
+| Existing creation tests break on API signature change | Med | Backward-compatible params; run full suite at C3 |
+
+## Parallelization
+
+- C1 (migration) ∥ C2 (pure lib) — different files.
+- C3 after C1+C2.
+- C4 and C5 are sequential (same components); C6 last.
+- `lifecycle` can start in parallel after the map once C1 lands (separate fields),
+  but keep one writer per schema migration.
+
+## Open Questions
+
+- None blocking. Phone optional; free-text sections; profile edits future-only
+  with explicit Apply.
