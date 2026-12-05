@@ -109,3 +109,10 @@ export async function uploadOrderPhotos(orderId, files, existing = []) {
   const updated = await pb.collection('orders').update(orderId, fd)
   return mapOrder(updated).photos
 }
+
+export async function removeOrderPhoto(orderId, filename, existing = []) {
+  if (!canUsePocketBase()) return []
+  const remaining = existing.filter((f) => f !== filename)
+  const updated = await pb.collection('orders').update(orderId, { photos: remaining })
+  return mapOrder(updated).photos
+}

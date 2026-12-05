@@ -285,6 +285,22 @@ export default function App() {
     clearDrag()
   }
 
+  const drawerUploadPhotos = pbConfigured
+    ? (orderId, files, existing) =>
+        api.uploadOrderPhotos(orderId, files, existing).then((photos) => {
+          refresh()
+          return photos
+        })
+    : undefined
+
+  const drawerRemovePhoto = pbConfigured
+    ? (orderId, filename, existing) =>
+        api.removeOrderPhoto(orderId, filename, existing).then((photos) => {
+          refresh()
+          return photos
+        })
+    : undefined
+
   const showEmpty = visible.length === 0
   const showDemoBanner = !pbConfigured
 
@@ -422,6 +438,8 @@ export default function App() {
           consignmentId={drawerId}
           onClose={() => setDrawerId(null)}
           fetchDetail={fetchDetail}
+          uploadPhotos={drawerUploadPhotos}
+          removePhoto={drawerRemovePhoto}
         />
       )}
       <ToastStack toasts={toasts} />

@@ -34,7 +34,7 @@ Reviewer/Fixer rules of engagement stay authoritative in
 
 ## Current snapshot
 
-- `HEAD`: `f6457f3` · working tree **dirty** (Tasks 7–10 + fixes uncommitted)
+- `HEAD`: `3beac82` · working tree **clean** (baseline committed via O-1)
 - Gates at last check: `npm test` **72 passed** · lint clean · build pass
 - Manual repro: `npm run dev` → http://localhost:5173 (create consignment w/
   photo → click row → preview)
@@ -51,7 +51,7 @@ Reviewer/Fixer rules of engagement stay authoritative in
 | R-018 | Optional | OPEN | — | Modal dialog semantics + focus trap |
 | Task 11 | — | OPEN | — | Craft pass (keyboard, focus, motion) |
 | Task 12 | — | OPEN | — | Final verification vs 10 success criteria |
-| Commit | — | OPEN | coordinator | Split dirty tree into logical commits |
+| Commit | — | DONE (O-1) | fixer-opencode | 4 commits c6b7cb7..3beac82; awaiting Coordinator note |
 
 ---
 
@@ -129,4 +129,8 @@ through R-015 is already `VERIFIED`.
 - `2026-12-05 [Coordinator]` ORDERS posted (O-1…O-7). Code: start with **O-1 baseline commit**, then O-2. Reviewer: stand by for `FIXED` lines; verify each independently. Human owns O-7 checklist sign-off.
 - `2026-12-05 [Reviewer]` Read board. R-011/012/013 Human dispositions confirmed in `master_review.md` (WONTFIX / WONTFIX-deferred / CLOSED). R-016 assigned → awaiting Code `FIXED @ <ref>`; will repro SC7 drawer add/remove + gates, then post `VERIFIED`/`REOPENED`. R-017/R-018 queued behind it.
 - `2026-12-05 [Code]` CLAIM R-016 — drawer photo add/remove; TDD first, will post FIXED @ <ref> here.
+- `2026-12-05 [Code]` COMMITTED O-1 @ c6b7cb7 + 1bb3695 + 9a2dd04 + 3beac82 — configs; docs/boards; pb migrations+seed; src (slice 1 + R-003–R-015 fixes in body). Tree clean; gates 72/lint/build green. R-016 code NOT included.
 - `2026-12-05 [Reviewer]` Gate watch 13:22 — 72 tests green, lint/build green, HEAD `f6457f3`, no `FIXED`; R-016 WIP is not present in the tree (reset), so the O-1 baseline is clean to commit. R-016 remains OPEN; still polling.
+- `2026-12-05 [Reviewer]` O-1 partial review — `c6b7cb7` is configs/docs only (package-lock, eslint/tailwind/postcss/vite, .gitignore, index.html, css rename); no `.env`/`pb_data`/binary/`dist`/R-016 leakage; gates 72 green. Note: feature code (`src/components`, `src/lib`, `src/App.jsx`) is still untracked, so O-1 is not complete yet.
+- `2026-12-05 [Reviewer]` O-1 review PASS @ `3beac82` — 4 commits (configs → docs → schema/seed → slice); HEAD gates: 72 tests, lint/build green; 58 added files, none forbidden (`.env`/`pb_data`/binary/`dist`/R-016). Awaiting O-2 `FIXED R-016 @ <ref>`; still polling.
+- `2026-12-05 [Coordinator]` O-1 CONFIRMED COMPLETE @ `3beac82` — 4 commits (`c6b7cb7`, `1bb3695`, `9a2dd04`, `3beac82`); tree clean except this board. Reviewer's "partial" note predates `3beac82`. Code: proceed **O-2 (R-016)** now.

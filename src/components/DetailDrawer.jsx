@@ -3,12 +3,27 @@ import { X } from 'lucide-react'
 import { formatShortDate, getCountdownMeta } from '../lib/dates'
 import { photoUrl } from '../lib/api'
 import { StatusPill } from './StatusPill'
+import { DropZone } from './DropZone'
 
-export function DetailDrawer({ consignmentId, onClose, fetchDetail }) {
+function withPhotos(detail, orderId, photos) {
+  return {
+    ...detail,
+    orders: detail.orders.map((o) => (o.id === orderId ? { ...o, photos } : o)),
+  }
+}
+
+export function DetailDrawer({
+  consignmentId,
+  onClose,
+  fetchDetail,
+  uploadPhotos,
+  removePhoto,
+}) {
   const [detail, setDetail] = useState(null)
   const [error, setError] = useState('')
   const [preview, setPreview] = useState(null)
   const fetchRef = useRef(fetchDetail)
+  const canManage = Boolean(uploadPhotos && removePhoto)
 
   useEffect(() => {
     fetchRef.current = fetchDetail
@@ -39,6 +54,27 @@ export function DetailDrawer({ consignmentId, onClose, fetchDetail }) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose, preview])
+
+  async function handleUpload(order, files) {
+    setError('')
+    try {
+      const photos = await uploadPhotos(order.id, files, order.photos ?? [])
+      setDetail((prev) => (prev ? withPhotos(prev, order.id, photos) : prev))
+    } catch {
+      setError('Could not update photos.')
+    }
+  }
+
+  async function handleRemove(order, filename) {
+    setError('')
+    try {
+      const photos = await removePhoto(order.id, filename, order.photos ?? [])
+      setDetail((prev) => (prev ? withPhotos(prev, order.id, photos) : prev))
+      if (preview?.filename === filename) setPreview(null)
+    } catch {
+      setError('Could not update photos.')
+    }
+  }
 
   return (
     <>
@@ -124,21 +160,48 @@ export function DetailDrawer({ consignmentId, onClose, fetchDetail }) {
                 {(order.photos ?? []).length > 0 && (
                   <div className="mt-3 flex flex-wrap gap-2">
                     {(order.photos ?? []).map((filename) => (
-                      <button
-                        key={filename}
-                        type="button"
-                        onClick={() => setPreview({ url: photoUrl(order.id, filename, false), title: order.title })}
-                        aria-label={`Preview photo for ${order.title}`}
-                        className="w-16 h-16 rounded-lg overflow-hidden border hairline p-0 bg-obsidian hover:border-ivory/30 transition-colors"
-                      >
-                        <img
-                          src={photoUrl(order.id, filename, true)}
-                          alt=""
-                          className="w-full h-full object-cover"
-                          loading="lazy"
-                        />
-                      </button>
+                      <div key={filename} className="relative w-16 h-16">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPreview({
+                              url: photoUrl(order.id, filename, false),
+                              title: order.title,
+                              filename,
+                            })
+                          }
+                          aria-label={`Preview photo for ${order.title}`}
+                          className="w-16 h-16 rounded-lg overflow-hidden border hairline p-0 bg-obsidian hover:border-ivory/30 transition-colors"
+                        >
+                          <img
+                            src={photoUrl(order.id, filename, true)}
+                            alt=""
+                            className="w-full h-full object-cover"
+                            loading="lazy"
+                          />
+                        </button>
+                        {canManage && (
+                          <button
+                            type="button"
+                            aria-label={`Remove photo ${filename}`}
+                            onClick={() => handleRemove(order, filename)}
+                            className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-crimson/90 text-ivory border-0 p-0 flex items-center justify-center cursor-pointer hover:bg-crimson transition-colors"
+                          >
+                            <X size={10} strokeWidth={3} />
+                          </button>
+                        )}
+                      </div>
                     ))}
+                  </div>
+                )}
+
+                {canManage && (
+                  <div className="mt-3">
+                    <DropZone
+                      files={[]}
+                      onFiles={(files) => handleUpload(order, files)}
+                      onRemove={() => {}}
+                    />
                   </div>
                 )}
               </article>

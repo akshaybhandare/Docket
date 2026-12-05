@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { mapConsignment, mapOrder, listActiveConsignments } from './api'
+import { mapConsignment, mapOrder, listActiveConsignments, removeOrderPhoto } from './api'
 
-const { consignmentsQuery, ordersQuery } = vi.hoisted(() => ({
+const { consignmentsQuery, ordersQuery, ordersUpdate } = vi.hoisted(() => ({
   consignmentsQuery: vi.fn(),
   ordersQuery: vi.fn(),
+  ordersUpdate: vi.fn(),
 }))
 
 vi.mock('../pocketbase', () => ({
@@ -11,6 +12,7 @@ vi.mock('../pocketbase', () => ({
   pb: {
     collection: (name) => ({
       getFullList: name === 'consignments' ? consignmentsQuery : ordersQuery,
+      update: ordersUpdate,
     }),
   },
 }))
@@ -92,4 +94,18 @@ describe('listActiveConsignments (query shape)', () => {
 
 beforeEach(() => {
   vi.clearAllMocks()
+})
+
+describe('removeOrderPhoto (R-016)', () => {
+  it('keeps the remaining filenames and clears the field with an empty list', async () => {
+    ordersUpdate.mockResolvedValueOnce({ id: 'o1', photos: ['keep.png'] })
+    const kept = await removeOrderPhoto('o1', 'gone.png', ['keep.png', 'gone.png'])
+    expect(ordersUpdate).toHaveBeenCalledWith('o1', { photos: ['keep.png'] })
+    expect(kept).toEqual(['keep.png'])
+
+    ordersUpdate.mockResolvedValueOnce({ id: 'o1', photos: [] })
+    const cleared = await removeOrderPhoto('o1', 'last.png', ['last.png'])
+    expect(ordersUpdate).toHaveBeenCalledWith('o1', { photos: [] })
+    expect(cleared).toEqual([])
+  })
 })
