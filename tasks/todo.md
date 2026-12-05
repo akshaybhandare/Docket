@@ -107,7 +107,7 @@ Source spec: `spec/SPEC-customers.md` · Plan: `tasks/plan.md` § Slice 2 — R1
   - Dependencies: None
   - Files: `pb_migrations/`, `scripts/`
 
-- [ ] Task C2: Customer identity + snapshot lib (TDD)
+- [x] Task C2: Customer identity + snapshot lib (TDD)
   - Acceptance: phone-before-name match, normalized keys, ambiguity returned as a list, snapshot copies text verbatim
   - Verify: `npm test` (focused + full)
   - Dependencies: None
