@@ -221,13 +221,13 @@ edit = **typeahead reassign/create**; reorder = **Move up / Move down**;
   - Verify: `npm test`
   - Dependencies: None · Files: `src/lib/editing.js`, test
 
-- [ ] Task E3: Editing API helpers
+- [x] Task E3: Editing API helpers
   - Acceptance: updateConsignment/updateOrder/createOrderForConsignment/removeOrderFromConsignment(detach)/reorderOrders; sort by `position, created`; fixtures-safe; existing callers green
   - Verify: `npm test`
   - Dependencies: E1, E2 · Files: `src/lib/api.js`, test
 
 ### Checkpoint: Data foundation
-- [ ] Migration verified on temp data; libs/API green; build passes (reviewer gate before UI)
+- [x] Migration verified on temp data; libs/API green; build passes (reviewer gate before UI)
 
 - [ ] Task E4: Drawer edit mode — consignment fields
   - Acceptance: Edit action → inputs for customer (typeahead)/deadline/notes; Save/Cancel; dirty-confirm; validation; keyboard + both themes

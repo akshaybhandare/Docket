@@ -1266,6 +1266,52 @@ script. No action in this slice.
 
 ---
 
+### O-12A — R1 Editing data foundation (E1 migration + E2 helpers + E3 API) `Required`
+
+**Status:** FIXED @ `be4c0c3`
+**Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-05
+
+**Verification**
+- `node scripts/verify-editing-migration.mjs` exits 0 on a throwaway `--dir`
+  (repo `pb_data/` untouched): `up` backfills per-consignment `position` from
+  `created`, `down` removes only `position`, `up` re-backfills.
+- `npm test && npm run lint && npm run build` green with new `editing.js` and
+  editing API tests; existing callers stay green.
+- No UI (`src/components/*`) or App changes in this slice.
+
+**Thread**
+- `2026-12-05 [Code]` claim: taking O-12A; TDD for E2/E3, temp-dir migration verify for E1.
+- `2026-12-05 [Code]` FIXED @ `be4c0c3` (E1 `b6603f1`, E2 `7a66d7d`, E3 `be4c0c3`).
+
+**Evidence**
+- E1 `b6603f1`: `pb_migrations/1765000005000_editing.js` adds `orders.position`
+  (number, min 0, integer), backfills per consignment from `created` ascending
+  (0,1,2…), keeps unassigned at 0; down removes only `position`.
+  `node scripts/verify-editing-migration.mjs` → `VERIFY_UP_OK` /
+  `VERIFY_DOWN_OK` / `VERIFY_EDITING_OK`, **exit 0**; scrambled insertion order
+  proved backfill uses `created`, down preserved 6 orders + 2 consignments +
+  relations, re-up re-backfilled.
+- E2 `7a66d7d`: `src/lib/editing.js` + 17 tests (red-first import failure then
+  green): `validateEdit` first-missing-field (customer → deadline → ≥1 title),
+  `assignPositions` gap-free/no mutation, `moveOrder` up/down + edge/unknown
+  no-ops, `reorderedPositions` deduped, `detachOrderPatch` = `{ consignment: null }`.
+- E3 `be4c0c3`: `updateConsignment` (batch fields, customer reassign + profile
+  snapshot), `updateOrder` (title/note/status/deadline/position, unknown keys
+  ignored), `createOrderForConsignment` (max+1, `orders-max-position-<id>`),
+  `removeOrderFromConsignment` (detach via `{ consignment: null }`),
+  `reorderOrders` (0..n-1, `reorder-<consignmentId>-<orderId>`); `position`
+  mapped; all list queries sort `position,created` (unassigned stays `created`);
+  fixtures-safe. `src/lib/api.test.js` **63 passed**.
+- Gates: `npm test` **251 passed** (26 files), `npm run lint` clean,
+  `npm run build` pass. No `src/components/*` or `App.jsx` changes.
+- `pb_data/` note: no editing migration applied to repo DB (read-only check:
+  `_migrations` ends at `1765000004000_lifecycle.js`); migration verification
+  used a temp `--dir`. A live `pocketbase serve` on `:8090` rewrites
+  `auxiliary.db`/WAL continuously, so the directory aggregate hash drifts from
+  the pre-work snapshot; app `data.db` was not mutated by this work.
+
+---
+
 ## Round checklist
 
 Both roles use this; the authoritative definitions live in **Rules of
