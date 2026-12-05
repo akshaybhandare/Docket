@@ -83,7 +83,7 @@ reproducing the fix.
 | R-034 | FYI | Ops | `npm run seed` ignores `.env`; relies on the hardcoded `:8090` default | OPEN (FYI) |
 | O-15 | Required | Branding | Rename product to **Docket** (wordmark default, stages favicon, title, hero label, README, package name) | VERIFIED `b28c197` |
 | O-16A | Required | Responsive | R2 phone board: touch status arrows (R1) + single-column board/KPI/header (R2); `≥768` pixel-identical | FIXED `1f21f3c` |
-| O-16B | Required | Responsive | R2 phone sheets: drawer/modals/palette/lightbox below `md` (R3) + visual/a11y verification (R4); `≥768` pixel-identical | FIXED `c61d438` |
+| O-16B | Required | Responsive | R2 phone sheets: drawer/modals/palette/lightbox below `md` (R3) + visual/a11y verification (R4); `≥768` pixel-identical | FIXED `3cdb6bf` (R3 `d18cd87` + `c61d438`) |
 
 ---
 
@@ -1755,7 +1755,7 @@ script. No action in this slice.
 
 ### O-16B — R2 Responsive phone sheets (R3) + visual/a11y verification (R4) `Required`
 
-**Status:** FIXED @ `c61d438` (R3 `d18cd87` + `c61d438`)
+**Status:** FIXED @ `3cdb6bf` (R3 `d18cd87` + touch fix `c61d438`)
 **Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-05
 
 **Verification**
@@ -1776,7 +1776,7 @@ script. No action in this slice.
 
 **Thread**
 - `2026-12-05 [Code]` CLAIM O-16B — phone sheets (R3) + verification (R4); CSS-first, strict ≥768 pixel guard.
-- `2026-12-05 [Code]` FIXED O-16B @ `c61d438` (R3 `d18cd87`, touch fix `c61d438`) — gates: **419 tests** (42 files), lint clean, build pass; pixel-diff 1440/768 = **0 px** (12/12 screens, maxΔ0); axe 320 & 1440 × dark/light × drawer/create/palette/lightbox = **16/16 zero violations**; keyboard/touch PASS.
+- `2026-12-05 [Code]` FIXED O-16B @ `3cdb6bf` (R3 `d18cd87`, touch fix `c61d438`) — gates: **419 tests** (42 files), lint clean, build pass; pixel-diff 1440/768 = **0 px** (12/12 screens, maxΔ0); axe 320 & 1440 × dark/light × drawer/create/palette/lightbox = **16/16 zero violations**; keyboard/touch PASS.
 
 **Evidence**
 - Commands: `npm test` → **419 passed** (42 files) · `npm run lint` → exit 0 ·
@@ -1813,7 +1813,7 @@ script. No action in this slice.
   `CreateModal.jsx`, `AttachOrderModal.jsx`, `OrderModal.jsx`, `SearchPalette.jsx`,
   `PhotoLightbox.jsx`, `src/components/ResponsiveSheets.test.jsx` (6 tests),
   `tasks/todo.md`.
-- **Ref:** R3 `d18cd87`; touch fix `c61d438`. Dev squares: `ResponsiveSheets.test.jsx`
+- **Ref:** R4 `3cdb6bf`; R3 `d18cd87`; touch fix `c61d438`. Dev squares: `ResponsiveSheets.test.jsx`
   pins `drawer-sheet`/`sheet-overlay`/`sheet-modal`/`garment-row`/
   `search-palette-backdrop`/`lightbox-control` hooks; touch sweep JSON proves
   44px targets; pixel-diff JSON proves 0 desktop change.
