@@ -1553,6 +1553,35 @@ script. No action in this slice.
 
 ---
 
+### O-14A — R2 Search foundation (S1 pure search lib + S2 palette component) `Required`
+
+**Status:** IN PROGRESS
+**Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-05
+
+**Verification**
+- S1 `src/lib/search.js`: `normalizeForSearch` (lowercase, collapse whitespace,
+  trim), `matchTokens` (whitespace split, every token must match — AND),
+  `searchAll({ customers, consignments, query, archivedIncluded })` grouping
+  Customers / Consignments / Garments, caps at 8, deterministic order (active
+  before archived, then recency), empty query default listing, archived marker,
+  highlight ranges per field, and `resolveTarget` deep-link descriptors.
+- S2 `src/components/SearchPalette.jsx`: dialog a11y (`role=dialog`,
+  `aria-modal`, labelled, `useFocusTrap`, Escape/backdrop close, focus restore,
+  input auto-focused), `role=listbox` + `aria-activedescendant`, grouped
+  highlighted results (`<mark>` via tokens), `ARCHIVED` stamp, `aria-live`
+  "N results in M groups", ↑/↓ across all items, Enter select, Tab wrap,
+  8-cap + Show all, empty/no-match states, tokens only, both themes AA.
+- No App/Board wiring and no schema/migration changes (O-14B).
+- `npm test && npm run lint && npm run build` green.
+
+**Thread**
+- `2026-12-05 [Code]` CLAIM O-14A — S1 search lib + S2 palette; TDD; no App wiring; will post FIXED @ <sha>.
+
+**Evidence**
+- Pending.
+
+---
+
 ## Round checklist
 
 Both roles use this; the authoritative definitions live in **Rules of
