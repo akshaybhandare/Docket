@@ -395,3 +395,43 @@ describe('DetailDrawer edit mode — order rows (E5)', () => {
     expect(screen.getByLabelText('Garment 1 title')).toHaveValue('Blouse v2')
   })
 })
+
+describe('DetailDrawer focus trap (R-035)', () => {
+  it('wraps Tab from the last edit control back to the header Save', async () => {
+    renderTwoOrderDrawer()
+    await openTwoOrderEdit()
+
+    const drawer = screen.getByTestId('detail-drawer')
+    const focusables = [...drawer.querySelectorAll(
+      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+    )].filter(
+      (el) => !el.disabled && !el.hidden && el.getAttribute('tabindex') !== '-1'
+    )
+    const last = focusables[focusables.length - 1]
+    const save = screen.getByRole('button', { name: 'Save' })
+
+    last.focus()
+    fireEvent.keyDown(document, { key: 'Tab' })
+
+    expect(document.activeElement).toBe(save)
+  })
+
+  it('wraps Shift+Tab from the header Save back to the last edit control', async () => {
+    renderTwoOrderDrawer()
+    await openTwoOrderEdit()
+
+    const drawer = screen.getByTestId('detail-drawer')
+    const focusables = [...drawer.querySelectorAll(
+      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+    )].filter(
+      (el) => !el.disabled && !el.hidden && el.getAttribute('tabindex') !== '-1'
+    )
+    const last = focusables[focusables.length - 1]
+    const save = screen.getByRole('button', { name: 'Save' })
+
+    save.focus()
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })
+
+    expect(document.activeElement).toBe(last)
+  })
+})

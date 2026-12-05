@@ -5,6 +5,7 @@ import { canArchive } from '../lib/lifecycle'
 import { getConsignmentStats } from '../lib/stats'
 import { assignPositions, validateEdit } from '../lib/editing'
 import { photoUrl } from '../lib/api'
+import { useFocusTrap } from '../lib/useFocusTrap'
 import { StatusPill } from './StatusPill'
 import { DropZone } from './DropZone'
 import { CustomerSections } from './CustomerSections'
@@ -116,6 +117,7 @@ export function DetailDrawer({
   const [lookupStatus, setLookupStatus] = useState('idle')
   const [matchedName, setMatchedName] = useState('')
   const [matchList, setMatchList] = useState([])
+  const trapRef = useFocusTrap()
   const fetchRef = useRef(fetchDetail)
   const lookupSeqRef = useRef(0)
   const skipLookupRef = useRef(false)
@@ -519,6 +521,7 @@ export function DetailDrawer({
         aria-hidden="true"
       />
       <aside
+        ref={trapRef}
         className="fixed inset-y-0 right-0 z-40 w-full sm:w-[460px] bg-charcoal border-l hairline-strong shadow-drawer overflow-y-auto"
         role="dialog"
         aria-modal="true"
