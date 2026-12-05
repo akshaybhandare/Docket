@@ -1229,3 +1229,29 @@
 [data-theme='light'] .kpi-strip .kpi-row-ready .kpi-row-rule {
   background-color: rgb(246 248 247 / 0.25);
 }
+
+/* ---------------------------------------------------------------------------
+   R2 Search palette — tokenized highlight + active option (both themes).
+   Rectangular, hairline-compatible, no raw hex in the component.
+--------------------------------------------------------------------------- */
+.search-mark {
+  border-radius: 0;
+  padding: 0 1px;
+  background-color: rgb(var(--c-terracotta) / 0.22);
+  color: rgb(var(--c-ivory));
+}
+
+.search-option[aria-selected='true'] {
+  background-color: rgb(var(--c-terracotta) / 0.14);
+  border-left-color: rgb(var(--c-terracotta));
+}
+
+[data-theme='light'] .search-mark {
+  background-color: rgb(var(--c-amber) / 0.4);
+  color: rgb(var(--c-ivory));
+}
+
+[data-theme='light'] .search-option[aria-selected='true'] {
+  background-color: rgb(var(--c-obsidian));
+  border-left-color: rgb(var(--c-ivory));
+}
