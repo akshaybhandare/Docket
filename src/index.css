@@ -1392,3 +1392,156 @@
     border-bottom-color: rgb(var(--c-ivory) / 0.16);
   }
 }
+
+/* ---------------------------------------------------------------------------
+   R3 phone sheets (<768): drawer → full-screen slide-up sheet; create/attach/
+   order modals + search palette → full-width/full-height sheets; lightbox
+   controls ≥44px. Every rule is scoped below `md`, so ≥768 paint is untouched
+   (strict pixel-diff guard). Class hooks are inert on desktop.
+--------------------------------------------------------------------------- */
+@media (max-width: 767px) {
+  @keyframes phoneSheetUp {
+    from {
+      opacity: 0;
+      transform: translateY(24px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  /* --- Drawer sheet ------------------------------------------------------- */
+  .drawer-sheet {
+    inset: 0;
+    width: 100%;
+    max-width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-left: 0;
+    box-shadow: none;
+    overscroll-behavior: contain;
+    animation: phoneSheetUp 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  [data-theme='light'] .drawer-sheet {
+    border-left: 0;
+  }
+
+  .drawer-sheet-header {
+    gap: 0.5rem;
+    padding-top: calc(1.25rem + env(safe-area-inset-top));
+    padding-right: calc(1.25rem + env(safe-area-inset-right));
+    padding-bottom: 1rem;
+    padding-left: calc(1.25rem + env(safe-area-inset-left));
+  }
+
+  .drawer-sheet-header > :last-child {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .drawer-sheet-body {
+    padding-right: calc(1.25rem + env(safe-area-inset-right));
+    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
+    padding-left: calc(1.25rem + env(safe-area-inset-left));
+  }
+
+  /* --- Modals ------------------------------------------------------------- */
+  .sheet-overlay {
+    padding: 0;
+    align-items: stretch;
+  }
+
+  .sheet-overlay .sheet-modal {
+    width: 100%;
+    max-width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .sheet-overlay .sheet-modal > div:first-child {
+    padding-top: calc(1rem + env(safe-area-inset-top));
+    padding-right: calc(1.25rem + env(safe-area-inset-right));
+    padding-left: calc(1.25rem + env(safe-area-inset-left));
+  }
+
+  .sheet-overlay .sheet-modal > form {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: calc(1.25rem + env(safe-area-inset-right));
+    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
+    padding-left: calc(1.25rem + env(safe-area-inset-left));
+  }
+
+  /* Garment rows stack: title + remove on row one, deadline full-width below. */
+  .garment-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .garment-row .garment-title {
+    grid-column: 1;
+    grid-row: 1;
+    width: 100%;
+  }
+
+  .garment-row .garment-remove {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .garment-row .garment-deadline {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+  }
+
+  /* --- Search palette ----------------------------------------------------- */
+  .search-palette-backdrop {
+    padding: 0;
+    align-items: stretch;
+  }
+
+  .search-palette-backdrop .search-palette {
+    width: 100%;
+    max-width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border: 0;
+  }
+
+  .search-palette-backdrop .search-palette > div:nth-child(2) {
+    padding-top: calc(0.75rem + env(safe-area-inset-top));
+  }
+
+  /* --- Touch targets ------------------------------------------------------ */
+  .drawer-sheet button,
+  .sheet-overlay button,
+  .search-palette button,
+  .photo-lightbox button {
+    min-height: 44px;
+  }
+
+  .drawer-sheet-close,
+  .sheet-close,
+  .search-palette-close,
+  .lightbox-control {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* The destructive photo overlay stays a small corner affordance. */
+  .drawer-sheet button[aria-label^='Remove photo'] {
+    min-width: 20px;
+    min-height: 20px;
+  }
+}

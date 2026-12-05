@@ -602,13 +602,13 @@ export function DetailDrawer({
       />
       <aside
         ref={lightbox ? null : trapRef}
-        className="fixed inset-y-0 right-0 z-40 w-full sm:w-[460px] bg-charcoal border-l hairline-strong shadow-drawer overflow-y-auto"
+        className="drawer-sheet fixed inset-y-0 right-0 z-40 w-full md:w-[460px] bg-charcoal border-l hairline-strong shadow-drawer overflow-y-auto"
         role="dialog"
         aria-modal="true"
         aria-label="Consignment detail"
         data-testid="detail-drawer"
       >
-        <div className="sticky top-0 z-10 flex items-start justify-between gap-3 px-6 py-5 bg-carbon/95 backdrop-blur-md border-b hairline">
+        <div className="drawer-sheet-header sticky top-0 z-10 flex items-start justify-between gap-3 px-6 py-5 bg-carbon/95 backdrop-blur-md border-b hairline">
           <div>
             {detail ? (
               <>
@@ -668,14 +668,14 @@ export function DetailDrawer({
               onClick={onClose}
               disabled={editMode}
               aria-label="Close drawer"
-              className="p-2 rounded-lg text-bandMuted hover:text-bandText hover:bg-white/5 transition-colors border-0 bg-transparent shrink-0 disabled:opacity-40"
+              className="drawer-sheet-close p-2 rounded-lg text-bandMuted hover:text-bandText hover:bg-white/5 transition-colors border-0 bg-transparent shrink-0 disabled:opacity-40"
             >
               <X size={18} />
             </button>
           </div>
         </div>
 
-        <div className="px-6 py-5 space-y-4">
+        <div className="drawer-sheet-body px-6 py-5 space-y-4">
           {error && (
             <p role="alert" className="text-xs text-crimson m-0">
               {error}

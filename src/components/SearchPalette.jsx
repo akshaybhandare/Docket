@@ -192,7 +192,7 @@ export function SearchPalette({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-start justify-center bg-black/75 p-4 backdrop-blur-sm sm:p-6"
+      className="search-palette-backdrop fixed inset-0 z-[60] flex items-start justify-center bg-black/75 p-4 backdrop-blur-sm sm:p-6"
       data-testid="search-palette-backdrop"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose?.()
@@ -239,7 +239,7 @@ export function SearchPalette({
             type="button"
             onClick={onClose}
             aria-label="Close search"
-            className="shrink-0 border-0 bg-transparent p-1.5 text-stone transition-colors hover:text-ivory"
+            className="search-palette-close shrink-0 border-0 bg-transparent p-1.5 text-stone transition-colors hover:text-ivory"
           >
             <X size={16} />
           </button>

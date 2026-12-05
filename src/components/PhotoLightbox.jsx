@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { useFocusTrap } from '../lib/useFocusTrap'
 
 const navBtn =
-  'shrink-0 rounded-none border-0 bg-transparent p-2.5 text-bandMuted hover:text-bandText transition-colors disabled:opacity-30 disabled:cursor-not-allowed'
+  'lightbox-control shrink-0 rounded-none border-0 bg-transparent p-2.5 text-bandMuted hover:text-bandText transition-colors disabled:opacity-30 disabled:cursor-not-allowed'
 
 function clampIndex(index, total) {
   if (total <= 0) return 0
@@ -79,7 +79,7 @@ export function PhotoLightbox({
           type="button"
           onClick={onClose}
           aria-label="Close photo viewer"
-          className="shrink-0 rounded-none border-0 bg-transparent p-2 text-bandMuted hover:text-bandText transition-colors"
+          className="lightbox-control shrink-0 rounded-none border-0 bg-transparent p-2 text-bandMuted hover:text-bandText transition-colors"
         >
           <X size={18} />
         </button>

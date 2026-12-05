@@ -24,7 +24,7 @@ export function AttachOrderModal({ order, consignments = [], onClose, onAttach, 
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+      className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !submitting) onClose()
       }}
@@ -35,7 +35,7 @@ export function AttachOrderModal({ order, consignments = [], onClose, onAttach, 
         role="dialog"
         aria-modal="true"
         aria-labelledby="attach-modal-title"
-        className="modal-animate w-full max-w-md rounded-2xl bg-charcoal border hairline-strong shadow-modal overflow-hidden"
+        className="sheet-modal modal-animate w-full max-w-md rounded-2xl bg-charcoal border hairline-strong shadow-modal overflow-hidden"
       >
         <div className="flex items-center justify-between px-6 py-4 border-b hairline bg-elevated/50">
           <div>
@@ -49,7 +49,7 @@ export function AttachOrderModal({ order, consignments = [], onClose, onAttach, 
             onClick={onClose}
             aria-label="Close modal"
             disabled={submitting}
-            className="p-2 rounded-lg text-stone hover:text-ivory hover:bg-white/5 transition-colors border-0 bg-transparent"
+            className="sheet-close p-2 rounded-lg text-stone hover:text-ivory hover:bg-white/5 transition-colors border-0 bg-transparent"
           >
             <X size={16} />
           </button>

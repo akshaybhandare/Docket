@@ -254,7 +254,7 @@ export function CreateModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+      className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !submitting) onClose()
       }}
@@ -265,7 +265,7 @@ export function CreateModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-modal-title"
-        className="modal-animate w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl bg-charcoal border hairline-strong shadow-modal overflow-hidden"
+        className="sheet-modal modal-animate w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl bg-charcoal border hairline-strong shadow-modal overflow-hidden"
       >
         <div className="flex items-center justify-between px-6 py-4 border-b hairline bg-elevated/50">
           <div>
@@ -279,7 +279,7 @@ export function CreateModal({
             onClick={onClose}
             aria-label="Close modal"
             disabled={submitting}
-            className="p-2 rounded-lg text-stone hover:text-ivory hover:bg-white/5 transition-colors border-0 bg-transparent"
+            className="sheet-close p-2 rounded-lg text-stone hover:text-ivory hover:bg-white/5 transition-colors border-0 bg-transparent"
           >
             <X size={16} />
           </button>
@@ -416,14 +416,14 @@ export function CreateModal({
             <div className="space-y-3">
               {rows.map((row) => (
                 <div key={row.key} className="p-3.5 rounded-xl bg-obsidian/70 border hairline space-y-2.5">
-                  <div className="flex items-center gap-2">
+                  <div className="garment-row flex items-center gap-2">
                     <input
                       type="text"
                       value={row.title}
                       onChange={(e) => update(row.key, { title: e.target.value })}
                       placeholder="Garment title (e.g., Zari Silk Blouse)"
                       aria-label="Garment title"
-                      className={`${inputBaseClass} min-w-0 flex-1`}
+                      className={`garment-title ${inputBaseClass} min-w-0 flex-1`}
                     />
                     <input
                       type="date"
@@ -431,7 +431,7 @@ export function CreateModal({
                       aria-label="Garment deadline"
                       value={row.deadline}
                       onChange={(e) => update(row.key, { deadline: e.target.value })}
-                      className={`${inputBaseClass} w-36 shrink-0 font-mono`}
+                      className={`garment-deadline ${inputBaseClass} w-36 shrink-0 font-mono`}
                     />
                     <button
                       type="button"
@@ -439,7 +439,7 @@ export function CreateModal({
                       aria-label="Remove garment"
                       disabled={rows.length === 1}
                       onClick={() => setRows((prev) => prev.filter((r) => r.key !== row.key))}
-                      className="p-2 rounded-lg text-stone hover:text-crimson hover:bg-crimson/10 transition-colors border-0 bg-transparent disabled:opacity-30"
+                      className="garment-remove p-2 rounded-lg text-stone hover:text-crimson hover:bg-crimson/10 transition-colors border-0 bg-transparent disabled:opacity-30"
                     >
                       <X size={14} />
                     </button>
