@@ -111,9 +111,111 @@ function subscribeCollection(pbClient, collection, topic, handler) {
   }
 }
 
+// R-038: the SDK only reattaches EventSource listeners when the *set* of
+// non-empty topic keys changes (`hasUnsentSubscriptions()` compares keys, not
+// listeners). A view swap keeps the key `consignments/*`, so the new handler is
+// pushed but never attached. Serialize swaps per client and drop the topic
+// before subscribing again so the key set really changes and the SDK reconnects.
+const swapChains = new WeakMap()
+
+function queueSwap(pbClient, task) {
+  const previous = swapChains.get(pbClient)
+  let run
+
+  if (previous) {
+    run = previous.then(task, task)
+  } else {
+    // Run the first task immediately so an unchanged call stays synchronous up
+    // to its first await (keeps the SDK call observable without a tick).
+    try {
+      run = Promise.resolve(task())
+    } catch (error) {
+      run = Promise.reject(error)
+    }
+  }
+
+  swapChains.set(
+    pbClient,
+    run.then(
+      () => undefined,
+      () => undefined
+    )
+  )
+  return run
+}
+
+function subscribeViewCollection(pbClient, collection, topic, handler) {
+  const service = pbClient.collection(collection)
+  if (!service || typeof service.subscribe !== 'function') return () => Promise.resolve()
+
+  let active = true
+  let sdkUnsubscribe = null
+
+  const install = queueSwap(pbClient, async () => {
+    // Force the SDK to drop the previous same-topic listener *and* its
+    // `lastSentSubscriptions` key set; without this the next subscribe is a
+    // no-op at the EventSource level.
+    if (typeof service.unsubscribe === 'function') {
+      try {
+        await service.unsubscribe(topic)
+      } catch {
+        // Realtime is an enhancement; keep trying to subscribe.
+      }
+    }
+    if (!active) return
+
+    let fn
+    try {
+      fn = await service.subscribe(topic, handler)
+    } catch {
+      return
+    }
+
+    if (!active) {
+      // Unmounted while the SDK was connecting: undo the late subscription.
+      try {
+        await fn?.()
+      } catch {
+        // Best-effort cleanup.
+      }
+      return
+    }
+    sdkUnsubscribe = fn
+  })
+  install.catch(() => {
+    // Realtime is an enhancement; a failed subscription must not break views.
+  })
+
+  return () => {
+    active = false
+    // Queue teardown behind any in-flight install so a subsequent view cannot
+    // subscribe before this unsubscribe has reached the SDK.
+    return queueSwap(pbClient, async () => {
+      const fn = sdkUnsubscribe
+      sdkUnsubscribe = null
+      if (fn) {
+        try {
+          await fn()
+        } catch {
+          // Best-effort cleanup.
+        }
+      }
+      if (typeof service.unsubscribe === 'function') {
+        try {
+          await service.unsubscribe(topic)
+        } catch {
+          // Best-effort cleanup.
+        }
+      }
+    })
+  }
+}
+
 export function subscribeConsignments({ view, onUpdate } = {}, pbClient) {
-  if (!view || typeof onUpdate !== 'function') return () => {}
-  return subscribeCollection(pbClient, 'consignments', '*', (event) => onUpdate(event, view))
+  if (!view || typeof onUpdate !== 'function') return () => Promise.resolve()
+  if (!pbClient || typeof pbClient.collection !== 'function') return () => Promise.resolve()
+
+  return subscribeViewCollection(pbClient, 'consignments', '*', (event) => onUpdate(event, view))
 }
 
 export function subscribeOrders(consignmentId, handler, pbClient) {

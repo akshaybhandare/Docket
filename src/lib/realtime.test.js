@@ -16,6 +16,11 @@ function deferred() {
   return { promise, resolve }
 }
 
+async function settle() {
+  for (let i = 0; i < 6; i += 1) await Promise.resolve()
+  await new Promise((resolve) => setTimeout(resolve, 0))
+}
+
 function fakeClient({ subscribeResult } = {}) {
   const services = new Map()
   const client = {
@@ -127,6 +132,62 @@ describe('subscribeConsignments', () => {
 
     expect(unsub).toHaveBeenCalledTimes(1)
     expect(services.get('consignments').subscribe).toHaveBeenCalledTimes(1)
+  })
+
+  it('waits for the SDK teardown before the next view subscribes (serialized swap)', async () => {
+    let hold = null
+    const subscribe = vi.fn(() => Promise.resolve(vi.fn()))
+    const unsubscribe = vi.fn(() => (hold ? hold.promise : Promise.resolve()))
+    const service = { subscribe, unsubscribe }
+    const client = { collection: vi.fn(() => service) }
+
+    const unsubscribeBoard = subscribeConsignments(
+      { view: 'board', onUpdate: vi.fn() },
+      client
+    )
+    await settle()
+    expect(subscribe).toHaveBeenCalledTimes(1)
+
+    // Hold the SDK teardown; the Archive subscribe must not reach the SDK yet.
+    hold = deferred()
+    const teardown = unsubscribeBoard()
+    subscribeConsignments({ view: 'archive', onUpdate: vi.fn() }, client)
+    await settle()
+    expect(subscribe).toHaveBeenCalledTimes(1)
+
+    hold.resolve()
+    await teardown
+    await settle()
+    expect(subscribe).toHaveBeenCalledTimes(2)
+  })
+
+  it('resolves the returned unsubscribe only after the SDK unsubscribe settles', async () => {
+    const gate = deferred()
+    const sdkUnsubscribe = vi.fn(() => gate.promise)
+    const service = {
+      subscribe: vi.fn(() => Promise.resolve(sdkUnsubscribe)),
+      unsubscribe: vi.fn(() => Promise.resolve()),
+    }
+    const client = { collection: vi.fn(() => service) }
+
+    const unsubscribe = subscribeConsignments({ view: 'board', onUpdate: vi.fn() }, client)
+    await settle()
+    expect(sdkUnsubscribe).not.toHaveBeenCalled()
+
+    const teardown = unsubscribe()
+    await settle()
+    expect(sdkUnsubscribe).toHaveBeenCalledTimes(1)
+
+    let resolved = false
+    teardown.then(() => {
+      resolved = true
+    })
+    await settle()
+    expect(resolved).toBe(false)
+
+    gate.resolve()
+    await teardown
+    expect(resolved).toBe(true)
   })
 
   it('is a no-op without a PocketBase client (fixtures/dev mode)', () => {

@@ -179,6 +179,10 @@ export default function App() {
   const viewRef = useRef(view)
   const drawerIdRef = useRef(drawerId)
   const realtimeSeq = useRef(0)
+  // R-038: view swaps must not start subscribing before the previous SDK
+  // teardown completes. `subscribeConsignments` serializes the swap internally;
+  // this ref records the teardown promise for the next mount/effect.
+  const realtimeTeardown = useRef(Promise.resolve())
 
   useEffect(() => {
     viewRef.current = view
@@ -417,7 +421,19 @@ export default function App() {
 
   useEffect(() => {
     if (!pbConfigured) return undefined
-    return subscribeConsignments({ view, onUpdate: handleConsignmentEvent }, pb)
+    let cancelled = false
+    let unsubscribe = null
+    // Start this view only after the previous view's serialized teardown has
+    // settled, so a rapid swap can never attach the new handler before the old
+    // SDK topic is dropped (R-038).
+    realtimeTeardown.current.then(() => {
+      if (cancelled) return
+      unsubscribe = subscribeConsignments({ view, onUpdate: handleConsignmentEvent }, pb)
+    })
+    return () => {
+      cancelled = true
+      realtimeTeardown.current = Promise.resolve(unsubscribe?.())
+    }
   }, [view, handleConsignmentEvent])
 
   useEffect(() => {
