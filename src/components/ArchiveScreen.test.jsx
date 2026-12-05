@@ -154,4 +154,148 @@ describe('ArchiveScreen (L6)', () => {
     await waitFor(() => expect(onRestore).toHaveBeenCalledWith('AT-900'))
     await waitFor(() => expect(screen.queryByTestId('archive-row-AT-900')).not.toBeInTheDocument())
   })
+
+  it('removes the remaining count when an archived row is restored', async () => {
+    setup()
+    await screen.findByTestId('archive-row-AT-900')
+    expect(screen.getByText('3 of 3 records')).toBeInTheDocument()
+
+    fireEvent.click(within(screen.getByTestId('archive-row-AT-900')).getByRole('button', {
+      name: 'Restore to active',
+    }))
+
+    await waitFor(() => expect(screen.getByText('2 of 2 records')).toBeInTheDocument())
+  })
+})
+
+describe('ArchiveScreen paging (T3)', () => {
+  const pageOne = [ARCHIVED[0], ARCHIVED[1]]
+  const pageTwo = [ARCHIVED[2]]
+
+  function pagedLoader() {
+    return vi.fn((page = 1) =>
+      Promise.resolve(
+        page === 1
+          ? { items: pageOne, total: 3, page: 1, perPage: 2 }
+          : { items: pageTwo, total: 3, page: 2, perPage: 2 }
+      )
+    )
+  }
+
+  it('renders the first page and loads the next page with Load more', async () => {
+    const user = userEvent.setup()
+    const loadArchived = pagedLoader()
+    render(
+      <ArchiveScreen
+        loadArchived={loadArchived}
+        onOpen={vi.fn()}
+        onRestore={vi.fn(() => Promise.resolve(true))}
+      />
+    )
+
+    await screen.findByTestId('archive-row-AT-900')
+    expect(screen.getByTestId('archive-row-AT-901')).toBeInTheDocument()
+    expect(screen.queryByTestId('archive-row-AT-902')).not.toBeInTheDocument()
+    // Count comes from the server total, not the loaded length.
+    expect(screen.getByText('2 of 3 records')).toBeInTheDocument()
+
+    const loadMore = screen.getByRole('button', { name: /Load more/ })
+    expect(loadMore).toHaveClass('min-h-[44px]')
+    await user.click(loadMore)
+
+    expect(await screen.findByTestId('archive-row-AT-902')).toBeInTheDocument()
+    expect(loadArchived).toHaveBeenLastCalledWith(2)
+    expect(screen.getByText('3 of 3 records')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Load more/ })).not.toBeInTheDocument()
+  })
+
+  it('filters over every loaded page, not just the first', async () => {
+    const user = userEvent.setup()
+    render(
+      <ArchiveScreen
+        loadArchived={pagedLoader()}
+        onOpen={vi.fn()}
+        onRestore={vi.fn(() => Promise.resolve(true))}
+      />
+    )
+
+    await screen.findByTestId('archive-row-AT-900')
+    await user.click(screen.getByRole('button', { name: /Load more/ }))
+    await screen.findByTestId('archive-row-AT-902')
+
+    await user.type(screen.getByLabelText('Search archive'), 'cotton pintucks')
+
+    expect(screen.getByTestId('archive-row-AT-902')).toBeInTheDocument()
+    expect(screen.queryByTestId('archive-row-AT-900')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('archive-row-AT-901')).not.toBeInTheDocument()
+  })
+
+  it('shows a loading state on the Load more control', async () => {
+    const user = userEvent.setup()
+    let resolvePageTwo
+    const loadArchived = vi.fn((page = 1) =>
+      page === 1
+        ? Promise.resolve({ items: pageOne, total: 3, page: 1, perPage: 2 })
+        : new Promise((resolve) => {
+            resolvePageTwo = resolve
+          })
+    )
+
+    render(
+      <ArchiveScreen
+        loadArchived={loadArchived}
+        onOpen={vi.fn()}
+        onRestore={vi.fn(() => Promise.resolve(true))}
+      />
+    )
+
+    await screen.findByTestId('archive-row-AT-900')
+    await user.click(screen.getByRole('button', { name: /Load more/ }))
+
+    const loading = screen.getByRole('button', { name: 'Load more archived consignments' })
+    expect(loading).toBeDisabled()
+    expect(loading).toHaveTextContent('Loading')
+
+    resolvePageTwo({ items: pageTwo, total: 3, page: 2, perPage: 2 })
+    expect(await screen.findByTestId('archive-row-AT-902')).toBeInTheDocument()
+  })
+
+  it('reconciles scoped realtime create/update/delete events', async () => {
+    const { rerender } = render(
+      <ArchiveScreen
+        loadArchived={vi.fn(() => Promise.resolve({ items: pageOne, total: 2, page: 1, perPage: 2 }))}
+        onOpen={vi.fn()}
+        onRestore={vi.fn(() => Promise.resolve(true))}
+      />
+    )
+
+    await screen.findByTestId('archive-row-AT-900')
+
+    rerender(
+      <ArchiveScreen
+        loadArchived={vi.fn(() => Promise.resolve({ items: pageOne, total: 2, page: 1, perPage: 2 }))}
+        onOpen={vi.fn()}
+        onRestore={vi.fn(() => Promise.resolve(true))}
+        realtimeEvent={{
+          seq: 1,
+          action: 'update',
+          consignment: { id: 'AT-900', customer: 'Meera Kapoor Updated', archived: true, orders: [] },
+        }}
+      />
+    )
+    expect(
+      await within(screen.getByTestId('archive-row-AT-900')).findByText('Meera Kapoor Updated')
+    ).toBeInTheDocument()
+
+    rerender(
+      <ArchiveScreen
+        loadArchived={vi.fn(() => Promise.resolve({ items: pageOne, total: 2, page: 1, perPage: 2 }))}
+        onOpen={vi.fn()}
+        onRestore={vi.fn(() => Promise.resolve(true))}
+        realtimeEvent={{ seq: 2, action: 'delete', consignment: { id: 'AT-901' } }}
+      />
+    )
+    await waitFor(() => expect(screen.queryByTestId('archive-row-AT-901')).not.toBeInTheDocument())
+    expect(screen.getByText('1 of 1 records')).toBeInTheDocument()
+  })
 })

@@ -419,9 +419,10 @@ Decisions (Human-approved defaults): scoped realtime built now; archive pages of
 ### Checkpoint: Budgets + lazy chunks
 - [x] check:budgets green; lazy split done; pixel parity unchanged (reviewer gate)
 
-- [ ] Task T3: Archive pagination + page-aware search
+- [x] Task T3: Archive pagination + page-aware search
   - Acceptance: paged fetch (50) + Load more; filters over loaded pages; page-aware deep-links; no unbounded fetch; fixtures-safe
   - Verify: api/component tests · Files: `src/lib/api.js`, `ArchiveScreen.jsx`, `SearchPalette.jsx`, `App.jsx`, tests
+  - Note: `src/lib/archivePaging.js` (50/page math, normalize/append/realtime reducer); `listArchivedConsignments({page,perPage}) → {items,total}` + `getArchivedConsignmentsById`; ArchiveScreen Load more (44px) + total header + filters over loaded pages; `resolveArchivedConsignment` fetches unloaded ids. App paging wiring is in the T4 commit (App.jsx diff is inseparable across T3/T4).
 
 - [ ] Task T4: Scoped realtime (TDD)
   - Acceptance: view-bound subscriptions; orders only while drawer open; echo suppression; reconnect refresh; no global subscription; fixtures-safe

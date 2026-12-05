@@ -270,6 +270,18 @@ export function resolveTarget(item = {}) {
   }
 }
 
+// T3 — archive results are searched over loaded pages only. If a deep-link
+// target is not on a loaded page, resolve it by id on demand instead of
+// fetching every archived page.
+export async function resolveArchivedConsignment(consignmentId, loaded = [], fetchById) {
+  if (!consignmentId) return null
+  const rows = Array.isArray(loaded) ? loaded : []
+  const hit = rows.find((consignment) => consignment?.id === consignmentId)
+  if (hit) return hit
+  if (typeof fetchById !== 'function') return null
+  return fetchById(consignmentId)
+}
+
 function extractPhotoCaptions(order) {
   const captions = []
   const add = (value) => {

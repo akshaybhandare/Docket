@@ -1,5 +1,11 @@
-import { describe, expect, it } from 'vitest'
-import { matchTokens, normalizeForSearch, resolveTarget, searchAll } from './search'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  matchTokens,
+  normalizeForSearch,
+  resolveArchivedConsignment,
+  resolveTarget,
+  searchAll,
+} from './search'
 
 const CUSTOMERS = [
   {
@@ -269,5 +275,32 @@ describe('resolveTarget', () => {
     expect(
       resolveTarget({ groupId: 'garments', consignmentId: 'AT-101', orderId: 'o1', archived: true })
     ).toEqual({ kind: 'garment', consignmentId: 'AT-101', orderId: 'o1' })
+  })
+})
+
+describe('resolveArchivedConsignment (T3 page-aware deep-links)', () => {
+  const loaded = [{ id: 'AT-101', customer: 'Loaded' }]
+
+  it('uses a loaded archive page without fetching', async () => {
+    const fetchById = vi.fn()
+    const result = await resolveArchivedConsignment('AT-101', loaded, fetchById)
+
+    expect(result).toBe(loaded[0])
+    expect(fetchById).not.toHaveBeenCalled()
+  })
+
+  it('fetches an archived target that is not on the loaded pages', async () => {
+    const detail = { id: 'AT-999', customer: 'Older' }
+    const fetchById = vi.fn(async () => detail)
+
+    const result = await resolveArchivedConsignment('AT-999', loaded, fetchById)
+
+    expect(fetchById).toHaveBeenCalledWith('AT-999')
+    expect(result).toBe(detail)
+  })
+
+  it('returns null without a fetcher or id', async () => {
+    expect(await resolveArchivedConsignment('AT-999', loaded)).toBeNull()
+    expect(await resolveArchivedConsignment(null, loaded, vi.fn())).toBeNull()
   })
 })

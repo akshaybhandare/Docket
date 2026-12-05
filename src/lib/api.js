@@ -1,4 +1,5 @@
 import { pb, canUsePocketBase } from '../pocketbase'
+import { ARCHIVE_PAGE_SIZE, paginateArchiveList } from './archivePaging'
 import { keysFor, matchCustomer, normalizeName, normalizePhone } from './customers'
 import { detachOrderPatch, reorderedPositions } from './editing'
 import { prepareFilesForUpload, validateCaption } from './photos'
@@ -118,19 +119,56 @@ export async function listCustomers() {
   return rows.map(mapCustomer)
 }
 
-export async function listArchivedConsignments() {
-  if (!canUsePocketBase()) return null
-  const consignments = await pb
-    .collection('consignments')
-    .getFullList({ filter: 'archived = true', sort: '-archived_at', requestKey: 'consignments-archived-list' })
+// T3 — the archive is unbounded data, so it is fetched one page at a time.
+// Returns `{ items, total, page, perPage }`; the total drives the header count
+// while only the loaded rows feed the client-side filters.
+export async function listArchivedConsignments({
+  page = 1,
+  perPage = ARCHIVE_PAGE_SIZE,
+  fixtures,
+} = {}) {
+  if (!canUsePocketBase()) {
+    return fixtures === undefined ? null : paginateArchiveList(fixtures, { page, perPage })
+  }
 
-  if (consignments.length === 0) return []
+  const safePage = Math.max(1, Math.floor(Number(page) || 1))
+  const safePerPage = Math.max(1, Math.floor(Number(perPage) || ARCHIVE_PAGE_SIZE))
+  const requestSuffix = `${safePage}-${safePerPage}`
+
+  const result = await pb.collection('consignments').getList(safePage, safePerPage, {
+    filter: 'archived = true',
+    sort: '-archived_at',
+    requestKey: `consignments-archived-page-${requestSuffix}`,
+  })
+  const consignments = result?.items ?? []
+  const total = typeof result?.totalItems === 'number' ? result.totalItems : consignments.length
+
+  if (consignments.length === 0) {
+    return { items: [], total, page: safePage, perPage: safePerPage }
+  }
 
   const orderFilter = `(${consignments.map((c) => `consignment.id = "${c.id}"`).join(' || ')})`
-  const orders = await pb
-    .collection('orders')
-    .getFullList({ filter: orderFilter, sort: 'position,created', requestKey: 'orders-for-archived' })
-  return consignments.map((c) => mapConsignment(c, orders))
+  const orders = await pb.collection('orders').getFullList({
+    filter: orderFilter,
+    sort: 'position,created',
+    requestKey: `orders-for-archived-page-${requestSuffix}`,
+  })
+
+  return {
+    items: consignments.map((c) => mapConsignment(c, orders)),
+    total,
+    page: safePage,
+    perPage: safePerPage,
+  }
+}
+
+// T3 — page-aware deep-link fallback. A search target can be archived yet not
+// present on the loaded pages; resolve that single id without fetching the
+// whole archive. Returns null for active records.
+export async function getArchivedConsignmentsById(id) {
+  if (!canUsePocketBase()) return null
+  const detail = await getConsignmentDetail(id)
+  return detail?.archived ? detail : null
 }
 
 export async function countArchivedConsignments() {

@@ -8,6 +8,7 @@ import {
   createOrderForConsignment,
   deleteOrderPhoto,
   findCustomer,
+  getArchivedConsignmentsById,
   getConsignmentDetail,
   listActiveConsignments,
   listArchivedConsignments,
@@ -876,57 +877,141 @@ describe('restoreConsignment (L3)', () => {
   })
 })
 
-describe('listArchivedConsignments (L3)', () => {
-  it('fetches archived=true sorted by newest archived_at and loads their orders', async () => {
-    consignmentsQuery.mockResolvedValue([
-      {
-        id: 'c2',
-        customer: 'Archived B',
-        deadline: '2026-12-21',
-        archived: true,
-        archived_at: '2026-12-05 10:00:00.000Z',
-      },
-      {
-        id: 'c1',
-        customer: 'Archived A',
-        deadline: '2026-12-20',
-        archived: true,
-        archived_at: '2026-12-04 10:00:00.000Z',
-      },
-    ])
+describe('listArchivedConsignments (T3 paging)', () => {
+  it('fetches one page of archived consignments with a total and loads their orders', async () => {
+    consignmentsGetList.mockResolvedValue({
+      page: 2,
+      perPage: 50,
+      totalItems: 120,
+      items: [
+        {
+          id: 'c2',
+          customer: 'Archived B',
+          deadline: '2026-12-21',
+          archived: true,
+          archived_at: '2026-12-05 10:00:00.000Z',
+        },
+        {
+          id: 'c1',
+          customer: 'Archived A',
+          deadline: '2026-12-20',
+          archived: true,
+          archived_at: '2026-12-04 10:00:00.000Z',
+        },
+      ],
+    })
     ordersQuery.mockResolvedValue([
       { id: 'o1', title: 'Blouse', status: 'FINISHED', consignment: 'c1' },
       { id: 'o2', title: 'Kurta', status: 'FINISHED', consignment: 'c2' },
     ])
 
-    const result = await listArchivedConsignments()
+    const result = await listArchivedConsignments({ page: 2, perPage: 50 })
 
-    expect(consignmentsQuery).toHaveBeenCalledWith({
+    expect(consignmentsGetList).toHaveBeenCalledWith(2, 50, {
       filter: 'archived = true',
       sort: '-archived_at',
-      requestKey: 'consignments-archived-list',
+      requestKey: 'consignments-archived-page-2-50',
     })
     const orderCall = ordersQuery.mock.calls[0][0]
     expect(orderCall.filter).toContain('consignment.id = "c2"')
     expect(orderCall.filter).toContain('consignment.id = "c1"')
     expect(orderCall.sort).toBe('position,created')
-    expect(orderCall.requestKey).toBe('orders-for-archived')
-    expect(result.map((c) => c.id)).toEqual(['c2', 'c1'])
-    expect(result[0].archivedAt).toBe('2026-12-05 10:00:00.000Z')
-    expect(result[0].orders.map((o) => o.id)).toEqual(['o2'])
+    expect(orderCall.requestKey).toBe('orders-for-archived-page-2-50')
+    expect(result.page).toBe(2)
+    expect(result.perPage).toBe(50)
+    expect(result.total).toBe(120)
+    expect(result.items.map((c) => c.id)).toEqual(['c2', 'c1'])
+    expect(result.items[0].archivedAt).toBe('2026-12-05 10:00:00.000Z')
+    expect(result.items[0].orders.map((o) => o.id)).toEqual(['o2'])
+    expect(consignmentsQuery).not.toHaveBeenCalled()
   })
 
-  it('returns an empty list and skips the orders query when nothing is archived', async () => {
-    consignmentsQuery.mockResolvedValue([])
-    expect(await listArchivedConsignments()).toEqual([])
+  it('returns an empty page with the total and skips the orders query', async () => {
+    consignmentsGetList.mockResolvedValue({ page: 3, perPage: 50, totalItems: 120, items: [] })
+    expect(await listArchivedConsignments({ page: 3 })).toEqual({
+      items: [],
+      total: 120,
+      page: 3,
+      perPage: 50,
+    })
     expect(ordersQuery).not.toHaveBeenCalled()
+  })
+
+  it('uses page-specific request keys so sibling pages never auto-cancel (R-032)', async () => {
+    consignmentsGetList.mockResolvedValue({ page: 1, perPage: 50, totalItems: 0, items: [] })
+
+    await Promise.all([
+      listArchivedConsignments({ page: 1, perPage: 50 }),
+      listArchivedConsignments({ page: 2, perPage: 50 }),
+    ])
+
+    expect(consignmentsGetList.mock.calls.map((call) => call[2].requestKey)).toEqual([
+      'consignments-archived-page-1-50',
+      'consignments-archived-page-2-50',
+    ])
   })
 
   it('does not touch PocketBase in fixtures/dev mode', async () => {
     state.enabled = false
     expect(await listArchivedConsignments()).toBeNull()
-    expect(consignmentsQuery).not.toHaveBeenCalled()
+    expect(consignmentsGetList).not.toHaveBeenCalled()
     expect(ordersQuery).not.toHaveBeenCalled()
+  })
+
+  it('slices the fixtures session archived list by page and reports the total', async () => {
+    state.enabled = false
+    const fixtures = Array.from({ length: 60 }, (_, index) => ({
+      id: `AT-${index + 1}`,
+      customer: `Customer ${index + 1}`,
+      archived: true,
+    }))
+
+    const page = await listArchivedConsignments({ page: 2, perPage: 50, fixtures })
+
+    expect(page.total).toBe(60)
+    expect(page.page).toBe(2)
+    expect(page.items).toHaveLength(10)
+    expect(page.items[0].id).toBe('AT-51')
+    expect(consignmentsGetList).not.toHaveBeenCalled()
+  })
+})
+
+describe('getArchivedConsignmentsById (T3 deep-link fallback)', () => {
+  it('returns the full archived detail for an id that is not on a loaded page', async () => {
+    consignmentsGetOne.mockResolvedValue({
+      id: 'c9',
+      customer: 'Meera',
+      deadline: '2026-12-20',
+      archived: true,
+    })
+    ordersQuery.mockResolvedValue([
+      { id: 'o9', title: 'Kurta', status: 'FINISHED', consignment: 'c9' },
+    ])
+    photosQuery.mockResolvedValueOnce([])
+
+    const detail = await getArchivedConsignmentsById('c9')
+
+    expect(consignmentsGetOne).toHaveBeenCalledWith('c9', { requestKey: 'consignment-detail-c9' })
+    expect(detail).toMatchObject({ id: 'c9', archived: true })
+    expect(detail.orders.map((o) => o.id)).toEqual(['o9'])
+  })
+
+  it('returns null when the id resolves to an active consignment', async () => {
+    consignmentsGetOne.mockResolvedValue({
+      id: 'c1',
+      customer: 'Meera',
+      deadline: '2026-12-20',
+      archived: false,
+    })
+    ordersQuery.mockResolvedValue([])
+
+    expect(await getArchivedConsignmentsById('c1')).toBeNull()
+  })
+
+  it('does not touch PocketBase in fixtures/dev mode', async () => {
+    state.enabled = false
+    expect(await getArchivedConsignmentsById('c1')).toBeNull()
+    expect(consignmentsGetOne).not.toHaveBeenCalled()
   })
 })
 

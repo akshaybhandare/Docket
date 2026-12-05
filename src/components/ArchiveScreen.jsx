@@ -1,4 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  appendUniqueRows,
+  applyArchiveRealtime,
+  normalizeArchivePage,
+} from '../lib/archivePaging'
 import { formatShortDate } from '../lib/dates'
 
 const labelClass =
@@ -33,9 +38,18 @@ function searchText(consignment) {
     .toLowerCase()
 }
 
-export function ArchiveScreen({ loadArchived, onOpen, onRestore, onLoaded, reloadToken = 0 }) {
-  const [rows, setRows] = useState([])
+export function ArchiveScreen({
+  loadArchived,
+  onOpen,
+  onRestore,
+  onLoaded,
+  reloadToken = 0,
+  realtimeEvent = null,
+}) {
+  const [archive, setArchive] = useState({ rows: [], total: 0 })
+  const [page, setPage] = useState(0)
   const [status, setStatus] = useState('loading')
+  const [loadingMore, setLoadingMore] = useState(false)
   const [text, setText] = useState('')
   const [customer, setCustomer] = useState('')
   const [fromDate, setFromDate] = useState('')
@@ -44,35 +58,98 @@ export function ArchiveScreen({ loadArchived, onOpen, onRestore, onLoaded, reloa
 
   const loadRef = useRef(loadArchived)
   const loadedRef = useRef(onLoaded)
+  const requestSeq = useRef(0)
   useEffect(() => {
     loadRef.current = loadArchived
     loadedRef.current = onLoaded
   })
 
-  const load = useCallback(() => {
-    let cancelled = false
-    Promise.resolve(loadRef.current?.())
-      .then((list) => {
-        if (cancelled) return
-        const data = Array.isArray(list) ? list : []
-        setRows(data)
+  // All state changes happen in async continuations; callers own the
+  // synchronous "loading" flags (event handlers / the mount effect below).
+  const load = useCallback((nextPage = 1, { replace = false } = {}) => {
+    const seq = ++requestSeq.current
+
+    let pending
+    try {
+      pending = Promise.resolve(loadRef.current?.(nextPage))
+    } catch (error) {
+      pending = Promise.reject(error)
+    }
+
+    pending
+      .then((result) => {
+        if (seq !== requestSeq.current) return
+        const normalized = normalizeArchivePage(result, { page: nextPage })
+        setArchive((prev) =>
+          replace
+            ? { rows: normalized.items, total: normalized.total }
+            : {
+                rows: appendUniqueRows(prev.rows, normalized.items),
+                total: normalized.total,
+              }
+        )
+        setPage(nextPage)
         setStatus('ready')
-        loadedRef.current?.(data.length)
+        setLoadingMore(false)
       })
       .catch(() => {
-        if (!cancelled) setStatus('error')
+        if (seq !== requestSeq.current) return
+        setStatus('error')
+        setLoadingMore(false)
       })
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    // Start the reset in a microtask so the effect body itself does not
+    // synchronously set state (React's set-state-in-effect guidance).
+    Promise.resolve().then(() => {
+      if (cancelled) return
+      setStatus('loading')
+      setLoadingMore(false)
+      setArchive({ rows: [], total: 0 })
+      setPage(0)
+      load(1, { replace: true })
+    })
+    return () => {
+      cancelled = true
+      // Ignore a stale first-page response after unmount/reload.
+      requestSeq.current += 1
+    }
+  }, [load, reloadToken])
+
+  // Apply scoped realtime events to the rows already on screen. The microtask
+  // keeps the effect body free of synchronous state updates.
+  useEffect(() => {
+    if (!realtimeEvent) return undefined
+    let cancelled = false
+    Promise.resolve().then(() => {
+      if (cancelled) return
+      setArchive((prev) => applyArchiveRealtime(prev, realtimeEvent))
+    })
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [realtimeEvent])
 
-  useEffect(() => load(), [load, reloadToken])
+  // Keep the header count on the server total, including realtime changes.
+  useEffect(() => {
+    if (status === 'ready') loadedRef.current?.(archive.total)
+  }, [status, archive.total])
 
   function retry() {
     setStatus('loading')
-    load()
+    setLoadingMore(false)
+    load(1, { replace: true })
   }
+
+  function loadMore() {
+    if (loadingMore || archive.rows.length >= archive.total) return
+    setLoadingMore(true)
+    load(page + 1)
+  }
+
+  const rows = archive.rows
 
   const customers = useMemo(
     () => [...new Set(rows.map((c) => c.customer).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
@@ -107,7 +184,10 @@ export function ArchiveScreen({ loadArchived, onOpen, onRestore, onLoaded, reloa
       result = false
     }
     if (result !== false) {
-      setRows((prev) => prev.filter((r) => r.id !== consignment.id))
+      setArchive((prev) => ({
+        rows: prev.rows.filter((r) => r.id !== consignment.id),
+        total: Math.max(0, prev.total - 1),
+      }))
     }
     setRestoringId(null)
   }
@@ -129,7 +209,7 @@ export function ArchiveScreen({ loadArchived, onOpen, onRestore, onLoaded, reloa
           </h2>
         </div>
         <p className="m-0 text-[11px] font-mono uppercase tracking-[0.16em] text-stone">
-          {filtered.length} of {rows.length} records
+          {filtered.length} of {archive.total} records
         </p>
       </div>
 
@@ -338,6 +418,23 @@ export function ArchiveScreen({ loadArchived, onOpen, onRestore, onLoaded, reloa
                     )
                   })}
                 </ul>
+              )}
+
+              {rows.length < archive.total && (
+                <div className="mt-5 flex flex-col items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={loadMore}
+                    disabled={loadingMore}
+                    aria-label="Load more archived consignments"
+                    className={`${secondaryAction} min-h-[44px] px-5`}
+                  >
+                    {loadingMore ? 'Loading…' : 'Load more'}
+                  </button>
+                  <p className="m-0 text-[10px] font-mono uppercase tracking-[0.16em] text-stone">
+                    Showing {rows.length} of {archive.total}
+                  </p>
+                </div>
               )}
             </>
           )}

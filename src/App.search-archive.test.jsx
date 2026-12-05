@@ -97,7 +97,12 @@ beforeEach(() => {
   mocks.listActive.mockResolvedValue([activeConsignment])
   mocks.listUnassigned.mockResolvedValue([])
   mocks.countArchived.mockResolvedValue(1)
-  mocks.listArchived.mockResolvedValue([archivedConsignment])
+  mocks.listArchived.mockResolvedValue({
+    items: [archivedConsignment],
+    total: 1,
+    page: 1,
+    perPage: 50,
+  })
   mocks.listCustomers.mockResolvedValue(customerRecords)
   mocks.getDetail.mockResolvedValue(archivedConsignment)
   mocks.findCustomer.mockResolvedValue({ status: 'matched', customer: customerRecords[1], matches: [] })
@@ -152,7 +157,7 @@ describe('lazy search data (S3)', () => {
     expect(within(dialog).getByRole('status')).toHaveTextContent('Loading archived records')
 
     await act(async () => {
-      resolveArchive([archivedConsignment])
+      resolveArchive({ items: [archivedConsignment], total: 1, page: 1, perPage: 50 })
     })
 
     await waitFor(() =>
