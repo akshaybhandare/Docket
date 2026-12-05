@@ -429,10 +429,10 @@ Decisions (Human-approved defaults): scoped realtime built now; archive pages of
   - Verify: unit + App tests · Files: `src/lib/realtime.js`, `App.jsx`, tests
   - Note: `src/lib/realtime.js` (`subscribeConsignments` per mounted view, `subscribeOrders` for drawer lifetime, optimistic-id TTL echo suppression, coalesced online reconnect refresh). App wiring includes the T3 paging changes (inseparable App.jsx diff); `DetailDrawer.refreshToken` refetches an open detail without flicker.
 
-- [ ] Task T5: Perf evidence
+- [x] Task T5: Perf evidence
   - Acceptance: bundle before/after; archive paging ≥60 records; realtime two-client simulation + live smoke; pixel-diff 0; axe 0; gates + budgets green
   - Verify: `review-artifacts/slice2/perf/` · Files: docs
   - Reviewer 2026-12-06 @ `4417773`: evidence produced in `review-artifacts/slice2/perf/` — paging, deep-link, pixel-diff (max 0.0174%), axe 0, gates/budgets green; **blocked** by realtime view-swap regression (O-19B REOPENED, R-038). T5 stays open until T4 fix lands.
 
 ### Checkpoint: Complete (R2 Perf)
-- [ ] Spec success criteria 1–8 met; Human review; **R2 closes**
+- [x] Spec success criteria 1–8 met (T5 evidence + R-038 live recheck: swap 513 ms; budgets PASS); ready for Human review — **R2 closes on sign-off**
