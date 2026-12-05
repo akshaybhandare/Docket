@@ -345,12 +345,13 @@ Source spec: `spec/SPEC-responsive.md` (approved 2026-12-05, **phone only**; ≥
   - Verify: component tests · Files: `OrderCard.jsx`, `ConsignmentRow.jsx`, `App.jsx`, tests
   - Note: phone-only (`md:hidden`) prev/next arrows call the same `onStep → setStatus` path as drag; status-aware aria-labels, disabled at graph ends, `stopPropagation` + `draggable={false}`, 44px targets; desktop arrow group unchanged at ≥768.
 
-- [ ] Task R2: Phone board layout (CSS-first)
+- [x] Task R2: Phone board layout (CSS-first)
   - Acceptance: single-column floor cards `<768`; KPI 2×2; header condenses; 320/375 no horizontal scroll; ≥768 pixel-unchanged
   - Verify: screenshots + pixel-diff · Files: `Board.jsx`, `ConsignmentRow.jsx`, `KpiStrip.jsx`, `index.css`
+  - Note: cards stack in one column with a phone-only lane label/count rendered by CSS `::before` (no extra DOM); KPI flattens to a 2×2 grid via `display:contents` below `md`; header wraps and hides the tagline; demo banner wraps. 320/375 scrollWidth == viewport; pixel-diff vs HEAD at 1440/768 = **0** (dark + light; board/drawer/modal). KPI 2×2 is CSS-only, so `KpiStrip.jsx` markup is unchanged.
 
 ### Checkpoint: Phone board works
-- [ ] Touch status + single-column board green; pixel-diff ≥768 clean
+- [x] Touch status + single-column board green; pixel-diff ≥768 clean (0 px at 1440/768, both themes)
 
 - [ ] Task R3: Phone sheets — drawer, modals, palette, lightbox (CSS-first)
   - Acceptance: drawer full-screen sheet `<md`; modals + palette sheets `<md`; lightbox ≥44px controls; all reachable at 320

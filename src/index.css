@@ -1265,3 +1265,130 @@
 [data-theme='light'] .drawer-card--highlight {
   outline-color: rgb(var(--c-ivory));
 }
+
+/* ---------------------------------------------------------------------------
+   R2 Responsive (phone only, <768): KPI reads as a 2×2 instrument grid.
+   Scoped to max-width; ≥768 keeps the exact desktop "Atelier ledger" layout.
+   `display: contents` flattens the three readout rows into the strip grid so
+   the four cells (hero + 3 rows) place 2×2.
+--------------------------------------------------------------------------- */
+@media (max-width: 767px) {
+  .kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .kpi-readouts {
+    display: contents;
+  }
+
+  .kpi-hero,
+  .kpi-row {
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .kpi-hero {
+    padding: 12px 14px;
+    border-right: 1px solid rgb(245 241 235 / 0.14);
+    border-bottom: 1px solid rgb(245 241 235 / 0.14);
+  }
+
+  .kpi-meta {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+
+  .kpi-hero .kpi-label {
+    letter-spacing: 0.08em;
+  }
+
+  .kpi-hero-value {
+    margin-top: 6px;
+    font-size: 52px;
+  }
+
+  .kpi-hero-note {
+    display: none;
+  }
+
+  .kpi-row {
+    grid-template-columns: auto 1fr;
+    grid-template-rows: auto auto;
+    gap: 2px 8px;
+    padding: 12px 14px;
+    border-top: 0;
+    border-left: 0;
+    border-bottom: 0;
+  }
+
+  .kpi-row:nth-child(1) {
+    border-bottom: 1px solid rgb(245 241 235 / 0.14);
+  }
+
+  .kpi-row:nth-child(2) {
+    border-right: 1px solid rgb(245 241 235 / 0.14);
+  }
+
+  .kpi-row .kpi-row-rule {
+    display: none;
+  }
+
+  .kpi-row .kpi-index,
+  .kpi-row .kpi-label,
+  .kpi-row .kpi-unit {
+    letter-spacing: 0.08em;
+  }
+
+  .kpi-row .kpi-label {
+    white-space: normal;
+  }
+
+  .kpi-row .kpi-value {
+    font-size: 30px;
+  }
+
+  /* Light theme uses higher-specificity band rules; match them here so the
+     2×2 grid keeps the same ink hairline separators. */
+  [data-theme='light'] .kpi-strip .kpi-cell {
+    border-left: 0;
+  }
+
+  [data-theme='light'] .kpi-strip .kpi-hero {
+    border-right: 1px solid #000000;
+    border-bottom: 1px solid #000000;
+  }
+
+  [data-theme='light'] .kpi-strip .kpi-row {
+    border-top: 0;
+    border-left: 0;
+    border-bottom: 0;
+  }
+
+  [data-theme='light'] .kpi-strip .kpi-row:nth-child(1) {
+    border-bottom: 1px solid #000000;
+  }
+
+  [data-theme='light'] .kpi-strip .kpi-row:nth-child(2) {
+    border-right: 1px solid #000000;
+  }
+
+  /* Phone-only lane heading (label · count). Generated content keeps the
+     desktop DOM/paint tree untouched: no extra nodes, `space-y` unaffected. */
+  .lane[data-lane-label]::before {
+    content: attr(data-lane-label) ' · ' attr(data-lane-count);
+    display: block;
+    margin: 0 0 8px;
+    padding: 0 4px 6px;
+    border-bottom: 1px solid rgb(var(--c-ivory) / 0.08);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 400;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: rgb(var(--c-stone));
+  }
+
+  [data-theme='light'] .lane[data-lane-label]::before {
+    border-bottom-color: rgb(var(--c-ivory) / 0.16);
+  }
+}

@@ -107,6 +107,47 @@ describe('App board', () => {
   })
 })
 
+describe('phone responsive layout (R2)', () => {
+  it('gives the board a phone single-column mode and keeps desktop widths from md', () => {
+    render(<App />)
+    const frame = document.querySelector('.board-frame')
+    expect(frame.className).toContain('min-w-0')
+    expect(frame.className).toContain('md:min-w-[960px]')
+
+    const head = document.querySelector('.board-head')
+    expect(head.className).toContain('hidden')
+    expect(head.className).toContain('md:grid')
+
+    const row = screen.getByTestId('row-AT-101')
+    const grid = row.querySelector(':scope > div')
+    expect(grid.className).toContain('grid-cols-1')
+    expect(grid.className).toContain('md:grid-cols-[270px_1fr_1fr_1fr]')
+  })
+
+  it('renders phone lane labels/counts and a compact board total summary', () => {
+    render(<App />)
+    const row = screen.getByTestId('row-AT-101')
+    for (const status of ['YET_TO_START', 'IN_PROGRESS', 'FINISHED']) {
+      const zone = within(row).getByTestId(`zone-${status}`)
+      expect(zone).toHaveAttribute('data-lane-label')
+      expect(zone).toHaveAttribute('data-lane-count')
+    }
+    expect(screen.getByTestId('board-mobile-summary').className).toContain('md:hidden')
+  })
+
+  it('keeps all four KPI readouts in the strip for the phone 2x2 grid', () => {
+    render(<App />)
+    expect(screen.getByTestId('kpi-strip').querySelectorAll('[data-kpi]').length).toBe(4)
+  })
+
+  it('condenses the masthead tagline below md', () => {
+    render(<App />)
+    const tagline = screen.getByText('The Work Board')
+    expect(tagline.className).toContain('hidden')
+    expect(tagline.className).toContain('md:block')
+  })
+})
+
 describe('keyboard drill-in (R-021)', () => {
   it('exposes an explicit keyboard-open control for each row', () => {
     render(<App />)

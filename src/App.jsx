@@ -1058,7 +1058,7 @@ export default function App() {
           <div
             role="status"
             data-testid="demo-banner"
-            className="alert-amber mt-4 px-4 py-3 rounded-xl bg-terracotta/10 border border-terracotta/30 text-xs text-terracotta flex items-center gap-2"
+            className="alert-amber mt-4 px-4 py-3 rounded-xl bg-terracotta/10 border border-terracotta/30 text-xs text-terracotta flex flex-wrap items-center gap-2 break-words"
           >
             <span className="w-2 h-2 rounded-full bg-terracotta shrink-0" />
             Demo data — PocketBase not connected. Set <code className="font-mono">VITE_POCKETBASE_URL</code> in{' '}
@@ -1069,7 +1069,7 @@ export default function App() {
           <p className="masthead-code" aria-hidden="true">
             Cat. 01 / Workshop Edition / {new Date().getFullYear()}
           </p>
-          <div className="flex items-start justify-between">
+          <div className="flex items-start justify-between flex-wrap gap-y-3">
             <div>
               <div className="flex items-center gap-3 flex-wrap">
                 <Brand />
@@ -1092,7 +1092,7 @@ export default function App() {
                   </kbd>
                 </button>
               </div>
-              <p className="mt-1.5 text-[11px] font-mono uppercase tracking-[0.26em] text-stone">
+              <p className="mt-1.5 text-[11px] font-mono uppercase tracking-[0.26em] text-stone hidden md:block">
                 The Work Board
               </p>
             </div>

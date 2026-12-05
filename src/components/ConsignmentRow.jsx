@@ -5,6 +5,12 @@ import { getConsignmentStats } from '../lib/stats'
 import { STATUSES } from '../lib/status'
 import { OrderCard } from './OrderCard'
 
+const LANE_LABELS = {
+  YET_TO_START: 'Yet to Start',
+  IN_PROGRESS: 'In Progress',
+  FINISHED: 'Finished',
+}
+
 function StackedBar({ stats }) {
   const pctFinished = stats.total ? (stats.finished / stats.total) * 100 : 0
   const pctProgress = stats.total ? (stats.inProgress / stats.total) * 100 : 0
@@ -64,6 +70,8 @@ export function ConsignmentRow({
         key={status}
         className={`lane dropzone rounded-xl p-2 bg-obsidian/35 border hairline space-y-2.5 min-h-[126px] ${rowMatches ? 'valid-target' : ''} ${overClass}`}
         data-testid={`zone-${status}`}
+        data-lane-label={LANE_LABELS[status]}
+        data-lane-count={orders.length}
         data-drop-consignment={consignment.id}
         data-drop-status={status}
         onDragOver={(e) => onZoneDragOver(e, consignment.id, status)}
@@ -106,7 +114,7 @@ export function ConsignmentRow({
         onOpenDrawer?.(consignment.id)
       }}
     >
-      <div className="grid grid-cols-[270px_1fr_1fr_1fr] gap-3 p-3">
+      <div className="grid grid-cols-1 md:grid-cols-[270px_1fr_1fr_1fr] gap-3 p-3">
         <div className="summary-panel flex flex-col justify-between p-2.5 rounded-xl bg-obsidian/55 border hairline">
           <div>
             <div className="flex items-start justify-between gap-2">
@@ -183,7 +191,7 @@ export function ConsignmentRow({
         </div>
 
         {collapsed ? (
-          <div className="col-span-3 flex items-center justify-between px-5 py-3 rounded-xl bg-obsidian/30 border hairline border-dashed">
+          <div className="md:col-span-3 flex items-center justify-between px-5 py-3 rounded-xl bg-obsidian/30 border hairline border-dashed">
             <div className="flex flex-wrap items-center gap-2">
               {consignment.orders.map((o) => (
                 <span

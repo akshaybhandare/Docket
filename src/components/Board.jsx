@@ -32,8 +32,28 @@ export function Board({
 
   return (
     <div className="overflow-x-auto pb-4">
-      <div className="board-frame min-w-[960px]">
-        <div className="board-head sticky top-0 z-20 grid grid-cols-[270px_1fr_1fr_1fr] gap-3 py-3 px-2 bg-obsidian/90 backdrop-blur-md border-b hairline mb-3">
+      <div className="board-frame min-w-0 md:min-w-[960px]">
+        {/* Phone-only lane totals; the desktop grid head is hidden below md. */}
+        <div
+          className="md:hidden mb-3 flex flex-wrap items-center gap-2"
+          data-testid="board-mobile-summary"
+        >
+          <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-stone">
+            {consignments.length} active
+          </span>
+          {columnMeta.map((col) => (
+            <span
+              key={col.status}
+              className={`inline-flex items-center gap-1.5 border hairline px-2 py-1 text-[10px] font-mono uppercase tracking-[0.12em] ${col.headerClass}`}
+            >
+              <span className={`w-1.5 h-1.5 rounded-full ${col.dot}`} />
+              {col.label}
+              <span className="tabular-nums">{totals[col.status]}</span>
+            </span>
+          ))}
+        </div>
+
+        <div className="board-head hidden md:grid sticky top-0 z-20 grid-cols-[270px_1fr_1fr_1fr] gap-3 py-3 px-2 bg-obsidian/90 backdrop-blur-md border-b hairline mb-3">
           <div className="customer-head flex items-center justify-between px-2">
             <span className="text-[11px] font-mono uppercase tracking-[0.2em] text-stone">
               Consignment
