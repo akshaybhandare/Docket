@@ -214,19 +214,17 @@ export default function App() {
         await api.attachOrder(orderId, consignmentId)
         await refresh()
       } else {
-        setUnassigned((prev) => {
-          const order = prev.find((o) => o.id === orderId)
-          if (order) {
-            setConsignments((list) =>
-              list.map((c) =>
-                c.id === consignmentId
-                  ? { ...c, orders: [...c.orders, { ...order, consignment: consignmentId }] }
-                  : c
-              )
+        const order = unassigned.find((o) => o.id === orderId)
+        if (order) {
+          setConsignments((list) =>
+            list.map((c) =>
+              c.id === consignmentId
+                ? { ...c, orders: [...c.orders, { ...order, consignment: consignmentId }] }
+                : c
             )
-          }
-          return prev.filter((o) => o.id !== orderId)
-        })
+          )
+        }
+        setUnassigned((prev) => prev.filter((o) => o.id !== orderId))
       }
       pushToast('Order attached to consignment.', 'sage')
       setAttachTarget(null)

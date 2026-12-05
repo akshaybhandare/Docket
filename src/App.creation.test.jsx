@@ -1,4 +1,5 @@
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { StrictMode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { DetailDrawer } from './components/DetailDrawer'
@@ -125,5 +126,30 @@ describe('detail drawer (R-002 / SC5, SC6)', () => {
     expect(fetchDetail).toHaveBeenCalledWith('c9')
     expect(await screen.findByText('Lazy Client')).toBeInTheDocument()
     expect(fetchDetail).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('attach purity under StrictMode (R-017)', () => {
+  it('attaches the order exactly once', async () => {
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: '+ New Order' }))
+    fireEvent.change(screen.getByLabelText('Garment Title *'), { target: { value: 'Solo Piece' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create Order' }))
+
+    const strip = await screen.findByTestId('unassigned-strip')
+    fireEvent.click(within(strip).getByRole('button', { name: 'Attach' }))
+
+    const modal = screen.getByTestId('attach-modal')
+    fireEvent.change(within(modal).getByLabelText('Consignment *'), { target: { value: 'AT-101' } })
+    fireEvent.click(within(modal).getByRole('button', { name: 'Attach' }))
+
+    await waitFor(() => expect(screen.queryByTestId('unassigned-strip')).not.toBeInTheDocument())
+    const row = screen.getByTestId('row-AT-101')
+    expect(within(row).getAllByText('Solo Piece')).toHaveLength(1)
   })
 })
