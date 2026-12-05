@@ -88,7 +88,7 @@ reproducing the fix.
 | R-037 | Optional | Testing | PWA singleton helpers (`registerAppSW`/`onSWUpdate`/`applySWUpdate`) have no direct unit tests — only mocked in `App.pwa.test.jsx` | OPEN |
 | O-17 | Required | Ops/Deploy | Unraid deployment: multi-stage Dockerfile (PocketBase v0.40.6 serving the built UI), compose, GHCR workflow, CA template + icon | VERIFIED `8adbcef` (template `f1f1f1f`) |
 | O-18A | Required | PWA | R2 PWA shell: W1 `src/lib/pwa.js` helpers (TDD) + W2 manifest/icons/zero-dep SW/PROD registration/Install button/OfflineBadge/update toast; `/api/*` network-only | VERIFIED `28e3c49` (W1 `9065046`) |
-| O-18B | Required | PWA | R2 PWA runtime verification (W3): production build + preview, SW lifecycle/cached shell, offline shell + badge, `/api/*` never cached, update toast + Reload, install path, pixel-diff, axe, screenshots | FIXED `__SHA__` |
+| O-18B | Required | PWA | R2 PWA runtime verification (W3): production build + preview, SW lifecycle/cached shell, offline shell + badge, `/api/*` never cached, update toast + Reload, install path, pixel-diff, axe, screenshots | FIXED `981a026` |
 
 ---
 
@@ -2122,7 +2122,7 @@ O-17 artifacts is required.
 
 ### O-18B — R2 PWA runtime verification (W3) `Required`
 
-**Status:** FIXED @ `__SHA__` · **Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-06
+**Status:** FIXED @ `981a026` · **Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-06
 
 **Verification**
 - Production build (`VITE_POCKETBASE_URL` → throwaway PocketBase) served with
@@ -2144,7 +2144,7 @@ O-17 artifacts is required.
 **Thread**
 - `2026-12-06 [Code]` CLAIM O-18B — W3 pwa runtime verification; will post
   FIXED @ `<sha>`.
-- `2026-12-06 [Code]` FIXED O-18B @ `__SHA__` (W3) — production preview +
+- `2026-12-06 [Code]` FIXED O-18B @ `981a026` (W3) — production preview +
   throwaway PB: SW lifecycle/cache, offline shell + badge, `/api/*` network-only,
   v1→v2 update toast + Reload, synthetic install path, pixel-diff 0, axe 0,
   screenshots. Gates **437 tests / 46 files**, lint clean, build pass.
