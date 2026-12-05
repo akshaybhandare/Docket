@@ -8,7 +8,9 @@ import { DetailDrawer } from './components/DetailDrawer'
 import { EmptyState } from './components/EmptyState'
 import { AttachOrderModal } from './components/AttachOrderModal'
 import { OrderModal } from './components/OrderModal'
+import { InstallButton } from './components/InstallButton'
 import { KpiStrip } from './components/KpiStrip'
+import { OfflineBadge } from './components/OfflineBadge'
 import { SearchPalette } from './components/SearchPalette'
 import { ThemeToggle } from './components/ThemeToggle'
 import { ToastStack } from './components/Toast'
@@ -18,6 +20,7 @@ import * as api from './lib/api'
 import { matchCustomer, normalizeName } from './lib/customers'
 import { canUsePocketBase } from './pocketbase'
 import { canArchive, nextReadyAt } from './lib/lifecycle'
+import { applySWUpdate, onSWUpdate } from './lib/pwa'
 import { resolveTarget, searchAll } from './lib/search'
 import { filterAndSort, getConsignmentStats, getKpiSummary } from './lib/stats'
 import { stepStatus } from './lib/status'
@@ -137,6 +140,7 @@ export default function App() {
   const archiveCache = useRef([])
   const searchLoadedRef = useRef(false)
   const highlightTimerRef = useRef(null)
+  const updateToastShown = useRef(false)
   const toastId = useRef(0)
   const toastTimers = useRef(new Map())
 
@@ -261,6 +265,27 @@ export default function App() {
     }, durationMs)
     toastTimers.current.set(id, timer)
   }
+
+  // SW update state (PROD-only registration lives in main.jsx). The toast is
+  // persistent and user-initiated: Reload asks the waiting worker to activate,
+  // which fires controllerchange and reloads onto the new shell.
+  useEffect(() => {
+    return onSWUpdate((worker) => {
+      if (updateToastShown.current) return
+      updateToastShown.current = true
+      const id = ++toastId.current
+      setToasts((prev) => [
+        ...prev,
+        {
+          id,
+          message: 'A new version of Docket is ready.',
+          tone: 'ivory',
+          actionLabel: 'Reload',
+          onAction: () => applySWUpdate(worker),
+        },
+      ])
+    })
+  }, [])
 
   const lookupCustomer = useCallback(
     (query) => {
@@ -1053,6 +1078,7 @@ export default function App() {
 
   return (
     <div className="atelier-bg min-h-screen">
+      <OfflineBadge />
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pb-16">
         {showDemoBanner && (
           <div
@@ -1078,6 +1104,7 @@ export default function App() {
                   {todayLabel()}
                 </span>
                 <ThemeToggle />
+                <InstallButton />
                 <button
                   type="button"
                   onClick={openSearch}

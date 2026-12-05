@@ -102,6 +102,47 @@ export async function createSWRegistration({
   }
 }
 
+// App-wide registration singleton. `main.jsx` starts it (PROD only); App
+// subscribes to update events through `onSWUpdate` and applies the waiting
+// worker through `applySWUpdate`. Keeping the handle here avoids registering
+// the same worker twice from entry and component.
+let appRegistrationPromise = null
+let appRegistrationHandle = null
+let pendingUpdate = null
+const updateListeners = new Set()
+
+export function registerAppSW(options = {}) {
+  if (appRegistrationPromise) return appRegistrationPromise
+
+  appRegistrationPromise = createSWRegistration({
+    ...options,
+    onUpdate(worker) {
+      pendingUpdate = worker
+      for (const listener of [...updateListeners]) listener(worker)
+    },
+  }).then((handle) => {
+    appRegistrationHandle = handle
+    return handle
+  })
+
+  return appRegistrationPromise
+}
+
+export function onSWUpdate(listener) {
+  updateListeners.add(listener)
+  // A worker may already be waiting before App's effect subscribes.
+  if (pendingUpdate) listener(pendingUpdate)
+  return () => updateListeners.delete(listener)
+}
+
+export async function applySWUpdate(worker = pendingUpdate) {
+  let handle = appRegistrationHandle
+  if (!handle && appRegistrationPromise) {
+    handle = await appRegistrationPromise.catch(() => null)
+  }
+  return handle ? handle.applyUpdate(worker) : false
+}
+
 export function createOfflineTracker({ onChange } = {}) {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') {
     return () => {}

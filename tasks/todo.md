@@ -375,16 +375,19 @@ Source spec: `spec/SPEC-pwa.md` (approved 2026-12-05) · Plan: `tasks/plan.md` �
 
 Decisions (Human-approved defaults): hand-rolled zero-dep SW; user-initiated update toast; conditional header Install button; read-only offline shell + badge.
 
-- [ ] Task W1: `src/lib/pwa.js` helpers (TDD)
+- [x] Task W1: `src/lib/pwa.js` helpers (TDD)
   - Acceptance: PROD-only registration gate; SW update-event handler; online/offline transitions; cache constants
   - Verify: `npm test` · Files: `src/lib/pwa.js`, test
+  - Commit `9065046`; 11 TDD tests.
 
-- [ ] Task W2: Shell — manifest, icons, SW, wiring, UI states
+- [x] Task W2: Shell — manifest, icons, SW, wiring, UI states
   - Acceptance: manifest + generated icons + apple-touch; zero-dep SW (cache-first shell, network-only /api/*); PROD-only registration; Install button; OfflineBadge; update toast; ≥768 pixel-diff clean; axe 0 new states
   - Verify: component tests + gates · Files: `public/*`, `index.html`, `main.jsx`, `OfflineBadge.jsx`, header, tests
+  - Manifest/icons/sw, PROD-only registration, update toast + offline badge + install button; 437 tests total. Pixel-diff/axe left to W3 runtime verification.
 
 ### Checkpoint: PWA shell works
-- [ ] Gates green; manifest/SW/assets correct (reviewer gate before runtime evidence)
+- [x] Gates green; manifest/SW/assets correct (reviewer gate before runtime evidence)
+- [ ] Reviewer gate (O-18B runtime evidence follows)
 
 - [ ] Task W3: Runtime + visual/a11y verification
   - Acceptance: preview build: SW registers, cached second load, offline shell + badge, /api/* never cached (interception proof), update toast; pixel-diff clean; axe 0; screenshots `review-artifacts/slice2/pwa/`
