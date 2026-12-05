@@ -137,11 +137,11 @@ Source spec: `spec/SPEC-customers.md` · Plan: `tasks/plan.md` § Slice 2 — R1
   - Dependencies: C4
   - Files: `src/components/DetailDrawer.jsx`, `src/components/CustomerSections.jsx`, tests
 
-- [ ] Task C6: Migration + visual verification pass
+- [x] Task C6: Migration + visual verification pass
   - Acceptance: zero data loss; every legacy consignment linked; axe 0 light+dark; `npm test && npm run lint && npm run build` green
   - Verify: script + screenshots `review-artifacts/slice2/customers/`
   - Dependencies: C5
   - Files: `scripts/`, docs
 
 ### Checkpoint: Complete (R1 Customers)
-- [ ] Spec success criteria 1–8 met; Human review; ready for `lifecycle`
+- [x] Spec success criteria 1–8 met (reviewer 58/58, axe 0); **Human eyeball pending**; then `lifecycle`

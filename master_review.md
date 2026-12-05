@@ -72,6 +72,8 @@ reproducing the fix.
 | R-023 | Optional | Testing | No repo-local PocketBase integration test; persistence criteria are mocked/manual | VERIFIED `bbbcbea` (docs path) |
 | R-024 | Optional | UX | Light theme leaves `<meta name="theme-color">` dark (mobile chrome) | VERIFIED `b056ef7` |
 | R-025 | Required | UX/design | Light mode still reads flat/boring — no catalogue character, rhythm, or focal hierarchy | VERIFIED (Human sign-off `f3fae1d`) |
+| R-026 | Optional | Code quality | React missing `key` on `STATUSES.map(lane)` in `ConsignmentRow` | FIXED `c270642` |
+| R-027 | FYI | Ops | `favicon.ico` 404 on every load | FIXED `c270642` |
 
 ---
 
@@ -1077,6 +1079,37 @@ green. **Result: PASS with Human sign-off.**
 
 ---
 
+### R-026 — Missing React `key` on lane elements `Optional`
+
+**Status:** FIXED @ `c270642`
+**Owner:** coordinator · **Claimed:** 2026-12-05
+
+**Thread**
+- `2026-12-05 [Reviewer]` O-10B2 review found a React "unique key" console warning
+  from `STATUSES.map((status) => lane(status))` in `ConsignmentRow.jsx`
+  (pre-existing since `3beac82`).
+- `2026-12-05 [Coordinator]` FIXED @ `c270642`: added `key={status}` to the lane
+  element returned by `lane(status)`. Warning gone in the live repro.
+
+**Found in:** O-10B2 live review @ `1d5fbfc`
+
+---
+
+### R-027 — `favicon.ico` 404 `FYI`
+
+**Status:** FIXED @ `c270642`
+**Owner:** coordinator · **Claimed:** 2026-12-05
+
+**Thread**
+- `2026-12-05 [Reviewer]` every load requested `/favicon.ico` → 404.
+- `2026-12-05 [Coordinator]` FIXED @ `c270642`: added `public/favicon.svg`
+  (monogram) and a `<link rel="icon" …>` in `index.html`. No more 404/console
+  noise.
+
+**Found in:** O-10B2 live review @ `1d5fbfc`
+
+---
+
 ## Round checklist
 
 Both roles use this; the authoritative definitions live in **Rules of
@@ -1117,3 +1150,4 @@ Engagement** above.
 | 2026-12-05 | `36cf3d4` | **O-7 Task 12 pre-check:** gates **100 tests**/lint/build green. **10/10 spec criteria PASS** (notes: #4 Ready CTA is a badge, Mark-Delivered deferred per spec Out-of-Scope; #2/3/5/7 persistence mocked+manual). README startup bug: `./pocketbase migrate` needs `up` + theme toggle undocumented → **R-022**; no repo-local PB integration test → **R-023**; `theme-color` meta stays dark in light → **R-024**. R-020/R-021 remain OPEN (not blocking). Recommend live-PB smoke before Human sign-off. |
 | 2026-12-05 | `d1da330` | **Live-PB smoke (O-7/Task 12 evidence): 5/5 PASS** against throwaway `--dir /tmp/st-smoke-pb` on `:8091` (repo `pb_data/` untouched, migration applied to temp only). REST level: create consignment+2 orders+photo (file + `80x80` thumb 200), status change persists, standalone→attach persists, add/remove-one/clear-`[]` photo persists. Browser (headless Brave CDP, Vite dev + live PB): live board rendered; theme dark↔light toggles, meta `#0C0C0F`↔`#F6F8F7`, persists across reload. Artifacts `review-artifacts/smoke/`. No new R-id. || 2026-12-05 | `f3fae1d` | **R-025 + O-7/Task 12 PASS (Human sign-off).** Light v2 implemented: carbon lane index bars, editorial masthead (catalogue line, stamped date, square theme key), card anatomy (index stripes, 30px serif names, mono codes, solid stamps, segmented rulers), SVG paper grid + registration ticks, ruled empty lanes, catalogue tabs, drawer/modal parity. KPI strip redesigned as the asymmetric **Atelier ledger** hero (108px serif hero numeral + three instrument rows; solid amber due + solid sage ready). Light computed audit: **radius 0 / shadow 0 / gradient 0**; axe **0** on light and dark board/drawer/modal; gates **111 tests** / lint / build. Dark palette preserved; hero layout intentionally new in both themes. Artifacts `review-artifacts/theme/v2/`. Human: "I really like it, I approve the task 12." |
 | 2026-12-05 | `21fc3ff` (+`1477210`) | **O-10A customers data foundation VERIFIED.** C1: `pb_migrations/1765000003000_customers.js` adds `customers` (name/phone/phoneKey/nameKey/profileText + created/updated) and consignments `customerRecord` relation + `profileText` + `consignmentText`, keeps `customer` text; non-unique phoneKey/nameKey indexes; guarded backfill; safe down. Independent temp `--dir` run of `scripts/verify-customers-migration.mjs` (exit 0): 4 legacy consignments → 2 deduped customers, 4/4 linked, `customer` text preserved, public rules 200, 2 indexes; down/up removed only new fields + customers collection and preserved 4 rows + text; repo `pb_data/` hashes identical before/after. C2 `src/lib/customers.js` phone-first → normalized-name, ambiguous returns a list (no silent merge), snapshot verbatim. C3 `src/lib/api.js` helpers + backward-compatible `createConsignment` (customerId/profileText/consignmentText), fixtures/dev guards. Free-text only (no measurement form). Gates: **145 tests**, lint clean, build pass. No forbidden files committed. Docs HEAD `517af08`. |
+| 2026-12-05 | `c270642` | **O-10B2 R1 Customers VERIFIED.** Reviewer live repro on a throwaway PB (`:8091`) + Vite (`:5192`): repeat-customer auto-fill, separate free-text sections (exactly 2 textareas, no measurement grid), drawer edit/save + Apply, PB profile/consignment invariants, 58/58 checks. Axe **0** dark board/create/drawer and light create/drawer **including post-edit** after fixing the `hover:text-terracotta/80` 4.49:1 node to solid ink (`c270642`). Also fixed **R-026** (lane key) + **R-027** (favicon 404). Gates **167 tests** / lint / build green. Migration up/down/up re-verified; repo `pb_data/` untouched. Artifacts `review-artifacts/slice2/customers/`. R1 Customers checkpoint ready for Human eyeball. |

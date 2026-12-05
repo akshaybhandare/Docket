@@ -46,8 +46,8 @@ Reviewer/Fixer rules of engagement stay authoritative in
 
 **Slice 1 is complete and Human-approved. Slice 2 R1 Customers is approved and
 starting.** Read `spec/SPEC-customers.md`, `spec/capability-map.md`, and
-`tasks/plan.md` § Slice 2 — R1 Customers. O-10A verified; current order: **O-10B1**
-(C4 create modal + two free-text sections), then O-10B2 (C5 drawer + C6 verify). Gates: 111 tests, lint clean, build
+`tasks/plan.md` § Slice 2 — R1 Customers. O-10A/O-10B verified. **R1 Customers is complete** and waiting on the
+Human eyeball of `review-artifacts/slice2/customers/`; then start `lifecycle`. Gates: 111 tests, lint clean, build
 pass; axe 0 both themes. Revert point for the light v2 + hero: `84fbc15`.
 
 ## Work queue
@@ -355,3 +355,6 @@ Sources: `spec/SPEC-customers.md` (approved), `spec/capability-map.md`,
 - `2026-12-05 [Code]` FIXED O-10B1 @ `c09be39` — C4: customer typeahead/phone, auto-fill, two free-text sections, Remember toggle, ambiguous picker; fixtures session memory. Gates: **159 tests**, lint clean, build pass. Next: O-10B2 (drawer + C6).
 - `2026-12-05 [Code]` CLAIM O-10B2 — C5 drawer: shared `CustomerSections` (profile read-only → Edit/Save inline status, Apply to this consignment), read-only consignment text, App save/apply callbacks (PB + fixtures), tests; no C6 verification.
 - `2026-12-05 [Code]` FIXED O-10B2 @ `34aea07` — gates: **166 tests**, lint clean, build pass. C5: shared `CustomerSections` in drawer (both labels + values), profile read-only → Edit/Save with inline saved state, Apply to this consignment (requires `customerRecord`, hidden otherwise), consignment text read-only, App `saveCustomerProfile`/`applyProfile` (PocketBase + fixtures), read-only-safe with no handlers; free text only. C6 verification left to reviewer.
+- `2026-12-05 [Reviewer]` REOPENED O-10B2 @ `1d5fbfc` — light drawer after Edit→Save→Apply: 1 contrast node (4.49:1) on "Apply to this consignment" hover; also opened R-026 (lane key) + R-027 (favicon 404).
+- `2026-12-05 [Coordinator]` FIXED @ `c270642` — solid ink hover for drawer/customer action links; lane `key`; SVG favicon; guard test. Gates **167 tests**, lint, build.
+- `2026-12-05 [Coordinator]` **VERIFIED O-10B2** (reviewer harness re-run) — 58/58 checks, axe **0** dark board/create/drawer + light create/drawer post-edit; migration up/down/up; repo `pb_data/` untouched. **R1 Customers checkpoint ready for Human eyeball**; screenshots `review-artifacts/slice2/customers/`.
