@@ -76,7 +76,8 @@ No UI/drawer work in this slice (O-12B is separate). Use unique PocketBase
 | O-8 | — | VERIFIED | reviewer | `369255b` verified via Task 11 @ `36cf3d4` |
 | SPEC-editing | — | **APPROVED** | Human | detach; typeahead reassign; Move up/down; archived editable |
 | O-12A | — | **VERIFIED** | code + reviewer | `be4c0c3`; E1–E3 editing data foundation; 251 tests; temp-dir migration verified |
-| O-12B | — | **FIXED** | code | E4 `dea0b90` + E5 `b2f0d23`; gates 287 tests; reviewer verifies E6 |
+| O-12B | — | **VERIFIED** | code + reviewer | E4 `dea0b90` + E5 `b2f0d23` + fixes `5e6d2f0`/`55569b0`; gates 293 tests; axe 0 both themes; live smoke PASS |
+| R-035 | Optional | VERIFIED | code + reviewer | `55569b0`; drawer focus wrap |
 
 ---
 
@@ -420,3 +421,5 @@ Sources: `spec/SPEC-customers.md` (approved), `spec/capability-map.md`,
 - `2026-12-05 [Code]` CLAIM O-12B (reopened) — light drawer-edit header Cancel/Save contrast (band-aware token) + optional R-035 drawer focus trap; TDD; will post FIXED @ <sha>.
 - `2026-12-05 [Code]` FIXED O-12B @ `5e6d2f0` — light drawer-edit header actions use band-aware tokens (Cancel `text-bandMuted`, Save already `bg-bandText`/`text-carbon`); dark pixel-unchanged; local CDP axe drawer edit **light 0 / dark 0** (re-verified, `review-artifacts/slice2/editing/axe-*-drawer-edit-recheck.json`); gates: **293 tests** (30 files), lint clean, build pass.
 - `2026-12-05 [Code]` FIXED R-035 @ `55569b0` — drawer now uses the shared `useFocusTrap`; Tab wraps Add garment → header Save, Shift+Tab back (2 tests); contained to `DetailDrawer.jsx` + existing hook, no modal-shell change.
+- `2026-12-05 [Reviewer]` VERIFIED O-12B @ `072ac5c` — re-check: axe light/dark drawer edit **0**; focus wrap confirmed (Add garment↔Save, real Tab); gates **293 tests**/lint/build; dark tokens unchanged. **R-035 VERIFIED @ `55569b0`.** E6 ticked.
+- `2026-12-05 [Coordinator]` **R1 Editing complete — awaiting Human eyeball.** Live PB has the `position` migration; live reorder smoke PASS. Screenshots `review-artifacts/slice2/editing/`. Reply approve to sign off R1 Editing; next module is `measurements`.
