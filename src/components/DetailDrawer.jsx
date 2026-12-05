@@ -27,6 +27,13 @@ const bandGhostBtn =
 const primaryBandBtn =
   'rounded-none border border-bandText bg-bandText px-3 py-1.5 text-[10px] font-mono uppercase tracking-[0.1em] text-carbon hover:bg-transparent hover:text-bandText transition-colors disabled:opacity-60'
 
+// Header Edit sits on the dark carbon band in both themes, so its accent must
+// follow the band tokens instead of body `text-terracotta` (O-13B light AA).
+// In dark, bandProgress/bandText map to the original terracotta/ivory values,
+// so dark rendering stays pixel-identical.
+const bandActionBtn =
+  'rounded-none border hairline bg-transparent px-3 py-1.5 text-[11px] font-mono uppercase tracking-[0.12em] text-bandProgress hover:text-bandText hover:border-bandProgress/60 transition-colors disabled:opacity-60'
+
 const savedNote =
   'text-[11px] font-mono uppercase tracking-[0.12em] text-sage'
 
@@ -641,7 +648,7 @@ export function DetailDrawer({
               </>
             ) : (
               canEdit && (
-                <button type="button" onClick={startEdit} className={actionBtn}>
+                <button type="button" onClick={startEdit} className={bandActionBtn}>
                   Edit
                 </button>
               )

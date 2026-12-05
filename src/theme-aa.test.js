@@ -94,3 +94,35 @@ describe('Customer profile action links — light contrast guard', () => {
     }
   })
 })
+
+describe('O-13B light drawer-header media action', () => {
+  const drawerSrc = readFileSync(resolve(process.cwd(), 'src/components/DetailDrawer.jsx'), 'utf8')
+  const bandProgress = tokenFrom(lightBlock, 'band-progress')
+  const bandText = tokenFrom(lightBlock, 'band-text')
+  const carbon = tokenFrom(lightBlock, 'carbon')
+  const charcoal = tokenFrom(lightBlock, 'charcoal')
+  // The drawer header is a `bg-carbon/95` band over the drawer charcoal shell,
+  // identical to the O-12B/R-020 header buttons.
+  const headerBg = over(carbon, 0.95, charcoal)
+
+  it('defines a band-aware action token for the header Edit button', () => {
+    const match = drawerSrc.match(/const bandActionBtn =\s*'([^']*)'/)
+    expect(match).not.toBeNull()
+    expect(match[1]).toContain('text-bandProgress')
+    expect(match[1]).not.toMatch(/\btext-terracotta\b/)
+  })
+
+  it('uses the band-aware token for the header Edit action', () => {
+    // The Edit button lives in the sticky carbon header, not the light body.
+    expect(drawerSrc).toMatch(/onClick=\{startEdit\} className=\{bandActionBtn\}/)
+  })
+
+  it('passes AA for header Edit (band-progress) on the light carbon band', () => {
+    // axe light measured #7a5200 on #1b1a1e = 2.5:1 before the fix.
+    expect(contrast(bandProgress, headerBg)).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('keeps header Edit on light band-text when hovered', () => {
+    expect(contrast(bandText, headerBg)).toBeGreaterThanOrEqual(4.5)
+  })
+})
