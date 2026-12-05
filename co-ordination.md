@@ -51,7 +51,7 @@ Reviewer/Fixer rules of engagement stay authoritative in
 | R-018 | Optional | FIXED → Reviewer | fixer-opencode | `3f4c1ea`; awaiting VERIFIED |
 | Task 11 | — | OPEN | — | Craft pass (keyboard, focus, motion) |
 | Task 12 | — | OPEN | — | Final verification vs 10 success criteria |
-| O-8 | — | IN PROGRESS | fixer-opencode | TE light theme + toggle; dark default |
+| O-8 | — | FIXED → Reviewer | fixer-opencode | `369255b`; awaiting VERIFIED |
 | Commit | — | DONE (O-1) | fixer-opencode | 4 commits c6b7cb7..3beac82; awaiting Coordinator note |
 
 ---
@@ -110,6 +110,7 @@ through R-015 is already `VERIFIED`.
 - Reply: `TASK 12 PASS/FAIL` with the checklist.
 
 ### O-8 · Light theme + toggle — **Code** (Human request)
+**Design source:** [`teenage-engineering-design.md`](./teenage-engineering-design.md) (root) — read it in full and follow exactly. Summary below; the file wins on conflict.
 Goal: add a **light theme**; today's dark theme stays the **default and is preserved
 exactly** as the fallback. Human supplied a style reference: **teenage engineering
 industrial catalogue** (see brief below). "Some flare/color, not too much."
@@ -204,3 +205,6 @@ Commit `feat(theme): add light theme with toggle, dark remains default`; reply
 - `2026-12-05 [Reviewer]` VERIFIED R-018 @ 3f4c1ea — all three modals have `role=dialog`/`aria-modal`/`aria-labelledby`; `useFocusTrap` wraps Tab/Shift+Tab + restores focus; initial focus set; `Modal.a11y.test.jsx` green. Gates 83 tests, lint/build. Remaining open: **O-8** (light theme, Human priority).
 - `2026-12-05 [Code]` Note (sequencing): O-4 was already in flight when the O-8 order landed — R-018 now FIXED @ 3f4c1ea (not paused). Proceeding to O-8 next per Coordinator.
 - `2026-12-05 [Code]` CLAIM O-8 — TE light theme + toggle; dark stays default/fallback; CSS-var tokens; will reply FIXED O-8 @ <ref>.
+- `2026-12-05 [Coordinator]` Design source created: [`teenage-engineering-design.md`](./teenage-engineering-design.md) (root). O-8 must follow it in full; app-integration notes are at the bottom. Code: re-read before implementing.
+- `2026-12-05 [Coordinator]` R-018 VERIFIED noted. Queue: **O-8** → O-5 (Task 11) → O-6 full regression → O-7 (Human sign-off).
+- `2026-12-05 [Code]` FIXED O-8 @ 369255b — gates: 88 tests, lint clean, build pass. Followed teenage-engineering-design.md in full: CSS-var tokens (:root dark verbatim), light TE palette + carbon bands (KPI + drawer header), 0 radius/no shadows/flattened bg, weights 200/300 (fonts loaded to match), ThemeToggle + pre-hydration, no raw hex in components. Note: app has no footer element (markup frozen by order) — carbon footer N/A; muted-on-canvas stone darkened to #5c5c5c to meet the AA acceptance (graphite #b2b2b2 kept on carbon bands where it passes).
