@@ -596,3 +596,125 @@ editable too. `orders.position` gives a stable, explicit garment order.
 ## Open Questions
 
 - None blocking — spec approved with all four defaults.
+
+---
+
+# Implementation Plan: Slice 2 — R1 Media
+
+Source spec: `spec/SPEC-media.md` (V1, **approved 2026-12-05**, all four open
+questions accepted with recommended defaults) · Map: `spec/capability-map.md`
+
+## Overview
+
+Photo metadata + workflows: `order_photos` collection (caption/sort, files stay
+on `orders.photos`), camera capture + clipboard paste uploads, caption
+edit/apply in the drawer, full-screen lightbox, and best-effort client-side
+compression. Additive migration; existing photos backfilled with metadata rows.
+
+## Architecture Decisions
+
+- **Storage unchanged:** files stay on `orders.photos`; `order_photos` rows are
+  pure metadata keyed by (order, filename). No re-upload, no file moves.
+- **Backfill in migration:** one row per existing photo file (`sort` = current
+  index). Down removes only `order_photos`.
+- **Compression is best-effort, pure browser:** canvas downscale (>1.5 MB →
+  max 1600 px, JPEG 0.85); any failure uploads the original. No new deps.
+- **Upload pipeline single path:** all sources (drag, browse, camera capture,
+  clipboard paste) converge on the existing `uploadOrderPhotos` flow, which
+  now also creates metadata rows.
+- **Delete = file + row:** remove the filename from `orders.photos` first
+  (existing behavior), then delete the metadata row; orphans tolerated and
+  cleaned lazily on next upsert.
+- **Lightbox is one component** (`PhotoLightbox.jsx`), focus-trapped, Escape +
+  backdrop close, prev/next within the order's photos.
+- Fixtures mode keeps an in-memory caption store; unique `requestKey`s
+  everywhere (R-032 lesson).
+
+## Task List
+
+### Phase 1: Data foundation
+
+- [ ] Task P1: `order_photos` collection migration + backfill
+  - Description: new collection (order relation, filename, caption, sort);
+    backfill one row per existing `orders.photos` entry; verify up/down/up on
+    a temp `--dir`; repo `pb_data/` untouched.
+  - Acceptance:
+    - [ ] `migrate up` on fresh + legacy DB; down removes only `order_photos`
+    - [ ] Every existing photo gets a row; captions empty; sort = index
+    - [ ] Public rules match existing collections
+  - Verify: `node scripts/verify-orderphotos-migration.mjs`
+  - Dependencies: None · Files: `pb_migrations/`, `scripts/` · Scope: M
+
+- [ ] Task P2: `src/lib/photos.js` helpers (TDD)
+  - Description: `shouldCompress(file)`, `compressImage(file)` (canvas, max
+    1600 px, JPEG 0.85, original fallback), `validateCaption` (trim, ≤500),
+    backfill row mapping.
+  - Acceptance: threshold logic exact; compress failure returns original;
+    caption trims/clamps.
+  - Verify: `npm test` · Dependencies: None · Files: `src/lib/photos.js`, test · Scope: S
+
+- [ ] Task P3: Photo metadata API
+  - Description: `listOrderPhotos`, `upsertOrderPhotoMeta`, `deleteOrderPhoto`
+    (file + row), `uploadOrderPhotos` creates rows; `getConsignmentDetail`
+    merges captions; fixtures-safe caption store; unique `requestKey`s.
+  - Acceptance: existing callers/tests green; detail shows captions; orphan
+    rows cleaned on upsert.
+  - Verify: `npm test` · Dependencies: P1, P2 · Files: `src/lib/api.js`, test · Scope: M
+
+### Checkpoint: Data foundation
+- [ ] Migration verified on temp data; helpers/API green; build passes
+
+### Phase 2: Upload sources + captions
+
+- [ ] Task P4: DropZone camera + clipboard paste
+  - Description: second input with `capture="environment"`; `paste` handler
+    extracting `image/*` items; compression applied in the pipeline; create
+    modal + drawer keep working.
+  - Acceptance: all four sources flow into `onFiles`; compression runs before
+    upload; keyboard/AA intact.
+  - Verify: component tests + manual · Dependencies: P2, P3 · Files:
+    `src/components/DropZone.jsx`, tests · Scope: M
+
+- [ ] Task P5: Caption edit + lightbox in the drawer
+  - Description: caption line under the enlarged preview with **Edit** →
+    inline textarea → Save/Cancel (optimistic, rollback + toast); click preview
+    opens `PhotoLightbox` (full-screen, caption, prev/next within the order,
+    Escape/backdrop close, focus trap + restore).
+  - Acceptance: captions persist; empty caption falls back to filename;
+    lightbox keyboard-complete; both themes AA.
+  - Verify: component tests + manual · Dependencies: P3 · Files:
+    `DetailDrawer.jsx`, `PhotoLightbox.jsx`, tests · Scope: M/L
+
+### Phase 3: Verification
+
+- [ ] Task P6: Migration + visual/a11y verification
+  - Description: temp-PB backfill check; both-theme screenshots (drawer photo
+    + caption edit, lightbox, DropZone sources); axe 0 both themes (incl.
+    lightbox); live-PB upload/caption smoke; full gates.
+  - Acceptance: no data loss; backfill complete; axe 0; gates green.
+  - Verify: script + screenshots `review-artifacts/slice2/media/`
+  - Dependencies: P5 · Files: scripts/docs · Scope: S
+
+### Checkpoint: Complete (R1 Media)
+- [ ] Spec success criteria 1–8 met; Human review; **R1 checkpoint** — then R2 (`search`)
+
+## Risks and Mitigations
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| File-first delete leaves orphan rows | Med | Orphan cleanup on next upsert/list; tolerated by design |
+| Compression canvas failures (HEIC, etc.) | Med | Try/catch → original file; tests for fallback path |
+| Clipboard paste varies by browser | Low | Feature-detect; paste is additive — drag/browse unchanged |
+| Lightbox focus trap regressions | Med | Reuse shared `useFocusTrap`; keyboard tests; axe |
+| Metadata rows drift from files | Med | Backfill idempotent by (order, filename) key |
+
+## Parallelization
+
+- P1 ∥ P2 — different files.
+- P3 after P1+P2; P4 after P3 (pipeline) ∥ P5 after P3 (drawer) — coordinate
+  to avoid DropZone/DetailDrawer conflicts: recommend P4 then P5 sequential.
+- P6 last; reviewer gates after the data foundation (P1–P3) and at P6.
+
+## Open Questions
+
+- None blocking — spec approved with all four defaults.

@@ -249,3 +249,49 @@ edit = **typeahead reassign/create**; reorder = **Move up / Move down**;
 
 ### Checkpoint: Complete (R1 Editing)
 - [x] Spec success criteria 1–8 met (reviewer: 46/46 fixtures, axe 0 both themes, live smoke PASS); **Human sign-off 2026-12-05** ("approve")
+
+---
+
+# Slice 2 — R1 Media
+
+Source spec: `spec/SPEC-media.md` (approved 2026-12-05) · Plan: `tasks/plan.md` § Slice 2 — R1 Media
+
+Decisions (Human-approved defaults): files stay on `orders.photos` + `order_photos`
+metadata rows; compression 1.5 MB / 1600 px / JPEG 0.85; delete = single click;
+lightbox = that order's photos.
+
+- [ ] Task P1: `order_photos` collection migration + backfill
+  - Acceptance: fresh + legacy DB up/down/up; one row per existing photo (sort = index); repo `pb_data/` untouched
+  - Verify: `node scripts/verify-orderphotos-migration.mjs`
+  - Dependencies: None · Files: `pb_migrations/`, `scripts/`
+
+- [ ] Task P2: `src/lib/photos.js` helpers (TDD)
+  - Acceptance: `shouldCompress`/`compressImage` (canvas, fallback to original), `validateCaption` (trim ≤500)
+  - Verify: `npm test`
+  - Dependencies: None · Files: `src/lib/photos.js`, test
+
+- [ ] Task P3: Photo metadata API
+  - Acceptance: list/upsert/delete (file+row)/upload-creates-rows; detail merges captions; fixtures-safe; requestKeys; existing callers green
+  - Verify: `npm test`
+  - Dependencies: P1, P2 · Files: `src/lib/api.js`, test
+
+### Checkpoint: Data foundation
+- [ ] Migration verified on temp data; helpers/API green; build passes (reviewer gate before UI)
+
+- [ ] Task P4: DropZone camera capture + clipboard paste
+  - Acceptance: drag/browse/camera/paste all flow into upload; compression in pipeline; keyboard + AA
+  - Verify: component tests + manual
+  - Dependencies: P3 · Files: `src/components/DropZone.jsx`, tests
+
+- [ ] Task P5: Caption edit + lightbox in drawer
+  - Acceptance: caption Edit/Save/Cancel (optimistic, rollback); lightbox full-screen, prev/next, Escape, focus trap + restore; empty caption → filename
+  - Verify: component tests + manual
+  - Dependencies: P3 · Files: `DetailDrawer.jsx`, `PhotoLightbox.jsx`, tests
+
+- [ ] Task P6: Migration + visual/a11y verification
+  - Acceptance: no data loss; backfill complete; axe 0 both themes (incl. lightbox); live smoke; gates green
+  - Verify: script + screenshots `review-artifacts/slice2/media/`
+  - Dependencies: P5 · Files: scripts/docs
+
+### Checkpoint: Complete (R1 Media)
+- [ ] Spec success criteria 1–8 met; Human review; **R1 checkpoint** — then R2 (`search`)

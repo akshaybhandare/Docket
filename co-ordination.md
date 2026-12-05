@@ -34,21 +34,22 @@ Reviewer/Fixer rules of engagement stay authoritative in
 
 ## Current snapshot
 
-- HEAD `3713263` + plan docs · working tree clean
-- Gates at last check: `npm test` **215 passed** (25 files) · lint clean · build pass
-- Live: app http://localhost:5173 · PB http://127.0.0.1:8090 (7 consignments, 16 orders, 7 customers, 0 archived)
-- Open: **O-12A (E1–E3 editing data foundation) assigned to Code — NEXT**
-- R1 Customers ✅ approved · R1 Lifecycle ✅ approved · **SPEC-editing ✅ approved 2026-12-05**
+- HEAD `481205d` + plan docs · working tree clean
+- Gates at last check: `npm test` **293 passed** (30 files) · lint clean · build pass
+- Live: app http://localhost:5173 · PB http://127.0.0.1:8090 (7 consignments, 16 orders, 7 customers; editing + position migrations applied)
+- Open: **O-13A (P1–P3 media data foundation) assigned to Code — NEXT**
+- R1: Customers ✅ · Lifecycle ✅ · Editing ✅ · Measurements ✅ (WONTFIX, free text stays) · **Media spec ✅ approved — starting**
 
 ## NEW CODE AGENT — START HERE
 
-**Slice 2 R1 Editing is approved and starting.** Read `spec/SPEC-editing.md`
-(approved), `tasks/plan.md` § Slice 2 — R1 Editing, `tasks/todo.md` E1–E6.
-Claim **O-12A** (E1 `orders.position` migration + E2 `src/lib/editing.js`
-helpers + E3 API helpers) — TDD, temp-`--dir` migration verification only,
-never mutate repo `pb_data/`. Post `FIXED O-12A @ <sha>` here, then STOP.
-No UI/drawer work in this slice (O-12B is separate). Use unique PocketBase
-`requestKey`s on every concurrent read (R-032 lesson).
+**Slice 2 R1 Media is approved and starting.** Read `spec/SPEC-media.md`
+(approved), `tasks/plan.md` § Slice 2 — R1 Media, `tasks/todo.md` P1–P6.
+Claim **O-13A** (P1 `order_photos` migration + backfill, P2 `src/lib/photos.js`
+helpers, P3 metadata API) — TDD, temp-`--dir` migration verification only,
+never mutate repo `pb_data/`. Files stay on `orders.photos`; metadata rows are
+pure additive. Post `FIXED O-13A @ <sha>` here, then STOP. No UI work in this
+slice (O-13B is separate). Use unique PocketBase `requestKey`s on every
+concurrent read (R-032 lesson).
 
 ## Work queue
 
@@ -77,6 +78,9 @@ No UI/drawer work in this slice (O-12B is separate). Use unique PocketBase
 | SPEC-editing | — | **APPROVED** | Human | detach; typeahead reassign; Move up/down; archived editable |
 | O-12A | — | **VERIFIED** | code + reviewer | `be4c0c3`; E1–E3 editing data foundation; 251 tests; temp-dir migration verified |
 | O-12B | — | **VERIFIED** | code + reviewer | E4 `dea0b90` + E5 `b2f0d23` + fixes `5e6d2f0`/`55569b0`; gates 293 tests; axe 0 both themes; live smoke PASS |
+| SPEC-measurements | — | **DECLINED (WONTFIX)** | Human | free-form text stays as-is; no code |
+| SPEC-media | — | **APPROVED** | Human | metadata rows only; 1.5 MB/1600px/q0.85; single-click delete; order-scope lightbox |
+| O-13A | — | **ASSIGNED** | code | P1–P3 media data foundation; no UI in this slice |
 | R-035 | Optional | VERIFIED | code + reviewer | `55569b0`; drawer focus wrap |
 
 ---
@@ -429,3 +433,5 @@ Sources: `spec/SPEC-customers.md` (approved), `spec/capability-map.md`,
 - `2026-12-05 [Human]` **Measurements: WONTFIX.** "I want measurement to be a freeform text input area, I don't want anything changing for it right now. It's as it is." The existing free-text sections stay; no measurement code is written.
 - `2026-12-05 [Coordinator]` `measurements` module **closed (WONTFIX)** — spec marked declined; R2 search will index the free-text sections instead. Next R1 module: **`media`** (photo captions, camera/gallery/clipboard, lightbox, compression). Writing its spec now; no code until Human approval.
 - `2026-12-05 [Coordinator]` Wrote **`spec/SPEC-media.md`**: `order_photos` metadata collection (caption/sort, files stay on `orders.photos` — additive, no re-upload, existing photos backfilled), camera capture + clipboard paste on DropZone, client-side compression (1.5 MB / 1600 px / q0.85, best-effort), caption edit/apply in drawer, full-screen lightbox with prev/next/Escape/focus trap. Four open questions with recommended defaults. Awaiting Human review; then plan/tasks → implementation. This is the last R1 module.
+- `2026-12-05 [Human]` Approved `spec/SPEC-media.md` — "approve." All four open questions accepted with recommended defaults (files stay on `orders.photos`; 1.5 MB/1600 px/q0.85; single-click delete; lightbox = order's photos).
+- `2026-12-05 [Coordinator]` **SPEC-media APPROVED.** Plan + tasks recorded (`tasks/plan.md` § Slice 2 — R1 Media; `tasks/todo.md` P1–P6). **O-13A** assigned: P1 `order_photos` migration + P2 photos helpers + P3 metadata API — temp-`--dir` verification only, no UI. Reviewer gates after the data foundation. O-13B (P4–P6) follows.

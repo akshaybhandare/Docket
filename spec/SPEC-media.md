@@ -1,6 +1,6 @@
 # Spec: Media (Slice 2, R1) — V1
 
-Status: **proposed** (awaiting Human review)
+Status: **approved** (Human, 2026-12-05 — all four open questions accepted with recommended defaults)
 Module id: `media` · Capability map: `spec/capability-map.md` (approved)
 Builds on: Slice 1 + R1 Customers + Lifecycle + Editing (`481205d`)
 
@@ -165,14 +165,11 @@ scripts/verify-orderphotos-migration.mjs
 - Album grouping across orders.
 - Mobile/tablet layout changes — `responsive` (R2).
 
-## Open questions (recommended defaults)
+## Open questions (resolved 2026-12-05, Human approved recommended defaults)
 
-1. **Storage:** keep files on `orders.photos` + add `order_photos` metadata
-   rows (recommended — additive, no re-upload) vs move storage into
-   `order_photos`?
-2. **Compression threshold:** 1.5 MB / 1600 px / JPEG 0.85 (recommended) or a
-   different setting?
-3. **Delete confirm:** single click delete in drawer (recommended — the
-   destructive control already exists) vs confirm dialog?
-4. **Lightbox scope:** that order's photos only (recommended) vs all photos in
-   the consignment?
+1. **Storage:** **keep files on `orders.photos`** + add `order_photos`
+   metadata rows (additive, no re-upload).
+2. **Compression threshold:** **1.5 MB / 1600 px / JPEG 0.85**.
+3. **Delete confirm:** **single click** in drawer (destructive control already
+   exists).
+4. **Lightbox scope:** **that order's photos only**.
