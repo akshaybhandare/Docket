@@ -1316,7 +1316,7 @@ script. No action in this slice.
 
 ### O-12B — R1 Editing UI slice (E4 drawer edit mode + E5 order rows) `Required`
 
-**Status:** FIXED @ `5e6d2f0` (header contrast; R-035 focus trap `55569b0`)
+**Status:** VERIFIED @ `072ac5c` (header contrast `5e6d2f0`; R-035 focus trap `55569b0`)
 **Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-05
 
 **Verification**
@@ -1341,6 +1341,7 @@ script. No action in this slice.
 - `2026-12-05 [Reviewer]` CLAIM O-12B verification — independent repro: commits `dea0b90`/`b2f0d23`/`ac2bf39` inspected, fixtures-mode UI walk on `:5190`, axe wcag2a/aa + 21a/aa both themes, keyboard walk, live-PB smoke on `:5173`/`:8090`.
 - `2026-12-05 [Reviewer]` REOPENED @ `b2f0d23` — gates green (**287/287**, 30 files; lint exit 0; build exit 0) and all fixtures/live behaviour checks pass, but axe **light drawer edit mode = 1 violation** `color-contrast` **1.95:1** (header **Cancel** ghost button, `text-stone` `#4a4a4a` on the drawer's dark band `#1b1a1e`; expected 4.5:1). Dark board/drawer-edit/archive = 0; light board/archive = 0. Artifact `review-artifacts/slice2/editing/axe-light-drawer-edit.json`, screenshot `review-artifacts/slice2/editing/drawer-edit-light.png`. Remedy: give the drawer-header edit actions a band-aware token (e.g. `text-bandMuted`/`text-bandText` or a header-specific class) instead of `text-stone`; re-run axe light drawer edit to 0. Live smoke **PASS** (Rhea 3-order reorder persisted across reload, then restored; no deletions).
 - `2026-12-05 [Code]` FIXED O-12B @ `5e6d2f0` — header edit **Cancel** moved to a band-aware `bandGhostBtn` (`text-bandMuted`/`hover:text-bandText`); Save already used band tokens. TDD guard in `src/theme-aa.test.js` (token + AA contrast for Cancel and Save on the light carbon band). Dark is pixel-unchanged (dark `band-muted`/`band-text` equal the previous `stone`/`ivory` values). Local CDP axe re-run (fixtures `:5190`, drawer edit, wcag2a/aa + 21a/aa): **light 0 / dark 0**; Cancel computed `rgb(178,178,178)` light / `rgb(154,149,142)` dark. Recheck artifacts `review-artifacts/slice2/editing/axe-{light,dark}-drawer-edit-recheck.json` + `drawer-edit-{light,dark}-recheck.png`. Gates **293 tests** (30 files), lint clean, build pass.
+- `2026-12-05 [Reviewer]` VERIFIED O-12B @ `072ac5c` — independent re-check on fixtures `:5190` (fresh headless Chromium + axe-core, wcag2a/aa + 21a/aa). Commits scoped: `5e6d2f0` = `DetailDrawer.jsx` + `theme-aa.test.js`; `55569b0` = `DetailDrawer.jsx` + `DetailDrawer.edit.test.jsx`; `git diff b2f0d23..HEAD -- src/index.css tailwind.config.js` empty (dark tokens unchanged: `--c-band-muted` 154 149 142 = stone, `--c-band-text` 245 241 235 = ivory). **Axe drawer edit light 0 / dark 0.** Header **Cancel** computed light `rgb(178,178,178)` on composited band `rgb(27,26,30)` = **8.16:1**, dark `rgb(154,149,142)` on `rgb(20,20,25)` = **6.18:1**; **Save** light **18.03:1**, dark **16.32:1**. Focus wrap (real CDP Tab): focus **Add garment** → Tab lands on **Save**; Shift+Tab returns to **Add garment**, both themes. Gates **293 tests** (30 files), lint clean, build pass. Evidence `review-artifacts/slice2/editing/{axe-{light,dark}-drawer-edit-recheck.json,drawer-edit-{light,dark}-recheck.png,focuswrap-and-contrast.json}`.
 
 **Evidence**
 - E4 (`dea0b90`): header **Edit** (active + archived), customer/phone typeahead (debounced, phone → normalized name, ambiguous picker, profile-snapshot refresh), batch deadline + `THIS CONSIGNMENT` notes, Save/Cancel, dirty-discard confirm, Escape, `validateEdit` first-missing-field, inline save error, keyboard accessible; `updateCustomer` API helper; App optimistic consignment save + snapshot rollback + error toast (PB + fixtures).
@@ -1348,13 +1349,13 @@ script. No action in this slice.
 - Tests: 6 OrderEditRow, 13 E4 drawer + 7 E5 drawer, 4 PB App optimistic/batch/rollback, 3 fixtures App. Gates 287/287, lint clean, build pass; reopen fix gates **293/293**, lint clean, build pass.
 - Deviation (non-blocking): edit phone field starts blank — the list API does not expose stored customer phone; non-empty phone updates the matched customer, blank preserves the existing number.
 - Reopen fix (`5e6d2f0`): `src/components/DetailDrawer.jsx` header Cancel; `src/theme-aa.test.js` light header contrast guards. Axe light drawer edit 1 → **0**.
-- E6 verification (axe/screenshots/live smoke) owned by the Reviewer pass.
+- E6 verification (Reviewer pass, `072ac5c`): axe drawer edit **light 0 / dark 0**; header Cancel 8.16:1 light (6.18:1 dark), Save 18.03:1 light (16.32:1 dark); focus wrap Add garment↔Save both directions; gates 293 tests / lint / build. Earlier fixtures walk 46/46 + live-PB smoke PASS retained. E6 ticked.
 
 ---
 
 ### R-035 — Detail drawer does not trap focus (modal Tab escapes to page) `Optional`
 
-**Status:** FIXED @ `55569b0`
+**Status:** VERIFIED @ `55569b0`
 **Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-05 · **Found:** 2026-12-05 during O-12B keyboard walk
 
 **Verification**
@@ -1372,10 +1373,65 @@ script. No action in this slice.
 **Thread**
 - `2026-12-05 [Code]` CLAIM R-035 (optional, contained): wire the shared `useFocusTrap` hook to the drawer `aside`; no modal-shell restructure.
 - `2026-12-05 [Code]` FIXED R-035 @ `55569b0` — the drawer declared `aria-modal` but never trapped Tab, so focus escaped from the last edit control to the page behind before reaching the earlier-in-DOM header Save/Cancel. `useFocusTrap` now owns the drawer; its DOM-order cycle wraps last (**Add garment**) → first (**Save**) and Shift+Tab back. Tests in `src/components/DetailDrawer.edit.test.jsx` cover both directions.
+- `2026-12-05 [Reviewer]` VERIFIED R-035 @ `55569b0` — independent headless Chromium on fixtures `:5190`: enter drawer Edit, focus **Add garment**, real Tab keydown → active element is header **Save**; Shift+Tab → back to **Add garment** (verified light and dark). `useFocusTrap` capture listener wraps at the DOM first/last controls; 2 component wrap tests green.
 
 **Evidence**
 - File: `src/components/DetailDrawer.jsx` (`useFocusTrap`, `ref={trapRef}`), `src/components/DetailDrawer.edit.test.jsx` (2 wrap tests).
-- Ref: `55569b0`.
+- Ref: `55569b0`. Verify artifact: `review-artifacts/slice2/editing/focuswrap-and-contrast.json`.
+
+---
+
+### O-13A — R1 Media data foundation (P1 migration + P2 helpers + P3 metadata API) `Required`
+
+**Status:** FIXED @ `3c5f98c` (P1 `a85307a`, P2 `434f4b6`, P3 `3c5f98c`)
+**Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-05
+
+**Verification**
+- `node scripts/verify-orderphotos-migration.mjs` exits 0 on a throwaway
+  `--dir` (repo `pb_data/` untouched): `up` creates one `order_photos` row per
+  existing `orders.photos` filename with `sort` = index, `down` removes only the
+  collection and preserves the files, `up` again recreates rows without
+  duplicates.
+- `npm test && npm run lint && npm run build` green with new `photos.js` and
+  photo metadata API tests; existing callers stay green.
+- No UI (`src/components/*`) or App changes in this slice.
+
+**Thread**
+- `2026-12-05 [Code]` CLAIM O-13A — TDD for P2/P3, temp-dir migration verify for P1; no UI work.
+- `2026-12-05 [Code]` FIXED O-13A @ `3c5f98c` (P1 `a85307a`, P2 `434f4b6`, P3 `3c5f98c`) — gates: **322 tests** (31 files), lint clean, build pass.
+
+**Evidence**
+- P1 `a85307a`: `pb_migrations/1765000006000_orderphotos.js` adds `order_photos`
+  (`order` relation → orders, `filename`, optional `caption` ≤500, `sort`
+  number, `created`/`updated`), public API rules matching existing collections,
+  unique `("order", filename)` + `("order", sort)` indexes, guarded backfill
+  (one row per existing photo, `sort` = array index, caption empty), down
+  removes only the collection. `scripts/verify-orderphotos-migration.mjs`
+  temp-`--dir` up/down/up printed `VERIFY_UP_OK` / `VERIFY_DOWN_OK` /
+  `VERIFY_ORDERPHOTOS_OK`, **exit 0**; 5 legacy filenames → 5 rows, files
+  preserved through down, re-up recreated rows without duplicates.
+- P2 `434f4b6`: `src/lib/photos.js` + 17 TDD tests — `shouldCompress` (image
+  only, strictly > 1_500_000 bytes), `compressImage` (injectable
+  decode/canvas, max 1600 px / JPEG 0.85, aspect preserved, original fallback on
+  any error), `validateCaption` (trim, null/undefined → `''`, clamp 500).
+- P3 `3c5f98c`: `src/lib/api.js` — `listOrderPhotos` (mapped
+  `{ id, filename, caption, sort }`), `upsertOrderPhotoMeta` (create/update +
+  orphan cleanup against the order's current files), `deleteOrderPhoto` (file
+  removal first, then metadata row; returns remaining filenames),
+  `uploadOrderPhotos` creates metadata rows appended after the current max
+  sort, `getConsignmentDetail` adds a per-order `photoMeta` map
+  (`{ [filename]: caption }`) while keeping `photos` as filename strings. All
+  reads use distinct request keys (R-032); fixtures mode keeps an in-memory
+  caption store. No component/App changes.
+- Gates: `npm test` **322 passed** (31 files), `npm run lint` clean,
+  `npm run build` pass.
+- Repo `pb_data/data.db` sha1 `099c1df9cc2ccfd933483ae7274822fad1ff751e`
+  identical before/after the migration verification (live `:8090` only rewrites
+  `auxiliary.db*`; the stated `7fb77ddc…` baseline predates live-PB migrations).
+- Known harness note: while P3 was still unimplemented, unconsumed
+  `mockResolvedValueOnce` queues made the existing `updateOrder` position test
+  fail; once P3 landed and every queued mock was consumed, it passed unchanged
+  (no `updateOrder` behavior change).
 
 ---
 
