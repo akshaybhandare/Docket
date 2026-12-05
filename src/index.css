@@ -1525,6 +1525,7 @@
   .sheet-overlay button,
   .search-palette button,
   .photo-lightbox button {
+    min-width: 44px;
     min-height: 44px;
   }
 
@@ -1539,9 +1540,16 @@
     min-height: 44px;
   }
 
-  /* The destructive photo overlay stays a small corner affordance. */
+  /* The destructive photo overlay keeps its compact corner visual but the
+     button's hit area is expanded to 44×44 via a transparent pseudo-element. */
   .drawer-sheet button[aria-label^='Remove photo'] {
     min-width: 20px;
     min-height: 20px;
+  }
+
+  .drawer-sheet button[aria-label^='Remove photo']::after {
+    content: '';
+    position: absolute;
+    inset: -12px;
   }
 }
