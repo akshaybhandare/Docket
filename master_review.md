@@ -2602,39 +2602,42 @@ clean; only `:5173`/`:8090` left running. Artifacts
 
 ---
 
-| R-039 | Required | UX/Create | Customer reuse: pick from existing list, auto-fill all details (no retyping) | FIXED `0e2c5aa` |
-| R-040 | Required | UX/Board | New consignments at top by default + sort options (persisted) | FIXED `7efd15e` |
+| R-039 | Required | UX/Create | Customer reuse: pick from existing list, auto-fill all details (no retyping) | VERIFIED `0e2c5aa` |
+| R-040 | Required | UX/Board | New consignments at top by default + sort options (persisted) | VERIFIED `7efd15e` |
 
 ### R-039 — Customer reuse: pick from existing list, auto-fill `Required`
 
-**Status:** FIXED @ `0e2c5aa`
+**Status:** VERIFIED @ `0e2c5aa`
 **Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-06
 
 **Thread**
 - `2026-12-06 [Code]` CLAIM O-21 — R-039 customer picker + R-040 board sort; TDD; will post FIXED @ <sha>.
 - `2026-12-06 [Code]` FIXED @ `0e2c5aa` — empty customer field on focus opens a saved-customer listbox (lazy one fetch per modal via `api.listCustomers`, shared `customers-search-list` key). Pick copies name + phone + remembered profile verbatim and sets matched state; typing narrows; Arrow/Enter/Escape keyboard; combobox/listbox/option ARIA. Existing typeahead/ambiguous/Remember/new-customer paths unchanged.
+- `2026-12-06 [Reviewer]` VERIFIED @ `0e2c5aa` — independent browser repro on a fixtures Vite server (own port 5288, `VITE_POCKETBASE_URL=`): created a customer via the create flow (Priya Sharma / +91 98111 22233 / "Bust 38 · A-line preferred"), reopened the modal, focused the empty field → listbox listed the saved customer with phone; ArrowDown+Enter filled name + phone + remembered profile verbatim (read-only, "Matched Priya Sharma"), zero retyping, in both dark and light. Typing narrowed to 1 then "No saved customers match"; Escape closed the list and kept the modal. Code confirms one lazy fetch per modal, `customers-search-list` requestKey (no collision with `findCustomer`), and `skipLookupRef` prevents the debounced lookup clearing the picked profile.
 
 **Evidence**
 - `npm test` @ `0e2c5aa` → **511 passed** (52 files) · lint clean · build pass; combined O-21 HEAD → **522 passed** (53 files) / lint / build / `check:budgets` PASS (101.1 KB initial JS).
 - Would fail without fix: `src/components/CreateModal.picker.test.jsx` (all-customers on focus, zero-typing fill, narrowing, keyboard select, Escape, single fetch).
-- Axe wcag2a/aa+21a/aa: light/dark board + create picker (empty and with options) = **0 violations**; screenshots `review-artifacts/r039-r040/`.
+- Axe wcag2a/aa+21a/aa: independent run — create modal with picker open (light) **0 violations** (28 passes, 1 incomplete `color-contrast` on pre-existing gradient-backed chrome, not a violation); screenshots `review-artifacts/r039-r040/` (`r039-{dark,light}-picker-open.png`, `r039-{dark,light}-filled.png`, `axe-r039-create-picker-light.json`, `spot-results.json`).
 - File/line: `src/components/CreateModal.jsx` (picker state/handlers/render), `src/App.jsx` (`listCustomerOptions`), `src/App.customers.test.jsx`, `src/App.optimistic.test.jsx`.
 - Ref: `0e2c5aa`
+- Note: fixtures mode seeds the picker from the in-memory session store (`localCustomers`), so a fresh fixtures load starts with an empty picker; live PocketBase returns all saved customers (`api.listCustomers`). This mirrors pre-existing fixtures typeahead behavior and is not a defect.
 
 ### R-040 — New consignments at top + sort options `Required`
 
-**Status:** FIXED @ `7efd15e`
+**Status:** VERIFIED @ `7efd15e`
 **Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-06
 
 **Thread**
 - `2026-12-06 [Code]` CLAIM O-21 — R-039 customer picker + R-040 board sort; TDD; will post FIXED @ <sha>.
 - `2026-12-06 [Code]` FIXED @ `7efd15e` — `mapConsignment.created`; fixture `created` (descending, demo order preserved) + fixture-create stamp; pure `sortNewest`/`sortDueDate`/`sortCustomer`; `filterAndSort` takes `sortMode` (default `newest`); Board header select (Newest first default / Due date first / Customer A–Z) persisted in `localStorage['docket.boardSort']`, re-sorts in memory without refetch.
 - Lane interpretation: `Board.jsx` renders one swimlane **row per consignment** with fixed Yet to Start → In Progress → Finished columns inside each row (it does not group consignments by status lane), so sort applies to the consignment row order; the lane column order within each row is unchanged.
+- `2026-12-06 [Reviewer]` VERIFIED @ `7efd15e` — independent browser repro (fixtures, port 5288): default control = `newest`; created row renders first with fixtures AT-101→104 preserved below; switching to "Customer A–Z" reordered rows to AT-103,AT-104,AT-101,<new>,AT-102 without refetch; `localStorage['docket.boardSort']='customer'`; reload restored the Customer sort (fixtures reset to the 4 demo rows, pre-existing behavior); switching back to "Newest first" ordered AT-101,AT-102,AT-103,AT-104; "Overdue" filter returned only AT-101 under both Customer and Newest sorts. Only `App.jsx` calls `filterAndSort` (no stale default call site). Control is `min-h-11` (44px), token classes, `aria-label="Sort consignments"`.
 
 **Evidence**
 - `npm test` → **522 passed** (53 files) · `npm run lint` clean · `npm run build` pass · `npm run check:budgets` PASS (initial JS 101.1 KB / CSS 10.2 KB; 9 lazy ≤6.9 KB).
 - Would fail without fix: `src/App.boardSort.test.jsx` (default newest, switch + persistence, filters under each sort); `src/lib/stats.test.js` (three sort variants); `src/lib/api.test.js` (`created` mapping).
-- Axe wcag2a/aa+21a/aa: light/dark board (sort control) = **0 violations**.
+- Axe wcag2a/aa+21a/aa: independent run — board with sort control (light) **0 violations** (20 passes, 1 incomplete `color-contrast` over gradient-backed chrome, not a violation); screenshot `review-artifacts/r039-r040/r040-light-board-sort-customer.png`, `axe-r040-board-sort-light.json`.
 - File/line: `src/lib/stats.js`, `src/lib/api.js`, `src/fixtures/consignments.js`, `src/App.jsx`.
 - Ref: `7efd15e`
 
@@ -2694,3 +2697,4 @@ Engagement** above.
 | 2026-12-05 | `ca43d19` | **O-13B VERIFIED (reopen re-check).** Focused re-verification of the prior REOPENED verdict. Commit scope clean (`09b48fb` App delete wiring + `App.media-delete.test.jsx`; `0130e23` band-aware DetailDrawer + `theme-aa.test.js`; `ca43d19` docs); `git diff df772cf..HEAD -- src/index.css tailwind.config.js` empty. Live-PB UI repro **29/29**: created scratch `REVIEW-SCRATCH` with a photo (1 order, 1 `order_photos` row), uploaded a 2nd in the drawer (2 rows), 2× single-click remove → **`orders.photos = []`** and **`order_photos` rows for the order = 0**; scratch deleted and totals restored to 7 consignments / 16 orders / 0 order_photos / 1 archived / 7 customers. Axe wcag2a/aa + 21a/aa: light board **0**, light drawer whole-doc **0** + subtree **0**, light lightbox **0**, dark drawer whole-doc **0** + subtree **0** (incomplete=1 gradient color-contrast, non-violation). Gates **350 tests** (35 files)/lint/build. P6 ticked; **R1 Media ready for Human eyeball**. Artifacts `review-artifacts/slice2/media/reverify/`. |
 | 2026-12-05 | `f0b0c82` | **O-14B VERIFIED.** Tree clean (`b4c971e`); S3 scope = App/palette/CreateModal/DetailDrawer/api/index.css + 4 test files, S4 docs. Gates **400 tests / 39 files** / lint 0 / build 0. Live-PB smoke `:5173`+`:8090` read-only: trigger+⌘K open, Escape restores `search-trigger`, ⌘K toggles, palette Escape leaves an open drawer up; `rhea`→2 groups/2 marks→Rhea drawer; `blouse`→3 garments→parent drawer row `2lbo77mlp6c0dv9` highlighted then auto-cleared; `ayesha` archived consignment→Archive view + detail. Axe light+dark palette-query **0/0**; PB counts unchanged. Criteria 1–8 PASS. No new R-ids. Artifacts `review-artifacts/slice2/search/` (`live-search.json`, `live-*-palette-rhea.png`, `live-dark-drawer-garment-highlight.png`, `reviewer-live-axe-*-query.json`). |
 | 2026-12-06 | `981a026` (docs `646a91f`) | **O-18B / R2 PWA VERIFIED.** Docs-only commits; `public/sw.js` still `docket-shell-v1` (no v2 source). Independent production-build repro (own harness): SW `activated` + controller, `docket-shell-v1` populated; offline CDP reload → cached shell + `OfflineBadge` (`role=status`), **0 `/api` cache keys**, **0** API served vs **7** failed, same-origin `/api/health` rejects; reconnect auto-hides badge; manifest 200. Gates **437 tests / 46 files** / lint 0 / build 0. Pixel-diff 4/4 = 0, axe 6/6 = 0 (implementer evidence). Criteria 1–8 PASS. Artifacts `review-artifacts/slice2/pwa/reviewer-spotcheck.json`. |
+| 2026-12-06 | `0e2c5aa` / `7efd15e` | **O-21 / R-039 + R-040 VERIFIED.** Independent fixtures browser repro (Vite own port 5288, `VITE_POCKETBASE_URL=`; cached Playwright Chromium): seeded one customer via create flow (Priya Sharma / +91 98111 22233 / profile), reopened create modal, focused the empty customer field → listbox listed the saved customer; ArrowDown+Enter auto-filled name + phone + remembered profile verbatim with matched state (zero retyping) in dark and light; typing narrowed (then "No saved customers match"); Escape closed the list but kept the modal; code confirms one lazy fetch per modal via `customers-search-list`. Board sort: default `newest` with created row first + fixtures AT-101→104 preserved; Customer A–Z reordered to AT-103,AT-104,AT-101,<new>,AT-102; `localStorage['docket.boardSort']` persisted across reload; back to Newest → AT-101 at top; Overdue filter returned AT-101 under both sorts. Independent axe (wcag2a/aa+21a/aa): create-modal-with-picker light **0 violations** (28 passes; 1 incomplete gradient color-contrast, non-violation); board-with-sort light **0 violations** (20 passes; same 1 incomplete). Gates **522 tests / 53 files**, lint 0, build 0, budgets PASS (JS 101.1 KB). Artifacts `review-artifacts/r039-r040/`. No new R-ids. |
