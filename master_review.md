@@ -2641,6 +2641,7 @@ clean; only `:5173`/`:8090` left running. Artifacts
 - File/line: `src/lib/stats.js`, `src/lib/api.js`, `src/fixtures/consignments.js`, `src/App.jsx`.
 - Ref: `7efd15e`
 
+| R-041 | Required | UX/Create | 200+ customers: no full-list dump on focus; button opens search-first picker | OPEN |
 ## Round checklist
 
 Both roles use this; the authoritative definitions live in **Rules of
