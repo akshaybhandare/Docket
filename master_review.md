@@ -92,6 +92,7 @@ reproducing the fix.
 | O-18B | Required | PWA | R2 PWA runtime verification (W3): production build + preview, SW lifecycle/cached shell, offline shell + badge, `/api/*` never cached, update toast + Reload, install path, pixel-diff, axe, screenshots | FIXED `981a026` |
 | O-19A | Required | Perf | R2 Perf budgets (T1 `scripts/check-bundles.mjs` + `npm run check:budgets`) + lazy chunks (T2 drawer/modals/archive/palette) | VERIFIED `801e813` (T1 `498fd76` + T2) |
 | O-19B | Required | Perf | R2 Perf paging (T3 archive 50/Load more + page-aware search deep-links) + scoped realtime (T4 view-bound subscriptions, drawer orders, echo suppression, reconnect refresh) | VERIFIED `c25d286` (T3 reopen-fix `4417773`; T4 swap fix `c25d286`) |
+| O-20 | Required | Docs/Launch | Launch README (hero, badges, committed `docs/img/` screenshots, quick start) + repo description/homepage/topics | IN PROGRESS |
 
 ---
 
@@ -2553,6 +2554,51 @@ clean; only `:5173`/`:8090` left running. Artifacts
   miss); create/update/echo/drawer probes PASS. SDK test red→green independently
   confirmed (parent `0e22596` fails, `a7d7b43` passes). Gates 505 tests/51 files,
   lint 0, build 0, budgets PASS. O-19B → VERIFIED; T5 ticked.
+
+---
+
+### O-20 — Launch README + repo discovery (marketing-quality docs + screenshots) `Required`
+
+**Status:** FIXED @ `0a5c7a2` (pending push)
+
+**Verification**
+- README is a marketing-quality launch page: centered stages-mark hero, `# Docket`,
+  tagline **"The work board — track any job from order to done."**, one-sentence
+  pitch (self-hosted, single-container, instant, installable PWA for workshops /
+  makers / boutiques).
+- Badges: Docker CI workflow (`Build and Publish Docker Image`), static tests
+  count (no external test service), GHCR image, Unraid CA template link, PRs
+  welcome. License badge **only if a LICENSE file exists** (it does not in this
+  repo — must not invent one).
+- Screenshots section uses committed `docs/img/` images (relative paths):
+  `board-dark.png` + `board-light.png` (1440×1000, seeded board), `drawer-dark.png`
+  (photo + caption), `palette-dark.png` (query + highlighted results),
+  `phone-dark.png` (390×844), `offline-dark.png` (PWA offline badge). Each PNG
+  < 300 KB.
+- Features (swimlanes + drag/touch arrows, in-place editing + optimistic rollback,
+  manual Archive + 8s Undo + Restore, customer profiles + matching/auto-fill,
+  camera/clipboard photos + captions + lightbox, ⌘K search incl. archived,
+  installable PWA + offline shell, scoped realtime sync, dark/light TE theme,
+  single PocketBase container), Why Docket (one container, instant/offline, data
+  in one folder).
+- Quick start covers Unraid one-click (Apps → Docket), Docker `run` + compose, and
+  from-source dev (`npm ci`, `./pocketbase migrate up`/`serve`, `.env.local`,
+  `npm run dev`, `npm run seed`); phone install (PWA Android/desktop + iOS A2HS).
+- Still-true sections retained: **Security (V1)**, **Performance budgets**
+  (`spec/SPEC-perf.md` numbers), Docker/Unraid facts, compact **Development**,
+  **Specs & planning** (all module specs + `HANDOVER.md`). Stale "Current status
+  (Slice 1)" and the smoke checklist are removed. Footer credits React, Vite,
+  PocketBase and the industrial-catalogue intent.
+- Repo discovery: description, homepage, and topics (`self-hosted`, `workshop`,
+  `job-tracker`, `kanban`, `pocketbase`, `react`, `vite`, `pwa`, `unraid`,
+  `docker`) set on `akshaybhandare/Docket`.
+- No app/source changes, no `pb_data/` writes, no secrets; temp PB/Vite/preview
+  servers killed. `npm test && npm run lint && npm run build` green.
+
+**Thread**
+- `2026-12-06 [Code]` CLAIM O-20 — launch README (hero, badges, committed
+  screenshots, quick start) + repo description/homepage/topics; screenshots via
+  throwaway PB (`/tmp`) + cached Playwright headless shell; no app/source changes.
 
 ---
 
