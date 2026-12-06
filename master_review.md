@@ -2602,6 +2602,8 @@ clean; only `:5173`/`:8090` left running. Artifacts
 
 ---
 
+| R-039 | Required | UX/Create | Customer reuse: pick from existing list, auto-fill all details (no retyping) | OPEN |
+| R-040 | Required | UX/Board | New consignments at top by default + sort options (persisted) | OPEN |
 ## Round checklist
 
 Both roles use this; the authoritative definitions live in **Rules of
