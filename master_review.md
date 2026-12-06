@@ -2641,22 +2641,26 @@ clean; only `:5173`/`:8090` left running. Artifacts
 - File/line: `src/lib/stats.js`, `src/lib/api.js`, `src/fixtures/consignments.js`, `src/App.jsx`.
 - Ref: `7efd15e`
 
-| R-041 | Required | UX/Create | 200+ customers: no full-list dump on focus; button opens search-first picker | FIXED `ee6fd44` |
+| R-041 | Required | UX/Create | 200+ customers: no full-list dump on focus; button opens search-first picker | VERIFIED `ee6fd44` |
 
 ### R-041 — Search-first existing-customer picker `Required`
 
-**Status:** FIXED @ `ee6fd44`
+**Status:** VERIFIED @ `ee6fd44`
 **Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-06
 
 **Thread**
 - `2026-12-06 [Code]` CLAIM O-22 — R-041 search-first customer picker; TDD; will post FIXED @ <sha>.
 - `2026-12-06 [Code]` FIXED @ `ee6fd44` — removed the R-039 focus-dump; the empty customer field no longer opens a list and no longer triggers the customer fetch on focus. An "Add existing customer" button (44px, token-styled, `aria-haspopup="dialog"`) opens a search-first picker modal: search input auto-focused (`role=combobox`, "Search by name or phone"); empty query shows only the "Type a name or phone to search" hint; typing filters by name or phone; rendered results cap at 8 with a "Showing 8 of N — keep typing to narrow" footer; no match shows "No customers match “X”. Submitting this name will create a new customer." Selecting reuses the R-039 `chooseCustomer` path (name + phone + remembered profile verbatim + matched state, zero retyping); Escape closes only the picker and focus returns to the trigger; `useFocusTrap` traps Tab inside the picker. Lazy one-fetch-per-modal `listCustomers` cache kept; typeahead/ambiguous/Remember/new-customer paths unchanged.
 - Intentional behavior change: the old focus-opens-listbox behavior (R-039) is removed, per the R-041 request.
+- `2026-12-06 [Reviewer]` VERIFIED @ `ee6fd44` — independent repro (fixtures Vite :5293, own CDP/Chromium run): seeded 12 customers via the create flow; focusing the empty customer field renders **no picker/listbox/options**; the 44px `aria-haspopup="dialog"` trigger opens a dialog named "Add existing customer" with search auto-focused; empty query = hint only; `CUST-1` → **8 options** + "Showing 8 of 12 — keep typing to narrow"; `CUST-12` → 1 match, footer clears; `ZZZZ` → no-match/new-customer hint; ArrowDown+Enter selects CUST-01 → name/phone/profile **verbatim**, matched state, picker closes + modal stays + focus returns to trigger; Escape closes picker only; Tab/Shift+Tab trap; 0 console errors. Gates at HEAD `8692ecd` (source identical to `ee6fd44`): **526 tests / 53 files**, lint clean, build pass, budgets PASS. Axe wcag2a/aa+21a/aa: **dark 0 violations / 26 passes**, **light 0 violations / 26 passes** (1 incomplete `color-contrast` each: 228/71 nodes on pre-existing gradient/backdrop chrome). Artifacts `review-artifacts/r041/reviewer/`.
 
 **Evidence**
 - `npm test` @ `ee6fd44` → **526 passed** (53 files) · `npm run lint` clean · `npm run build` pass · `npm run check:budgets` PASS (initial JS 101.1 KB / CSS 10.2 KB; 9 lazy ≤6.9 KB, CreateModal 4.8 KB).
 - Would fail without fix: `src/components/CreateModal.picker.test.jsx` (no focus-dump + no fetch on focus, button opens focused search, empty-query hint only, typing filters, 8-cap footer, no-match/new-customer hint, select fills + closes + focus return, Arrow/Enter, Escape closes picker only, Tab trap, single cached fetch); `src/components/CreateModal.customers.test.jsx` keyboard order now includes the trigger.
 - Axe wcag2a/aa+21a/aa (cached headless Chromium, fixtures Vite on :5290, picker open with a matching customer): **dark 0 violations / 19 passes / 0 incomplete**, **light 0 violations / 19 passes / 0 incomplete**; screenshots `review-artifacts/r041/r041-{dark,light}-picker-open.png`, JSON `axe-r041-picker-{dark,light}.json`.
+- Reviewer independent gates @ `8692ecd` (source `git diff ee6fd44 HEAD -- src/` empty; HEAD docs-only): **526 passed** (53 files) · lint clean · build pass · `check:budgets` PASS (initial JS 101.1 KB / CSS 10.2 KB; 9 lazy, CreateModal 4.8 KB).
+- Reviewer independent browser spot (fixtures Vite :5293, own CDP/Chromium): 12 customers seeded via the create flow; empty-field focus → **no picker/listbox/options**; trigger 44px `aria-haspopup="dialog"`; search auto-focused; empty query hint only; `CUST-1` → **8 options** + "Showing 8 of 12 — keep typing to narrow"; `CUST-12` → 1 match, footer gone; `ZZZZ` → no-match/new-customer hint; ArrowDown+Enter selects CUST-01 → name/phone/profile **verbatim**, matched state, picker closes + modal stays + focus returns to trigger; Escape closes picker only; Tab/Shift+Tab trap; 0 console errors. Artifacts `review-artifacts/r041/reviewer/` (`spot-results.json`, `r041-{dark,light}-picker-open.png`; 40/40 checks).
+- Reviewer independent axe wcag2a/aa+21a/aa (picker open with 8 results): **dark 0 violations / 26 passes**, **light 0 violations / 26 passes**; each reports 1 incomplete `color-contrast` (228 dark / 71 light nodes) over the pre-existing gradient/backdrop chrome behind the dimmed modal — not a violation (same class noted in R-039). JSON `review-artifacts/r041/reviewer/axe-r041-picker-{dark,light}.json`.
 - File/line: `src/components/CreateModal.jsx` (picker state/handlers/dialog), `src/components/CreateModal.picker.test.jsx`, `src/components/CreateModal.customers.test.jsx`.
 - Ref: `ee6fd44`
 ## Round checklist
