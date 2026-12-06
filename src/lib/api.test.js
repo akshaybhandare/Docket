@@ -16,6 +16,7 @@ import {
   listOrderPhotos,
   mapConsignment,
   mapOrder,
+  photoUrl,
   removeOrderFromConsignment,
   removeOrderPhoto,
   reorderOrders,
@@ -31,6 +32,8 @@ import {
 
 const state = vi.hoisted(() => ({
   enabled: true,
+  pbEnabled: true,
+  baseURL: '/',
   consignmentsQuery: vi.fn(),
   consignmentsGetList: vi.fn(),
   consignmentsCreate: vi.fn(),
@@ -70,9 +73,24 @@ const {
   photosDelete,
 } = state
 
-vi.mock('../pocketbase', () => ({
-  canUsePocketBase: () => state.enabled,
-  pb: {
+vi.mock('../pocketbase', () => {
+  // Mirrors the PocketBase SDK's `buildURL`: an absolute base is used verbatim,
+  // a relative base (e.g. "/") resolves against the page origin. This is what
+  // keeps Docker's `VITE_POCKETBASE_URL=/` same-origin instead of `//api/...`.
+  const buildURL = (path) => {
+    const base = state.baseURL
+    const prefix = /^https?:\/\//.test(base)
+      ? base
+      : `${window.location.origin.replace(/\/$/, '')}${base}`
+    const root = prefix.endsWith('/') ? prefix : `${prefix}/`
+    return `${root}${path.replace(/^\//, '')}`
+  }
+
+  const client = {
+    get baseURL() {
+      return state.baseURL
+    },
+    buildURL,
     collection: (name) => {
       if (name === 'consignments') {
         return {
@@ -106,12 +124,21 @@ vi.mock('../pocketbase', () => ({
         create: ordersCreate,
       }
     },
-  },
-}))
+  }
+
+  return {
+    canUsePocketBase: () => state.enabled,
+    get pb() {
+      return state.pbEnabled ? client : null
+    },
+  }
+})
 
 beforeEach(() => {
   vi.clearAllMocks()
   state.enabled = true
+  state.pbEnabled = true
+  state.baseURL = '/'
   photosQuery.mockResolvedValue([])
 })
 
@@ -1313,5 +1340,47 @@ describe('reorderOrders (E3)', () => {
     state.enabled = false
     expect(await reorderOrders('c1', ['o1'])).toBeNull()
     expect(ordersUpdate).not.toHaveBeenCalled()
+  })
+})
+
+describe('photoUrl (R-042 same-origin photo URLs)', () => {
+  it('resolves a relative "/" base to a same-origin path, never protocol-relative', () => {
+    state.baseURL = '/'
+
+    const url = photoUrl('order_123', 'piece.jpg')
+
+    expect(url.startsWith('//api/')).toBe(false)
+    expect(url).toBe(`${window.location.origin}/api/files/orders/order_123/piece.jpg`)
+  })
+
+  it('keeps the 80x80 thumbnail query with a relative base', () => {
+    state.baseURL = '/'
+
+    expect(photoUrl('order_123', 'piece.jpg', true)).toBe(
+      `${window.location.origin}/api/files/orders/order_123/piece.jpg?thumb=80x80`
+    )
+  })
+
+  it('keeps an absolute base absolute and preserves the thumbnail query', () => {
+    state.baseURL = 'http://127.0.0.1:8090'
+
+    expect(photoUrl('order_123', 'piece.jpg', true)).toBe(
+      'http://127.0.0.1:8090/api/files/orders/order_123/piece.jpg?thumb=80x80'
+    )
+  })
+
+  it('URL-encodes the order id and filename path segments', () => {
+    state.baseURL = '/'
+
+    expect(photoUrl('order/1', 'piece 1.jpg')).toBe(
+      `${window.location.origin}/api/files/orders/order%2F1/piece%201.jpg`
+    )
+  })
+
+  it('returns null without PocketBase or without a filename', () => {
+    expect(photoUrl('order_123', '')).toBeNull()
+
+    state.pbEnabled = false
+    expect(photoUrl('order_123', 'piece.jpg')).toBeNull()
   })
 })

@@ -473,8 +473,11 @@ export async function getConsignmentDetail(id) {
 
 export function photoUrl(orderId, filename, thumb = false) {
   if (!pb || !filename) return null
-  const q = thumb ? '?thumb=80x80' : ''
-  return `${pb.baseURL}/api/files/orders/${orderId}/${filename}${q}`
+  // Build through the SDK so a relative base (`VITE_POCKETBASE_URL=/` in Docker)
+  // resolves against the page origin instead of producing `//api/files/...`.
+  const path = `/api/files/orders/${encodeURIComponent(orderId)}/${encodeURIComponent(filename)}`
+  const url = pb.buildURL(path)
+  return thumb ? `${url}?thumb=80x80` : url
 }
 
 export async function listOrderPhotos(orderId) {
