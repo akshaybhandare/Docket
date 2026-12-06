@@ -84,7 +84,7 @@ concurrent read (R-032 lesson).
 | O-13B | — | **VERIFIED** | code + reviewer | P4 `0470e6b` + P5 `df772cf` + fixes `09b48fb`/`0130e23`; 350 tests; axe 0; live smoke PASS |
 | R-034 | Optional | CLOSED (FYI) | coordinator | seed script ignores `.env` |
 | R-035 | Optional | VERIFIED | code + reviewer | `55569b0`; drawer focus wrap |
-| R-042 | Critical | FIXED | code | `48c7904`; `photoUrl` via `pb.buildURL` — same-origin under `VITE_POCKETBASE_URL=/` |
+| R-042 | Critical | VERIFIED | code + reviewer | `48c7904`; `photoUrl` via `pb.buildURL` — same-origin under `VITE_POCKETBASE_URL=/` |
 
 ---
 
@@ -559,3 +559,4 @@ Sources: `spec/SPEC-customers.md` (approved), `spec/capability-map.md`,
 - `2026-12-06 [Coordinator]` **R-042 (Critical) opened.** Diagnosis: Docker builds with `VITE_POCKETBASE_URL=/`, so `pb.baseURL = "/"`; `src/lib/api.js` `photoUrl()` returns `` `${pb.baseURL}/api/files/...` `` → `//api/files/...`, a protocol-relative URL the browser resolves to host `api` (broken image). Data/API work because the SDK's `buildURL()` resolves the relative base; only hand-built photo URLs break. Pure unit-level repro; app-only change (no Dockerfile change needed). **O-23 assigned → Code**; reviewer gate; then release v1.0.2 on Human approval.
 - `2026-12-06 [Code]` CLAIM R-042 — build photo URLs via `pb.buildURL()` (same-origin safe), TDD (`/` base → `/api/files/...`, not `//api/...`), gates; will post FIXED @ <sha>.
 - `2026-12-06 [Code]` FIXED R-042 @ `48c7904` — `photoUrl()` builds through `pb.buildURL('/api/files/orders/<id>/<file>')` + `?thumb=80x80`; `/` base → same-origin `origin/api/files/...` (never `//api/`), absolute base unchanged, id/filename encoded, null pb/filename preserved. Gates: **531 tests**, lint clean, build pass. TDD: 5 new `photoUrl` tests (3 red on the old template). Evidence in `master_review.md` R-042.
+- `2026-12-06 [Reviewer]` VERIFIED R-042 @ `48c7904` — note graph: fix `48c7904` (parent/pre-fix `db20497`), docs child `425d366`; real `pocketbase@0.29.0` repro (`new PocketBase('/')`: old `//api/files/...` host `api` → fixed same-origin `origin/api/files/...`; absolute base unchanged; thumb preserved; id/filename encoded; null guards intact); red→green in isolated worktree @ `db20497` **3 red → 91 pass**; HEAD gates **531 tests / 53 files**, lint 0, build 0; `VITE_POCKETBASE_URL=/` build has no `//api/files`; scope clean (no Dockerfile/VITE/pb_data/secrets). Not release-blocking. STOP.
