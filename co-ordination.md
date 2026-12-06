@@ -84,6 +84,7 @@ concurrent read (R-032 lesson).
 | O-13B | — | **VERIFIED** | code + reviewer | P4 `0470e6b` + P5 `df772cf` + fixes `09b48fb`/`0130e23`; 350 tests; axe 0; live smoke PASS |
 | R-034 | Optional | CLOSED (FYI) | coordinator | seed script ignores `.env` |
 | R-035 | Optional | VERIFIED | code + reviewer | `55569b0`; drawer focus wrap |
+| R-042 | Critical | FIXED | code | `48c7904`; `photoUrl` via `pb.buildURL` — same-origin under `VITE_POCKETBASE_URL=/` |
 
 ---
 
@@ -254,6 +255,25 @@ now the only blocker to O-7 sign-off.
   `review-artifacts/theme/v2/`.
 - Commit `feat(R-025): catalogue-editorial light theme` (P0 + P1 may be two
   commits); reply `FIXED R-025 @ <ref>` with applied/deferred list + gate counts.
+
+### O-23 · HOTFIX R-042 (Critical) — Docker photos broken — **Code**
+
+Human: photos in Docker show as `?`/corrupted. Fix now, no scope creep.
+
+- **Root cause:** Docker builds with `VITE_POCKETBASE_URL=/` → `pb.baseURL === "/"`.
+  `photoUrl()` in `src/lib/api.js` template-builds `` `${pb.baseURL}/api/files/...` ``
+  → `//api/files/...` (protocol-relative → host `api`), so every `<img>` breaks.
+  API calls are fine because the PocketBase SDK's `buildURL()` resolves the
+  relative base against the page origin.
+- **Fix:** build the file URL through `pb.buildURL(...)` (or `pb.files.getURL`)
+  so a relative `/` base resolves to the same origin. Keep the `?thumb=80x80`
+  behavior; keep `null` for missing pb/filename. URL-encode id + filename. Do
+  **not** change the Dockerfile or drop `VITE_POCKETBASE_URL=/`.
+- **TDD:** new `photoUrl` tests with a mocked pb: base `/` → starts with
+  `/api/files/orders/<id>/<file>` (or the jsdom origin + path) and **never**
+  `//api/`; absolute base unchanged; thumb query preserved; null cases.
+- Gates + commit `fix(R-042): same-origin photo URLs in Docker`; reply
+  `FIXED R-042 @ <ref>` with counts. Reviewer gate before release.
 
 ### O-12 · R1 Editing — **Code** (Human-approved spec + plan)
 
@@ -535,3 +555,7 @@ Sources: `spec/SPEC-customers.md` (approved), `spec/capability-map.md`,
 - `2026-12-06 [Reviewer]` VERIFIED R-041 @ `ee6fd44` — independent repro (fixtures :5293): 12 seeded via create flow; empty-field focus no list/picker; 44px trigger opens auto-focused search dialog; "CUST-1" → 8 options + "Showing 8 of 12"; CUST-12 → 1; ArrowDown+Enter fills name/phone/profile verbatim + matched, closes picker, focus returns; Escape picker-only; Tab trap; axe dark 0/26 + light 0/26 (1 incomplete contrast each); gates 526/53, lint, build, budgets PASS; artifacts `review-artifacts/r041/reviewer/`. STOP.
 - `2026-12-06 [Human]` R-041 approved — "done"; v1.0.1 requested.
 - `2026-12-06 [Coordinator]` **v1.0.1 released.** Tag pushed; CI built `ghcr.io/akshaybhandare/docket:v1.0.1` (amd64+arm64, success); GitHub Release published. R-039/R-040/R-041 shipped in the versioned image.
+- `2026-12-06 [Human]` HOTFIX: in Docker, photos render as `?` / corrupted. Fix immediately.
+- `2026-12-06 [Coordinator]` **R-042 (Critical) opened.** Diagnosis: Docker builds with `VITE_POCKETBASE_URL=/`, so `pb.baseURL = "/"`; `src/lib/api.js` `photoUrl()` returns `` `${pb.baseURL}/api/files/...` `` → `//api/files/...`, a protocol-relative URL the browser resolves to host `api` (broken image). Data/API work because the SDK's `buildURL()` resolves the relative base; only hand-built photo URLs break. Pure unit-level repro; app-only change (no Dockerfile change needed). **O-23 assigned → Code**; reviewer gate; then release v1.0.2 on Human approval.
+- `2026-12-06 [Code]` CLAIM R-042 — build photo URLs via `pb.buildURL()` (same-origin safe), TDD (`/` base → `/api/files/...`, not `//api/...`), gates; will post FIXED @ <sha>.
+- `2026-12-06 [Code]` FIXED R-042 @ `48c7904` — `photoUrl()` builds through `pb.buildURL('/api/files/orders/<id>/<file>')` + `?thumb=80x80`; `/` base → same-origin `origin/api/files/...` (never `//api/`), absolute base unchanged, id/filename encoded, null pb/filename preserved. Gates: **531 tests**, lint clean, build pass. TDD: 5 new `photoUrl` tests (3 red on the old template). Evidence in `master_review.md` R-042.

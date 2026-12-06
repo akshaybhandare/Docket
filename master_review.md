@@ -93,6 +93,7 @@ reproducing the fix.
 | O-19A | Required | Perf | R2 Perf budgets (T1 `scripts/check-bundles.mjs` + `npm run check:budgets`) + lazy chunks (T2 drawer/modals/archive/palette) | VERIFIED `801e813` (T1 `498fd76` + T2) |
 | O-19B | Required | Perf | R2 Perf paging (T3 archive 50/Load more + page-aware search deep-links) + scoped realtime (T4 view-bound subscriptions, drawer orders, echo suppression, reconnect refresh) | VERIFIED `c25d286` (T3 reopen-fix `4417773`; T4 swap fix `c25d286`) |
 | O-20 | Required | Docs/Launch | Launch README (hero, badges, committed `docs/img/` screenshots, quick start) + repo description/homepage/topics | IN PROGRESS |
+| R-042 | Critical | Ops/Deploy | Docker: photos render broken (`//api/files/...` protocol-relative URL from `VITE_POCKETBASE_URL=/`) | FIXED `48c7904` |
 
 ---
 
@@ -2663,6 +2664,51 @@ clean; only `:5173`/`:8090` left running. Artifacts
 - Reviewer independent axe wcag2a/aa+21a/aa (picker open with 8 results): **dark 0 violations / 26 passes**, **light 0 violations / 26 passes**; each reports 1 incomplete `color-contrast` (228 dark / 71 light nodes) over the pre-existing gradient/backdrop chrome behind the dimmed modal — not a violation (same class noted in R-039). JSON `review-artifacts/r041/reviewer/axe-r041-picker-{dark,light}.json`.
 - File/line: `src/components/CreateModal.jsx` (picker state/handlers/dialog), `src/components/CreateModal.picker.test.jsx`, `src/components/CreateModal.customers.test.jsx`.
 - Ref: `ee6fd44`
+
+| R-042 | Critical | Ops/Deploy | Docker: photos render broken (`//api/files/...` protocol-relative URL from `VITE_POCKETBASE_URL=/`) | FIXED `48c7904` |
+
+### R-042 — Docker photos render as `?` / broken images `Critical`
+
+**Status:** FIXED
+**Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-06
+
+**Thread**
+- `2026-12-06 [Human]` HOTFIX report: in Docker, images show as `?` / corrupted; fix immediately.
+- `2026-12-06 [Coordinator]` diagnosis: Docker builds `VITE_POCKETBASE_URL=/` → `pb.baseURL === "/"`; `photoUrl()` returns `` `${pb.baseURL}/api/files/...` `` → `//api/files/...`, which the browser resolves as a protocol-relative URL to host `api`. API calls still work because the PocketBase SDK's `buildURL()` resolves the relative base against the page origin. App-only fix (no Dockerfile change).
+- `2026-12-06 [Code]` CLAIM O-23 / R-042 — build `photoUrl` via `pb.buildURL()`, TDD around a `/` base; will post FIXED @ <ref>.
+- `2026-12-06 [Code]` FIXED @ `48c7904` — `photoUrl()` now builds `pb.buildURL(\`/api/files/orders/${encodeURIComponent(orderId)}/${encodeURIComponent(filename)}\`)` and appends `?thumb=80x80` when requested. Base `/` resolves same-origin (`origin + /api/files/...`, never `//api/`); absolute bases behave as before; null guards kept. 5 new `photoUrl` tests (3 red on the old template string).
+
+**Evidence**
+- Command: `npm test` → **531 passed** (53 files) · `npm run lint` clean · `npm run build` pass
+- Would fail without fix: `src/lib/api.test.js` → `photoUrl (R-042 same-origin photo URLs)` — with `pb.baseURL = "/"` the old template returned `//api/files/...`; new code returns `${window.location.origin}/api/files/...`; also covers absolute base, thumb query, URL-encoded id/filename, and null pb/filename.
+- File/line: `src/lib/api.js:474-481` (`photoUrl`), `src/lib/api.test.js` (`photoUrl` describe block).
+- Ref: `48c7904`
+
+**Location:** `src/lib/api.js:474-478` (`photoUrl`)
+
+```js
+export function photoUrl(orderId, filename, thumb = false) {
+  if (!pb || !filename) return null
+  const q = thumb ? '?thumb=80x80' : ''
+  return `${pb.baseURL}/api/files/orders/${orderId}/${filename}${q}`
+}
+```
+
+With `pb.baseURL === "/"` this yields `//api/files/...` (scheme-relative → host
+`api`), so every board thumbnail, drawer photo, and lightbox image fails to load
+in the Docker/Unraid image. Reproduced by constructing `new PocketBase('/')` →
+`baseURL === "/"`.
+
+**Fix:** derive the URL via `pb.buildURL(...)` (or `pb.files.getURL(...)`) so the
+relative base resolves against `window.location.origin`; preserve the thumb
+query, null guards, and encode id/filename. Do not change the Dockerfile's
+`VITE_POCKETBASE_URL=/`.
+
+**Verification:** unit test with a `/` base → URL starts with `/api/files/...`
+(or the jsdom origin + `/api/...`) and never `//api/`; absolute-base behavior
+unchanged; thumbnail query preserved. Manual: Docker/Unraid board thumbnail,
+drawer photo, and lightbox all load.
+
 ## Round checklist
 
 Both roles use this; the authoritative definitions live in **Rules of
