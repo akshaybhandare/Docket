@@ -17,6 +17,7 @@ vi.mock('./lib/api', () => ({
   listActiveConsignments: vi.fn(async () => []),
   listUnassignedOrders: vi.fn(async () => []),
   countArchivedConsignments: vi.fn(async () => 0),
+  listCustomers: vi.fn(async () => []),
   findCustomer: state.findCustomer,
   createCustomer: state.createCustomer,
   updateCustomerProfile: state.updateCustomerProfile,

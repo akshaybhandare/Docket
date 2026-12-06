@@ -495,6 +495,14 @@ export default function App() {
     []
   )
 
+  // R-039: existing-customer list for the create modal, reusing the same
+  // fixtures session store the typeahead matches against. PocketBase reads go
+  // through `api.listCustomers` (shared `customers-search-list` request key).
+  const listCustomerOptions = useCallback(() => {
+    if (pbConfigured) return api.listCustomers()
+    return Promise.resolve(localCustomers.current)
+  }, [])
+
   const visible = useMemo(() => filterAndSort(consignments, filter), [consignments, filter])
   const summary = useMemo(() => getKpiSummary(consignments), [consignments])
   const archivedTotal = pbConfigured
@@ -1626,6 +1634,7 @@ export default function App() {
             allowPhotos={pbConfigured}
             submitting={submitting}
             lookupCustomer={lookupCustomer}
+            listCustomers={listCustomerOptions}
           />
         </Suspense>
       )}

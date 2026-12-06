@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, Plus, X } from 'lucide-react'
 import { diffDays, todayIso } from '../lib/dates'
-import { findCustomer } from '../lib/api'
+import { findCustomer, listCustomers } from '../lib/api'
 import { useFocusTrap } from '../lib/useFocusTrap'
 import { CustomerSections } from './CustomerSections'
 import { DropZone } from './DropZone'
@@ -13,6 +13,10 @@ function defaultDeadline() {
 }
 
 const defaultLookup = (query) => findCustomer(query)
+const defaultListCustomers = () => listCustomers()
+
+const PICKER_ID = 'create-customer-listbox'
+const pickerOptionId = (index) => `${PICKER_ID}-opt-${index}`
 
 let rowKey = 0
 function blankRow() {
@@ -25,6 +29,7 @@ export function CreateModal({
   allowPhotos = false,
   submitting = false,
   lookupCustomer = defaultLookup,
+  listCustomers = defaultListCustomers,
   lookupDebounceMs = 250,
   initialCustomer = null,
 }) {
@@ -50,6 +55,13 @@ export function CreateModal({
   const [profileEditing, setProfileEditing] = useState(false)
   const [rememberProfile, setRememberProfile] = useState(false)
   const [error, setError] = useState('')
+  // R-039: the existing-customer picker. The list is loaded lazily on first
+  // open and cached for the lifetime of this modal (one fetch per session).
+  const [customers, setCustomers] = useState([])
+  const [customersLoading, setCustomersLoading] = useState(false)
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [pickerActive, setPickerActive] = useState(-1)
+  const customersLoadedRef = useRef(false)
   const customerRef = useRef(null)
   const matchedIdRef = useRef(initial?.id ?? null)
   const profileSourceRef = useRef(initial?.profileText ? 'remembered' : null)
@@ -71,6 +83,33 @@ export function CreateModal({
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose, submitting])
+
+  const filteredCustomers = useMemo(() => {
+    const nameQuery = customer.trim().toLowerCase()
+    const phoneQuery = phone.replace(/\D/g, '')
+    if (!nameQuery && !phoneQuery) return customers
+    return customers.filter((c) => {
+      if (nameQuery && !String(c.name ?? '').toLowerCase().includes(nameQuery)) return false
+      if (phoneQuery && !String(c.phone ?? '').replace(/\D/g, '').includes(phoneQuery)) return false
+      return true
+    })
+  }, [customers, customer, phone])
+
+  const loadCustomers = useCallback(() => {
+    if (customersLoadedRef.current) return
+    customersLoadedRef.current = true
+    setCustomersLoading(true)
+    Promise.resolve(listCustomers())
+      .then((list) => setCustomers(Array.isArray(list) ? list : []))
+      .catch(() => setCustomers([]))
+      .finally(() => setCustomersLoading(false))
+  }, [listCustomers])
+
+  function openPicker() {
+    setPickerOpen(true)
+    setPickerActive(-1)
+    loadCustomers()
+  }
 
   const clearRememberedProfile = useCallback(() => {
     if (profileSourceRef.current !== 'remembered') return
@@ -181,11 +220,13 @@ export function CreateModal({
 
   function handleCustomerChange(value) {
     setCustomer(value)
+    setPickerActive(-1)
     resetMatchOnQueryChange()
   }
 
   function handlePhoneChange(value) {
     setPhone(value)
+    setPickerActive(-1)
     resetMatchOnQueryChange()
   }
 
@@ -205,6 +246,63 @@ export function CreateModal({
     setRememberProfile(false)
     setMatchList([])
     setLookupStatus('matched')
+  }
+
+  // R-039: picking a saved customer is the zero-typing path. It copies the
+  // record verbatim (name, phone, remembered profile) and marks it matched.
+  function chooseCustomer(record) {
+    if (!record) return
+    lookupSeqRef.current += 1
+    skipLookupRef.current = true
+    matchedIdRef.current = record.id
+    profileSourceRef.current = 'remembered'
+    setCustomer(record.name ?? '')
+    setPhone(record.phone ?? '')
+    setMatchedCustomer(record)
+    setProfileText(record.profileText ?? '')
+    setProfileEditing(false)
+    setRememberProfile(false)
+    setMatchList([])
+    setLookupStatus('matched')
+    setPickerOpen(false)
+    setPickerActive(-1)
+  }
+
+  function handleCustomerKeyDown(e) {
+    if (e.key === 'Escape') {
+      if (pickerOpen) {
+        e.preventDefault()
+        e.stopPropagation()
+        setPickerOpen(false)
+        setPickerActive(-1)
+      }
+      return
+    }
+
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!pickerOpen) {
+        e.preventDefault()
+        openPicker()
+        return
+      }
+      if (filteredCustomers.length === 0) return
+      e.preventDefault()
+      setPickerActive((prev) => {
+        if (e.key === 'ArrowDown') {
+          return prev < 0 ? 0 : Math.min(prev + 1, filteredCustomers.length - 1)
+        }
+        return prev <= 0 ? filteredCustomers.length - 1 : prev - 1
+      })
+      return
+    }
+
+    if (e.key === 'Enter' && pickerOpen && pickerActive >= 0) {
+      const picked = filteredCustomers[pickerActive]
+      if (picked) {
+        e.preventDefault()
+        chooseCustomer(picked)
+      }
+    }
   }
 
   function useNewCustomer() {
@@ -296,6 +394,17 @@ export function CreateModal({
                 type="text"
                 value={customer}
                 onChange={(e) => handleCustomerChange(e.target.value)}
+                onFocus={() => {
+                  if (!customer.trim()) openPicker()
+                }}
+                onKeyDown={handleCustomerKeyDown}
+                role="combobox"
+                aria-expanded={pickerOpen}
+                aria-controls={pickerOpen ? PICKER_ID : undefined}
+                aria-autocomplete="list"
+                aria-activedescendant={
+                  pickerOpen && pickerActive >= 0 ? pickerOptionId(pickerActive) : undefined
+                }
                 placeholder="e.g., Rhea Malhotra"
                 className={inputClass}
               />
@@ -326,6 +435,51 @@ export function CreateModal({
               />
             </label>
           </div>
+
+          {pickerOpen && (
+            <div
+              id={PICKER_ID}
+              data-testid="customer-listbox"
+              className="border hairline bg-obsidian/70 p-2"
+            >
+              {customersLoading ? (
+                <p role="status" className="m-0 px-2 py-1.5 text-[11px] font-mono uppercase tracking-[0.14em] text-stone">
+                  Loading customers…
+                </p>
+              ) : filteredCustomers.length === 0 ? (
+                <p className="m-0 px-2 py-1.5 text-[11px] font-mono uppercase tracking-[0.14em] text-stone">
+                  {customer.trim() || phone.trim() ? 'No saved customers match' : 'No saved customers yet'}
+                </p>
+              ) : (
+                <ul
+                  role="listbox"
+                  aria-label="Existing customers"
+                  className="max-h-56 overflow-y-auto list-none m-0 p-0 space-y-1"
+                >
+                  {filteredCustomers.map((record, index) => (
+                    <li
+                      key={record.id}
+                      id={pickerOptionId(index)}
+                      role="option"
+                      aria-selected={pickerActive === index}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => chooseCustomer(record)}
+                      className={`flex cursor-pointer items-baseline justify-between gap-3 border px-3 py-2 text-xs transition-colors ${
+                        pickerActive === index
+                          ? 'border-terracotta/60 bg-elevated text-ivory'
+                          : 'border-transparent text-ivory hover:border-terracotta/60'
+                      }`}
+                    >
+                      <span className="font-medium">{record.name}</span>
+                      {record.phone ? (
+                        <span className="font-mono text-[11px] text-stone">{record.phone}</span>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
 
           {lookupStatus === 'loading' && (
             <p role="status" className="text-[11px] font-mono uppercase tracking-[0.14em] text-stone m-0">
