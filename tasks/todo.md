@@ -435,4 +435,7 @@ Decisions (Human-approved defaults): scoped realtime built now; archive pages of
   - Reviewer 2026-12-06 @ `4417773`: evidence produced in `review-artifacts/slice2/perf/` — paging, deep-link, pixel-diff (max 0.0174%), axe 0, gates/budgets green; **blocked** by realtime view-swap regression (O-19B REOPENED, R-038). T5 stays open until T4 fix lands.
 
 ### Checkpoint: Complete (R2 Perf)
-- [x] Spec success criteria 1–8 met (T5 evidence + R-038 live recheck: swap 513 ms; budgets PASS); ready for Human review — **R2 closes on sign-off**
+- [x] Spec success criteria 1–8 met (T5 evidence + R-038 live recheck: swap 513 ms; budgets PASS); **Human sign-off 2026-12-06** ("approve")
+
+### Checkpoint: R2 complete
+- [x] **R2 FIND & FIELD CLOSED 2026-12-06** — Search ✅ · Responsive ✅ (phone-only) · PWA ✅ · Perf ✅. **Slice 2 capability map fully delivered.**
