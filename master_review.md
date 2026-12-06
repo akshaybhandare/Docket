@@ -2602,8 +2602,42 @@ clean; only `:5173`/`:8090` left running. Artifacts
 
 ---
 
-| R-039 | Required | UX/Create | Customer reuse: pick from existing list, auto-fill all details (no retyping) | OPEN |
-| R-040 | Required | UX/Board | New consignments at top by default + sort options (persisted) | OPEN |
+| R-039 | Required | UX/Create | Customer reuse: pick from existing list, auto-fill all details (no retyping) | FIXED `0e2c5aa` |
+| R-040 | Required | UX/Board | New consignments at top by default + sort options (persisted) | FIXED `7efd15e` |
+
+### R-039 — Customer reuse: pick from existing list, auto-fill `Required`
+
+**Status:** FIXED @ `0e2c5aa`
+**Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-06
+
+**Thread**
+- `2026-12-06 [Code]` CLAIM O-21 — R-039 customer picker + R-040 board sort; TDD; will post FIXED @ <sha>.
+- `2026-12-06 [Code]` FIXED @ `0e2c5aa` — empty customer field on focus opens a saved-customer listbox (lazy one fetch per modal via `api.listCustomers`, shared `customers-search-list` key). Pick copies name + phone + remembered profile verbatim and sets matched state; typing narrows; Arrow/Enter/Escape keyboard; combobox/listbox/option ARIA. Existing typeahead/ambiguous/Remember/new-customer paths unchanged.
+
+**Evidence**
+- `npm test` @ `0e2c5aa` → **511 passed** (52 files) · lint clean · build pass; combined O-21 HEAD → **522 passed** (53 files) / lint / build / `check:budgets` PASS (101.1 KB initial JS).
+- Would fail without fix: `src/components/CreateModal.picker.test.jsx` (all-customers on focus, zero-typing fill, narrowing, keyboard select, Escape, single fetch).
+- Axe wcag2a/aa+21a/aa: light/dark board + create picker (empty and with options) = **0 violations**; screenshots `review-artifacts/r039-r040/`.
+- File/line: `src/components/CreateModal.jsx` (picker state/handlers/render), `src/App.jsx` (`listCustomerOptions`), `src/App.customers.test.jsx`, `src/App.optimistic.test.jsx`.
+- Ref: `0e2c5aa`
+
+### R-040 — New consignments at top + sort options `Required`
+
+**Status:** FIXED @ `7efd15e`
+**Owner:** implementer (deepseek-v4.1-flash) · **Claimed:** 2026-12-06
+
+**Thread**
+- `2026-12-06 [Code]` CLAIM O-21 — R-039 customer picker + R-040 board sort; TDD; will post FIXED @ <sha>.
+- `2026-12-06 [Code]` FIXED @ `7efd15e` — `mapConsignment.created`; fixture `created` (descending, demo order preserved) + fixture-create stamp; pure `sortNewest`/`sortDueDate`/`sortCustomer`; `filterAndSort` takes `sortMode` (default `newest`); Board header select (Newest first default / Due date first / Customer A–Z) persisted in `localStorage['docket.boardSort']`, re-sorts in memory without refetch.
+- Lane interpretation: `Board.jsx` renders one swimlane **row per consignment** with fixed Yet to Start → In Progress → Finished columns inside each row (it does not group consignments by status lane), so sort applies to the consignment row order; the lane column order within each row is unchanged.
+
+**Evidence**
+- `npm test` → **522 passed** (53 files) · `npm run lint` clean · `npm run build` pass · `npm run check:budgets` PASS (initial JS 101.1 KB / CSS 10.2 KB; 9 lazy ≤6.9 KB).
+- Would fail without fix: `src/App.boardSort.test.jsx` (default newest, switch + persistence, filters under each sort); `src/lib/stats.test.js` (three sort variants); `src/lib/api.test.js` (`created` mapping).
+- Axe wcag2a/aa+21a/aa: light/dark board (sort control) = **0 violations**.
+- File/line: `src/lib/stats.js`, `src/lib/api.js`, `src/fixtures/consignments.js`, `src/App.jsx`.
+- Ref: `7efd15e`
+
 ## Round checklist
 
 Both roles use this; the authoritative definitions live in **Rules of

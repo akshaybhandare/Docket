@@ -525,3 +525,5 @@ Sources: `spec/SPEC-customers.md` (approved), `spec/capability-map.md`,
 - `2026-12-06 [Coordinator]` FIXED O-20 — launch README (hero, badges, 7 committed screenshots, quick start) + MIT LICENSE (matches PoopiePay/unraid-slip) + repo discovery. Commit `0a5c7a2`, pushed.
 - `2026-12-06 [Human]` Two UX fixes requested: **R-039** — reusing a customer requires retyping to trigger matching; want to select an existing customer from a list and have all details (name, phone, remembered profile) auto-fill. **R-040** — newly created consignments should appear at the top; add board sort options.
 - `2026-12-06 [Coordinator]` **O-21 assigned**: fix R-039 (customer picker with full auto-fill) + R-040 (board sort: Newest first default + options, persisted). TDD; reviewer gate; Human eyeball after.
+- `2026-12-06 [Code]` CLAIM O-21 — R-039 customer picker + R-040 board sort; TDD; will post FIXED @ <sha>.
+- `2026-12-06 [Code]` FIXED O-21 @ `7efd15e` (R-039 `0e2c5aa`, R-040 `7efd15e`) — gates: 522 tests, lint clean, build pass; check:budgets PASS.
