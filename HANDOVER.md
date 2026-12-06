@@ -248,3 +248,29 @@ npm run seed
 - **GitHub repo renamed:** `akshaybhandare/StitchTracker` → **`akshaybhandare/Docket`**
   (https://github.com/akshaybhandare/Docket). Local `origin` updated to the new
   URL; old links redirect automatically.
+
+---
+
+## 9. Slice 2 complete (2026-12-06)
+
+**The full Slice 2 capability map is delivered and Human-signed off.**
+
+| Release | Modules |
+|---|---|
+| **R1 Workshop essentials** ✅ | Customers · Lifecycle · Editing · Media (Measurements — WONTFIX, free-form text stays) |
+| **R2 Find & field** ✅ | Search (⌘K palette) · Responsive (phone-only) · PWA (installable, offline shell, scoped realtime) · Perf (CI budgets, lazy chunks, archive paging, realtime) |
+
+**Final state:** 505 tests / 51 files · lint clean · build pass · bundle budgets PASS
+(initial JS 100.6 KB gzip / CSS 10.2 KB / 9 lazy chunks ≤ 6.9 KB) · axe 0 both
+themes across all modules · dark default preserved · Unraid one-click deploy
+live (`ghcr.io/akshaybhandare/docket`, public).
+
+**Deferred by design (open for future work):** auth/multi-user (LAN/Tailscale
+trusted V1), tablet-specific layouts (removed from scope), offline write queue,
+measurement templates, virtualization (revisit only if jank at ≥500 rows),
+native install on iOS is manual (A2HS).
+
+**Live services:** app http://localhost:5173 · PB http://127.0.0.1:8090 (all
+7 migrations applied). GitHub: https://github.com/akshaybhandare/Docket
+(private→public, GHCR public). Unraid CA template:
+`raw.githubusercontent.com/akshaybhandare/unraid-slip/main/templates/docket.xml`.
