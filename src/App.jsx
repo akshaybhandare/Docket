@@ -56,6 +56,25 @@ const FILTERS = [
   { id: 'ready', label: 'Ready for Pickup' },
 ]
 
+// R-040: board sort. Newest first is the default; the choice persists locally
+// and never triggers a refetch — the visible list is re-sorted in memory.
+const SORT_OPTIONS = [
+  { id: 'newest', label: 'Newest first' },
+  { id: 'due-date', label: 'Due date first' },
+  { id: 'customer', label: 'Customer A–Z' },
+]
+const SORT_STORAGE_KEY = 'docket.boardSort'
+const DEFAULT_SORT = 'newest'
+
+function loadBoardSort() {
+  try {
+    const stored = localStorage.getItem(SORT_STORAGE_KEY)
+    return SORT_OPTIONS.some((option) => option.id === stored) ? stored : DEFAULT_SORT
+  } catch {
+    return DEFAULT_SORT
+  }
+}
+
 const pillBase =
   'px-3.5 py-1.5 rounded-full text-xs font-medium transition-all border cursor-pointer'
 const pillActive = 'bg-ivory text-obsidian border-ivory shadow-sm'
@@ -140,6 +159,7 @@ export default function App() {
   const [archivedCount, setArchivedCount] = useState(null)
   const [archiveReload, setArchiveReload] = useState(0)
   const [filter, setFilter] = useState('all')
+  const [boardSort, setBoardSort] = useState(loadBoardSort)
   const [collapsedIds, setCollapsedIds] = useState(() => new Set())
   const [drag, setDrag] = useState(null)
   const [overZone, setOverZone] = useState(null)
@@ -503,7 +523,18 @@ export default function App() {
     return Promise.resolve(localCustomers.current)
   }, [])
 
-  const visible = useMemo(() => filterAndSort(consignments, filter), [consignments, filter])
+  useEffect(() => {
+    try {
+      localStorage.setItem(SORT_STORAGE_KEY, boardSort)
+    } catch {
+      // Storage may be unavailable (private mode); sorting still works.
+    }
+  }, [boardSort])
+
+  const visible = useMemo(
+    () => filterAndSort(consignments, filter, undefined, boardSort),
+    [consignments, filter, boardSort]
+  )
   const summary = useMemo(() => getKpiSummary(consignments), [consignments])
   const archivedTotal = pbConfigured
     ? archivedCount
@@ -1002,6 +1033,7 @@ export default function App() {
         const created = {
           id,
           customer: payload.customer,
+          created: new Date().toISOString(),
           customerRecord: customerId,
           profileText,
           consignmentText,
@@ -1536,6 +1568,26 @@ export default function App() {
                     </button>
                   ))}
                 </div>
+              )}
+
+              {view === 'board' && (
+                <label className="sort-control inline-flex items-center gap-2">
+                  <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-stone">
+                    Sort
+                  </span>
+                  <select
+                    aria-label="Sort consignments"
+                    value={boardSort}
+                    onChange={(e) => setBoardSort(e.target.value)}
+                    className="min-h-11 rounded-none border hairline bg-charcoal px-3 py-2 text-xs font-mono uppercase tracking-[0.12em] text-ivory focus:outline-none focus:border-terracotta/60 transition-colors"
+                  >
+                    {SORT_OPTIONS.map((option) => (
+                      <option key={option.id} value={option.id}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               )}
             </div>
 

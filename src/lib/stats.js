@@ -26,7 +26,43 @@ export function getConsignmentStats(consignment, baseIso = todayIso()) {
   return { total, finished, inProgress, yetToStart, isReady, isOverdue, isDueSoon, days }
 }
 
-export function filterAndSort(consignments, filter, baseIso = todayIso()) {
+function createdValue(consignment) {
+  return String(consignment?.created ?? '')
+}
+
+export function sortNewest(consignments) {
+  return [...consignments].sort((a, b) => {
+    const ac = createdValue(a)
+    const bc = createdValue(b)
+    if (ac !== bc) return ac < bc ? 1 : -1
+    return String(a.id).localeCompare(String(b.id))
+  })
+}
+
+export function sortDueDate(consignments, filter = 'all', baseIso = todayIso()) {
+  return [...consignments].sort((a, b) => {
+    if (filter === 'all') {
+      const sa = getConsignmentStats(a, baseIso)
+      const sb = getConsignmentStats(b, baseIso)
+      if (sa.isReady !== sb.isReady) return sa.isReady ? 1 : -1
+    }
+    return diffDays(a.deadline, baseIso) - diffDays(b.deadline, baseIso)
+  })
+}
+
+export function sortCustomer(consignments) {
+  return [...consignments].sort((a, b) => {
+    const an = String(a.customer ?? '').toLowerCase()
+    const bn = String(b.customer ?? '').toLowerCase()
+    if (an !== bn) return an < bn ? -1 : 1
+    const ac = createdValue(a)
+    const bc = createdValue(b)
+    if (ac !== bc) return ac < bc ? 1 : -1
+    return String(a.id).localeCompare(String(b.id))
+  })
+}
+
+export function filterAndSort(consignments, filter, baseIso = todayIso(), sortMode = 'newest') {
   const active = consignments.filter((c) => !c.archived)
 
   const filtered = active.filter((c) => {
@@ -37,14 +73,9 @@ export function filterAndSort(consignments, filter, baseIso = todayIso()) {
     return true
   })
 
-  return filtered.sort((a, b) => {
-    if (filter === 'all') {
-      const sa = getConsignmentStats(a, baseIso)
-      const sb = getConsignmentStats(b, baseIso)
-      if (sa.isReady !== sb.isReady) return sa.isReady ? 1 : -1
-    }
-    return diffDays(a.deadline, baseIso) - diffDays(b.deadline, baseIso)
-  })
+  if (sortMode === 'due-date') return sortDueDate(filtered, filter, baseIso)
+  if (sortMode === 'customer') return sortCustomer(filtered)
+  return sortNewest(filtered)
 }
 
 export function getKpiSummary(consignments, baseIso = todayIso()) {

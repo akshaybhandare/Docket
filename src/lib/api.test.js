@@ -181,6 +181,12 @@ describe('mapConsignment', () => {
   it('returns an empty order list when nothing matches', () => {
     expect(mapConsignment(consignment, []).orders).toEqual([])
   })
+
+  it('maps the PocketBase created timestamp for newest-first sorting', () => {
+    const mapped = mapConsignment({ ...consignment, created: '2026-12-05 10:00:00.000Z' }, [])
+    expect(mapped.created).toBe('2026-12-05 10:00:00.000Z')
+    expect(mapConsignment(consignment, []).created).toBeNull()
+  })
 })
 
 describe('listActiveConsignments (query shape)', () => {

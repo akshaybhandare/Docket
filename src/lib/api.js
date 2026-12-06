@@ -85,6 +85,7 @@ export function mapConsignment(c, orders) {
   return {
     id: c.id,
     customer: c.customer,
+    created: c.created ?? null,
     customerRecord: relationId(c.customerRecord),
     profileText: c.profileText ?? '',
     consignmentText: c.consignmentText ?? '',

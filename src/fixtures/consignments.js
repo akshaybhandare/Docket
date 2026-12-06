@@ -11,6 +11,7 @@ export function getFixtures() {
     {
       id: 'AT-101',
       customer: 'Meera Kapoor',
+      created: '2026-12-05T12:00:00.000Z',
       deadline: offset(-3),
       archived: false,
       orders: [
@@ -33,6 +34,7 @@ export function getFixtures() {
     {
       id: 'AT-102',
       customer: 'Rhea Malhotra',
+      created: '2026-12-04T12:00:00.000Z',
       deadline: offset(2),
       archived: false,
       orders: [
@@ -48,6 +50,7 @@ export function getFixtures() {
     {
       id: 'AT-103',
       customer: 'Ayesha Rahman',
+      created: '2026-12-03T12:00:00.000Z',
       deadline: offset(7),
       archived: false,
       orders: [
@@ -58,6 +61,7 @@ export function getFixtures() {
     {
       id: 'AT-104',
       customer: 'Devika Nair',
+      created: '2026-12-02T12:00:00.000Z',
       deadline: offset(13),
       archived: false,
       orders: [

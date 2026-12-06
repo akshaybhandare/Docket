@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest'
-import { getConsignmentStats, filterAndSort, getKpiSummary } from './stats'
+import {
+  getConsignmentStats,
+  filterAndSort,
+  getKpiSummary,
+  sortCustomer,
+  sortDueDate,
+  sortNewest,
+} from './stats'
 
 const TODAY = '2026-12-05'
 
@@ -102,33 +109,73 @@ describe('filterAndSort', () => {
   const archived = consignment({ id: 'arch', archived: true })
 
   it('excludes archived consignments', () => {
-    const out = filterAndSort([archived, later], 'all', TODAY)
+    const out = filterAndSort([archived, later], 'all', TODAY, 'due-date')
     expect(out.map((c) => c.id)).toEqual(['later'])
   })
 
   it('sorts overdue first by earliest deadline and ready last when filter is all', () => {
-    const out = filterAndSort([later, ready, soon, overdue], 'all', TODAY)
+    const out = filterAndSort([later, ready, soon, overdue], 'all', TODAY, 'due-date')
     expect(out.map((c) => c.id)).toEqual(['over', 'soon', 'later', 'ready'])
   })
 
   it('filters due soon to include overdue', () => {
-    const out = filterAndSort([overdue, soon, ready, later], 'due_soon', TODAY)
+    const out = filterAndSort([overdue, soon, ready, later], 'due_soon', TODAY, 'due-date')
     expect(out.map((c) => c.id)).toEqual(['over', 'soon'])
   })
 
   it('filters overdue only', () => {
-    const out = filterAndSort([overdue, soon, later], 'overdue', TODAY)
+    const out = filterAndSort([overdue, soon, later], 'overdue', TODAY, 'due-date')
     expect(out.map((c) => c.id)).toEqual(['over'])
   })
 
   it('filters ready only', () => {
-    const out = filterAndSort([overdue, ready, later], 'ready', TODAY)
+    const out = filterAndSort([overdue, ready, later], 'ready', TODAY, 'due-date')
     expect(out.map((c) => c.id)).toEqual(['ready'])
   })
 
   it('does not force ready to the bottom when a filter is active', () => {
-    const out = filterAndSort([ready, soon], 'ready', TODAY)
+    const out = filterAndSort([ready, soon], 'ready', TODAY, 'due-date')
     expect(out.map((c) => c.id)).toEqual(['ready'])
+  })
+})
+
+describe('sort variants (R-040)', () => {
+  const a = consignment({ id: 'a', customer: 'Meera', created: '2026-12-01T10:00:00.000Z', deadline: '2026-12-01' })
+  const b = consignment({ id: 'b', customer: 'Ayesha', created: '2026-12-03T10:00:00.000Z', deadline: '2026-12-20' })
+  const c = consignment({ id: 'c', customer: 'Rhea', created: '2026-12-02T10:00:00.000Z', deadline: '2026-12-07' })
+
+  it('sortNewest orders by created descending', () => {
+    expect(sortNewest([a, b, c]).map((x) => x.id)).toEqual(['b', 'c', 'a'])
+  })
+
+  it('sortCustomer orders by name ascending with created as the tie-break', () => {
+    const older = consignment({ id: 'a2', customer: 'Ayesha', created: '2026-11-01T10:00:00.000Z' })
+    expect(sortCustomer([a, b, c, older]).map((x) => x.id)).toEqual(['b', 'a2', 'a', 'c'])
+  })
+
+  it('sortDueDate keeps overdue first and ready last for the all filter', () => {
+    expect(sortDueDate([a, b, c], 'all', TODAY).map((x) => x.id)).toEqual(['a', 'c', 'b'])
+  })
+
+  it('defaults filterAndSort to newest first', () => {
+    expect(filterAndSort([a, b, c], 'all', TODAY).map((x) => x.id)).toEqual(['b', 'c', 'a'])
+  })
+
+  it('keeps every filter working under newest and customer sorts', () => {
+    const overdue = consignment({ id: 'over', deadline: '2026-12-01', created: '2026-12-01T10:00:00.000Z' })
+    const soon = consignment({ id: 'soon', deadline: '2026-12-07', created: '2026-12-04T10:00:00.000Z' })
+    const ready = consignment({
+      id: 'ready',
+      deadline: '2026-12-10',
+      created: '2026-12-02T10:00:00.000Z',
+      orders: [{ id: 'o1', status: 'FINISHED' }],
+    })
+    const later = consignment({ id: 'later', deadline: '2026-12-20', created: '2026-12-03T10:00:00.000Z' })
+    const all = [overdue, soon, ready, later]
+
+    expect(filterAndSort(all, 'overdue', TODAY, 'newest').map((x) => x.id)).toEqual(['over'])
+    expect(filterAndSort(all, 'ready', TODAY, 'customer').map((x) => x.id)).toEqual(['ready'])
+    expect(filterAndSort(all, 'due_soon', TODAY, 'newest').map((x) => x.id)).toEqual(['soon', 'over'])
   })
 })
 
