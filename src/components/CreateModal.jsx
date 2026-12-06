@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, Plus, X } from 'lucide-react'
+import { AlertTriangle, Plus, Search, X } from 'lucide-react'
 import { diffDays, todayIso } from '../lib/dates'
 import { findCustomer, listCustomers } from '../lib/api'
 import { useFocusTrap } from '../lib/useFocusTrap'
@@ -17,6 +17,7 @@ const defaultListCustomers = () => listCustomers()
 
 const PICKER_ID = 'create-customer-listbox'
 const pickerOptionId = (index) => `${PICKER_ID}-opt-${index}`
+const PICKER_CAP = 8
 
 let rowKey = 0
 function blankRow() {
@@ -55,14 +56,18 @@ export function CreateModal({
   const [profileEditing, setProfileEditing] = useState(false)
   const [rememberProfile, setRememberProfile] = useState(false)
   const [error, setError] = useState('')
-  // R-039: the existing-customer picker. The list is loaded lazily on first
-  // open and cached for the lifetime of this modal (one fetch per session).
+  // R-039/R-041: the existing-customer picker. The source list is loaded
+  // lazily on first open and cached for the lifetime of this modal (one fetch
+  // per session); R-041 never renders the whole thing at once.
   const [customers, setCustomers] = useState([])
   const [customersLoading, setCustomersLoading] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [pickerQuery, setPickerQuery] = useState('')
   const [pickerActive, setPickerActive] = useState(-1)
   const customersLoadedRef = useRef(false)
   const customerRef = useRef(null)
+  const pickerTriggerRef = useRef(null)
+  const pickerSearchRef = useRef(null)
   const matchedIdRef = useRef(initial?.id ?? null)
   const profileSourceRef = useRef(initial?.profileText ? 'remembered' : null)
   // A deep-link prefill already knows the customer; skip the first auto-lookup
@@ -70,11 +75,19 @@ export function CreateModal({
   const skipLookupRef = useRef(Boolean(initial?.id))
   const lookupSeqRef = useRef(0)
   const trapRef = useFocusTrap()
+  const pickerTrapRef = useFocusTrap(pickerOpen)
 
   useEffect(() => {
     const t = setTimeout(() => customerRef.current?.focus(), 0)
     return () => clearTimeout(t)
   }, [])
+
+  // R-041: the search box is the first and only place to start once the
+  // picker is open. The picker trap restores focus to the trigger on close.
+  useEffect(() => {
+    if (!pickerOpen) return
+    pickerSearchRef.current?.focus()
+  }, [pickerOpen])
 
   useEffect(() => {
     function onKey(e) {
@@ -84,16 +97,23 @@ export function CreateModal({
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose, submitting])
 
-  const filteredCustomers = useMemo(() => {
-    const nameQuery = customer.trim().toLowerCase()
-    const phoneQuery = phone.replace(/\D/g, '')
-    if (!nameQuery && !phoneQuery) return customers
-    return customers.filter((c) => {
-      if (nameQuery && !String(c.name ?? '').toLowerCase().includes(nameQuery)) return false
-      if (phoneQuery && !String(c.phone ?? '').replace(/\D/g, '').includes(phoneQuery)) return false
-      return true
+  // R-041: search-first. Nothing is listed until the owner types; matching by
+  // name or phone then caps the rendered rows at PICKER_CAP.
+  const pickerResults = useMemo(() => {
+    const query = pickerQuery.trim().toLowerCase()
+    const digits = pickerQuery.replace(/\D/g, '')
+    if (!query && !digits) return []
+    return customers.filter((record) => {
+      const nameMatch =
+        query && String(record.name ?? '').toLowerCase().includes(query)
+      const phoneMatch =
+        digits && String(record.phone ?? '').replace(/\D/g, '').includes(digits)
+      return Boolean(nameMatch || phoneMatch)
     })
-  }, [customers, customer, phone])
+  }, [customers, pickerQuery])
+
+  const visiblePickerResults = pickerResults.slice(0, PICKER_CAP)
+  const hasPickerResults = visiblePickerResults.length > 0
 
   const loadCustomers = useCallback(() => {
     if (customersLoadedRef.current) return
@@ -105,11 +125,20 @@ export function CreateModal({
       .finally(() => setCustomersLoading(false))
   }, [listCustomers])
 
-  function openPicker() {
-    setPickerOpen(true)
+  // The button opens the picker; the focused row is the button so the trap can
+  // hand focus back there when the picker closes.
+  const openPicker = useCallback(() => {
+    pickerTriggerRef.current?.focus()
+    setPickerQuery('')
     setPickerActive(-1)
+    setPickerOpen(true)
     loadCustomers()
-  }
+  }, [loadCustomers])
+
+  const closePicker = useCallback(() => {
+    setPickerOpen(false)
+    setPickerActive(-1)
+  }, [])
 
   const clearRememberedProfile = useCallback(() => {
     if (profileSourceRef.current !== 'remembered') return
@@ -220,13 +249,11 @@ export function CreateModal({
 
   function handleCustomerChange(value) {
     setCustomer(value)
-    setPickerActive(-1)
     resetMatchOnQueryChange()
   }
 
   function handlePhoneChange(value) {
     setPhone(value)
-    setPickerActive(-1)
     resetMatchOnQueryChange()
   }
 
@@ -248,8 +275,8 @@ export function CreateModal({
     setLookupStatus('matched')
   }
 
-  // R-039: picking a saved customer is the zero-typing path. It copies the
-  // record verbatim (name, phone, remembered profile) and marks it matched.
+  // R-039/R-041: picking a saved customer is the zero-typing path. It copies
+  // the record verbatim (name, phone, remembered profile) and marks it matched.
   function chooseCustomer(record) {
     if (!record) return
     lookupSeqRef.current += 1
@@ -265,44 +292,50 @@ export function CreateModal({
     setMatchList([])
     setLookupStatus('matched')
     setPickerOpen(false)
+    setPickerQuery('')
     setPickerActive(-1)
   }
 
-  function handleCustomerKeyDown(e) {
-    if (e.key === 'Escape') {
-      if (pickerOpen) {
-        e.preventDefault()
-        e.stopPropagation()
-        setPickerOpen(false)
-        setPickerActive(-1)
-      }
-      return
-    }
+  function handlePickerSearchChange(value) {
+    setPickerQuery(value)
+    setPickerActive(-1)
+  }
 
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      if (!pickerOpen) {
-        e.preventDefault()
-        openPicker()
-        return
-      }
-      if (filteredCustomers.length === 0) return
+  function handlePickerSearchKeyDown(e) {
+    if (e.key === 'ArrowDown') {
+      if (visiblePickerResults.length === 0) return
       e.preventDefault()
-      setPickerActive((prev) => {
-        if (e.key === 'ArrowDown') {
-          return prev < 0 ? 0 : Math.min(prev + 1, filteredCustomers.length - 1)
-        }
-        return prev <= 0 ? filteredCustomers.length - 1 : prev - 1
-      })
+      setPickerActive((prev) =>
+        prev < 0 ? 0 : Math.min(prev + 1, visiblePickerResults.length - 1)
+      )
       return
     }
 
-    if (e.key === 'Enter' && pickerOpen && pickerActive >= 0) {
-      const picked = filteredCustomers[pickerActive]
-      if (picked) {
-        e.preventDefault()
-        chooseCustomer(picked)
-      }
+    if (e.key === 'ArrowUp') {
+      if (visiblePickerResults.length === 0) return
+      e.preventDefault()
+      setPickerActive((prev) =>
+        prev <= 0 ? visiblePickerResults.length - 1 : prev - 1
+      )
+      return
     }
+
+    if (e.key === 'Enter') {
+      // Never let Enter inside the picker submit the surrounding create form.
+      e.preventDefault()
+      const picked =
+        visiblePickerResults[pickerActive] ??
+        (visiblePickerResults.length === 1 ? visiblePickerResults[0] : null)
+      if (picked) chooseCustomer(picked)
+    }
+  }
+
+  function handlePickerKeyDown(e) {
+    if (e.key !== 'Escape') return
+    e.preventDefault()
+    // Keep the picker's Escape from reaching the create modal's window handler.
+    e.stopPropagation()
+    closePicker()
   }
 
   function useNewCustomer() {
@@ -363,7 +396,7 @@ export function CreateModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-modal-title"
-        className="sheet-modal modal-animate w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl bg-charcoal border hairline-strong shadow-modal overflow-hidden"
+        className="sheet-modal modal-animate relative w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl bg-charcoal border hairline-strong shadow-modal overflow-hidden"
       >
         <div className="flex items-center justify-between px-6 py-4 border-b hairline bg-elevated/50">
           <div>
@@ -385,30 +418,33 @@ export function CreateModal({
 
         <form onSubmit={submit} className="p-6 overflow-y-auto space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <label className="block">
-              <span className="block text-[11px] font-mono uppercase tracking-[0.15em] text-stone mb-1.5">
+            <div className="block">
+              <label
+                htmlFor="create-customer-name"
+                className="block text-[11px] font-mono uppercase tracking-[0.15em] text-stone mb-1.5"
+              >
                 Customer Name *
-              </span>
+              </label>
               <input
+                id="create-customer-name"
                 ref={customerRef}
                 type="text"
                 value={customer}
                 onChange={(e) => handleCustomerChange(e.target.value)}
-                onFocus={() => {
-                  if (!customer.trim()) openPicker()
-                }}
-                onKeyDown={handleCustomerKeyDown}
-                role="combobox"
-                aria-expanded={pickerOpen}
-                aria-controls={pickerOpen ? PICKER_ID : undefined}
-                aria-autocomplete="list"
-                aria-activedescendant={
-                  pickerOpen && pickerActive >= 0 ? pickerOptionId(pickerActive) : undefined
-                }
                 placeholder="e.g., Rhea Malhotra"
                 className={inputClass}
               />
-            </label>
+              <button
+                type="button"
+                ref={pickerTriggerRef}
+                onClick={openPicker}
+                aria-haspopup="dialog"
+                className="mt-1.5 inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border hairline bg-elevated px-3 text-xs font-medium text-ivory transition-colors hover:border-ivory/25 hover:text-ivory"
+              >
+                <Plus size={14} strokeWidth={2.2} aria-hidden="true" />
+                Add existing customer
+              </button>
+            </div>
             <label className="block">
               <span className="block text-[11px] font-mono uppercase tracking-[0.15em] text-stone mb-1.5">
                 Phone (optional)
@@ -435,51 +471,6 @@ export function CreateModal({
               />
             </label>
           </div>
-
-          {pickerOpen && (
-            <div
-              id={PICKER_ID}
-              data-testid="customer-listbox"
-              className="border hairline bg-obsidian/70 p-2"
-            >
-              {customersLoading ? (
-                <p role="status" className="m-0 px-2 py-1.5 text-[11px] font-mono uppercase tracking-[0.14em] text-stone">
-                  Loading customers…
-                </p>
-              ) : filteredCustomers.length === 0 ? (
-                <p className="m-0 px-2 py-1.5 text-[11px] font-mono uppercase tracking-[0.14em] text-stone">
-                  {customer.trim() || phone.trim() ? 'No saved customers match' : 'No saved customers yet'}
-                </p>
-              ) : (
-                <ul
-                  role="listbox"
-                  aria-label="Existing customers"
-                  className="max-h-56 overflow-y-auto list-none m-0 p-0 space-y-1"
-                >
-                  {filteredCustomers.map((record, index) => (
-                    <li
-                      key={record.id}
-                      id={pickerOptionId(index)}
-                      role="option"
-                      aria-selected={pickerActive === index}
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => chooseCustomer(record)}
-                      className={`flex cursor-pointer items-baseline justify-between gap-3 border px-3 py-2 text-xs transition-colors ${
-                        pickerActive === index
-                          ? 'border-terracotta/60 bg-elevated text-ivory'
-                          : 'border-transparent text-ivory hover:border-terracotta/60'
-                      }`}
-                    >
-                      <span className="font-medium">{record.name}</span>
-                      {record.phone ? (
-                        <span className="font-mono text-[11px] text-stone">{record.phone}</span>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
 
           {lookupStatus === 'loading' && (
             <p role="status" className="text-[11px] font-mono uppercase tracking-[0.14em] text-stone m-0">
@@ -642,6 +633,122 @@ export function CreateModal({
             </button>
           </div>
         </form>
+
+        {pickerOpen && (
+          <div
+            className="customer-picker-overlay absolute inset-0 z-20 flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm"
+            data-testid="customer-picker-overlay"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) closePicker()
+            }}
+          >
+            <div
+              ref={pickerTrapRef}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="customer-picker-title"
+              data-testid="customer-picker-dialog"
+              onKeyDown={handlePickerKeyDown}
+              className="sheet-modal modal-animate flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-2xl border hairline-strong bg-charcoal shadow-modal"
+            >
+              <h2 id="customer-picker-title" className="sr-only">
+                Add existing customer
+              </h2>
+
+              <div className="flex shrink-0 items-center gap-2 border-b hairline px-4 py-3">
+                <Search size={16} aria-hidden="true" className="shrink-0 text-stone" />
+                <input
+                  ref={pickerSearchRef}
+                  type="search"
+                  value={pickerQuery}
+                  onChange={(e) => handlePickerSearchChange(e.target.value)}
+                  onKeyDown={handlePickerSearchKeyDown}
+                  role="combobox"
+                  aria-label="Search by name or phone"
+                  aria-autocomplete="list"
+                  aria-expanded={hasPickerResults}
+                  aria-controls={hasPickerResults ? PICKER_ID : undefined}
+                  aria-activedescendant={
+                    pickerActive >= 0 && visiblePickerResults[pickerActive]
+                      ? pickerOptionId(pickerActive)
+                      : undefined
+                  }
+                  placeholder="Search by name or phone"
+                  className="min-w-0 flex-1 border-0 bg-transparent font-mono text-sm text-ivory outline-none placeholder:text-stone/50"
+                />
+                <button
+                  type="button"
+                  onClick={closePicker}
+                  aria-label="Close customer picker"
+                  className="shrink-0 border-0 bg-transparent p-1.5 text-stone transition-colors hover:text-ivory"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div
+                className="min-h-0 flex-1 overflow-y-auto"
+                tabIndex={hasPickerResults ? 0 : undefined}
+                role={hasPickerResults ? 'group' : undefined}
+                aria-label={hasPickerResults ? 'Customer results' : undefined}
+              >
+                {hasPickerResults ? (
+                  <ul
+                    id={PICKER_ID}
+                    role="listbox"
+                    aria-label="Existing customers"
+                    className="list-none m-0 p-1.5 space-y-1"
+                  >
+                    {visiblePickerResults.map((record, index) => (
+                      <li
+                        key={record.id}
+                        id={pickerOptionId(index)}
+                        role="option"
+                        aria-selected={pickerActive === index}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => chooseCustomer(record)}
+                        className={`flex cursor-pointer items-baseline justify-between gap-3 border px-3 py-2 text-xs transition-colors ${
+                          pickerActive === index
+                            ? 'border-terracotta/60 bg-elevated text-ivory'
+                            : 'border-transparent text-ivory hover:border-terracotta/60'
+                        }`}
+                      >
+                        <span className="font-medium">{record.name}</span>
+                        {record.phone ? (
+                          <span className="font-mono text-[11px] text-stone">{record.phone}</span>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                ) : pickerQuery.trim() ? (
+                  customersLoading ? (
+                    <p
+                      role="status"
+                      className="m-0 px-4 py-10 text-center text-[11px] font-mono uppercase tracking-[0.14em] text-stone"
+                    >
+                      Loading customers…
+                    </p>
+                  ) : (
+                    <p className="m-0 px-4 py-10 text-center text-[11px] font-mono uppercase tracking-[0.14em] text-stone">
+                      No customers match “{pickerQuery.trim()}”. Submitting this name will create a
+                      new customer.
+                    </p>
+                  )
+                ) : (
+                  <p className="m-0 px-4 py-10 text-center text-[11px] font-mono uppercase tracking-[0.14em] text-stone">
+                    Type a name or phone to search
+                  </p>
+                )}
+              </div>
+
+              {pickerResults.length > PICKER_CAP ? (
+                <p className="m-0 shrink-0 border-t hairline px-4 py-2 text-[11px] font-mono uppercase tracking-[0.14em] text-stone">
+                  Showing {PICKER_CAP} of {pickerResults.length} — keep typing to narrow
+                </p>
+              ) : null}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )

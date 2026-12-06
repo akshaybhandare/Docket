@@ -153,6 +153,9 @@ describe('CreateModal customer lookup + free-text sections (C4)', () => {
     const name = screen.getByLabelText('Customer Name *')
     await waitFor(() => expect(name).toHaveFocus())
     await user.tab()
+    // R-041: the "Add existing customer" trigger sits beside the name field.
+    expect(screen.getByRole('button', { name: 'Add existing customer' })).toHaveFocus()
+    await user.tab()
     expect(screen.getByLabelText('Phone (optional)')).toHaveFocus()
     await user.tab()
     expect(screen.getByLabelText('Consignment Deadline *')).toHaveFocus()
